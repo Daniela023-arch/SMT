@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Productos;
 
+use App\Models\Categoria;
 use App\Models\Producto;
 use App\Services\ProductoService;
 use Flux\Flux;
@@ -29,48 +30,125 @@ class Index extends Component
 
     public ?int $categoriaId = null;
 
-    public function crear(ProductoService $service): void
-    {
-        abort_unless(auth()->user()->roles()
-            ->where('roles.slug', 'admin')
-            ->wherePivot('tenant_id', auth()->user()->tenant_id)
-            ->exists(), 403);
+    public bool $mostrarFormulario = false;
 
-        $tenantId = (int) auth()->user()->tenant_id;
+    public bool $mostrarInactivos = false;
+
+    public ?int $productoEditandoId = null;
+
+    public function abrirFormulario(): void
+    {
+        $this->autorizarGestion();
+        $this->resetFormulario();
+        $this->mostrarFormulario = true;
+    }
+
+    public function editar(int $productoId): void
+    {
+        $tenantId = $this->autorizarGestion();
+        $producto = Producto::query()->where('tenant_id', $tenantId)->findOrFail($productoId);
+
+        $this->productoEditandoId = $producto->getKey();
+        $this->sku = $producto->sku;
+        $this->nombre = $producto->nombre;
+        $this->unidadMedida = $producto->unidad_medida;
+        $this->precio = (string) ($producto->precio_venta ?? 0);
+        $this->stockMinimo = (string) $producto->stock_minimo;
+        $this->categoriaId = $producto->categoria_id;
+        $this->mostrarFormulario = true;
+        $this->resetValidation();
+    }
+
+    public function guardar(ProductoService $service): void
+    {
+        $tenantId = $this->autorizarGestion();
+
         $datos = $this->validate([
-            'sku' => ['required', 'string', 'max:255', Rule::unique('productos', 'sku')->where('tenant_id', $tenantId)],
+            'sku' => ['required', 'string', 'max:255', Rule::unique('productos', 'sku')->where('tenant_id', $tenantId)->ignore($this->productoEditandoId ?? 0)],
             'nombre' => ['required', 'string', 'max:255'],
             'unidadMedida' => ['required', 'string', 'max:30'],
             'precio' => ['required', 'numeric', 'min:0'],
             'stockMinimo' => ['required', 'numeric', 'min:0'],
-            'categoriaId' => ['nullable', 'integer'],
+            'categoriaId' => ['nullable', 'integer', Rule::exists('categorias', 'id')->where('tenant_id', $tenantId)],
         ]);
 
-        $service->crear($tenantId, [
+        $datosProducto = [
             'sku' => $datos['sku'],
             'nombre' => $datos['nombre'],
             'unidad_medida' => $datos['unidadMedida'],
             'precio_venta' => $datos['precio'],
             'stock_minimo' => $datos['stockMinimo'],
             'categoria_id' => $datos['categoriaId'],
-        ]);
+        ];
 
-        $this->reset('sku', 'nombre', 'precio', 'stockMinimo', 'categoriaId');
-        Flux::toast(variant: 'success', text: 'Producto agregado al catálogo empresarial.');
+        if ($this->productoEditandoId !== null) {
+            $service->actualizar($tenantId, $this->productoEditandoId, $datosProducto);
+            Flux::toast(variant: 'success', text: 'Producto actualizado.');
+        } else {
+            $service->crear($tenantId, $datosProducto);
+            Flux::toast(variant: 'success', text: 'Producto agregado al catálogo empresarial.');
+        }
+
+        $this->mostrarFormulario = false;
+        $this->resetFormulario();
+    }
+
+    public function desactivar(int $productoId, ProductoService $service): void
+    {
+        $service->desactivar($this->autorizarGestion(), $productoId);
+        Flux::toast(variant: 'success', text: 'Producto desactivado; se conserva su historial.');
+    }
+
+    public function activar(int $productoId, ProductoService $service): void
+    {
+        $service->activar($this->autorizarGestion(), $productoId);
+        Flux::toast(variant: 'success', text: 'Producto activado.');
+    }
+
+    public function cerrarFormulario(): void
+    {
+        $this->mostrarFormulario = false;
+        $this->resetFormulario();
+    }
+
+    private function autorizarGestion(): int
+    {
+        $tenantId = (int) auth()->user()->tenant_id;
+        $puedeGestionar = auth()->user()->roles()
+            ->whereIn('roles.slug', ['admin', 'gerente'])
+            ->wherePivot('tenant_id', $tenantId)
+            ->exists();
+
+        abort_unless($puedeGestionar, 403);
+
+        return $tenantId;
+    }
+
+    private function resetFormulario(): void
+    {
+        $this->reset('sku', 'nombre', 'unidadMedida', 'precio', 'stockMinimo', 'categoriaId', 'productoEditandoId');
+        $this->unidadMedida = 'pieza';
+        $this->precio = '0';
+        $this->stockMinimo = '0';
+        $this->resetValidation();
     }
 
     public function render()
     {
         $productos = Producto::query()
             ->where('tenant_id', auth()->user()->tenant_id)
-            ->where('activo', true)
+            ->when(! $this->mostrarInactivos, fn ($query) => $query->where('activo', true))
             ->when($this->buscar !== '', fn ($query) => $query->where(fn ($items) => $items
                 ->where('nombre', 'like', '%'.$this->buscar.'%')
                 ->orWhere('sku', 'like', '%'.$this->buscar.'%')))
             ->with('categoria:id,nombre')
             ->orderBy('nombre')
             ->paginate(25);
+        $categorias = Categoria::query()->where('tenant_id', auth()->user()->tenant_id)->orderBy('nombre')->get(['id', 'nombre']);
 
-        return view('livewire.productos.index', compact('productos'))->layout('layouts.app');
+        $puedeGestionar = auth()->user()->roles()->whereIn('roles.slug', ['admin', 'gerente'])
+            ->wherePivot('tenant_id', auth()->user()->tenant_id)->exists();
+
+        return view('livewire.productos.index', compact('productos', 'categorias', 'puedeGestionar'))->layout('layouts.app');
     }
 }

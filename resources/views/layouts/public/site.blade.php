@@ -9,7 +9,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
 </head>
-<body class="min-h-screen bg-white font-sans text-slate-900 antialiased">
+<body class="public-site min-h-screen font-sans text-slate-900 antialiased">
     <header class="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur">
         <div class="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-4 md:px-8">
             <a href="{{ route('home') }}" class="flex items-center gap-2 font-extrabold tracking-tight text-slate-900" wire:navigate>

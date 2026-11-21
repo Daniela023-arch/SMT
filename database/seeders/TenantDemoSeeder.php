@@ -173,6 +173,29 @@ class TenantDemoSeeder extends Seeder
                 }
             }
 
+            // Give each demo warehouse its own stock rows so the warehouse inventory screen
+            // has useful, warehouse-specific data in both Centro and CEDIS.
+            $existenciasCedis = ['FER-001' => 12, 'FER-002' => 17, 'FER-003' => 140, 'FER-004' => 250, 'FER-005' => 8, 'FER-006' => 200];
+            foreach ($productos as $producto) {
+                $codigoUbicacion = 'CEDIS-'.$producto->sku;
+                $ubicacionProducto = $almacenCedis->ubicaciones()->firstOrCreate(
+                    ['tenant_id' => $tenant->getKey(), 'codigo' => $codigoUbicacion],
+                    ['nombre' => 'Rack '.$producto->sku],
+                );
+                $cantidad = (float) ($existenciasCedis[$producto->sku] ?? 0);
+                $existencia = Existencia::query()->firstOrCreate(
+                    ['tenant_id' => $tenant->getKey(), 'almacen_id' => $almacenCedis->getKey(), 'producto_id' => $producto->getKey(), 'ubicacion_id' => $ubicacionProducto->getKey(), 'lote_id' => null],
+                    ['cantidad' => $cantidad],
+                );
+
+                if ($existencia->wasRecentlyCreated && $cantidad > 0) {
+                    StockMovimiento::query()->firstOrCreate(
+                        ['tenant_id' => $tenant->getKey(), 'referencia_tipo' => self::class, 'referencia_id' => $producto->getKey(), 'tipo' => 'entrada', 'motivo' => 'Existencia inicial de demostración CEDIS'],
+                        ['producto_id' => $producto->getKey(), 'cantidad' => $cantidad, 'usuario_id' => $usuarios['admin']->getKey(), 'ubicacion_destino_id' => $ubicacionProducto->getKey(), 'almacen_destino_id' => $almacenCedis->getKey()],
+                    );
+                }
+            }
+
             $this->crearVentaDemo($tenant, $centro, $almacenCentro, $ubicacionCentro, $productos['FER-004'], $usuarios['ventas']);
             $this->crearTransferenciaDemo($tenant, $centro, $cedis, $almacenCentro, $almacenCedis, $productos['FER-003'], $ubicacionCentro, $ubicacionCedis, $usuarios['almacen']);
 

@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * @property int   $id
@@ -18,6 +20,24 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Existencia extends Model
 {
     protected $table = 'existencias';
+
+    protected static function booted(): void
+    {
+        static::created(function (Existencia $existencia): void {
+            if ($existencia->almacen_id === null || ! Schema::hasTable('producto_almacen')) {
+                return;
+            }
+
+            DB::table('producto_almacen')->insertOrIgnore([
+                'tenant_id' => $existencia->tenant_id,
+                'producto_id' => $existencia->producto_id,
+                'almacen_id' => $existencia->almacen_id,
+                'activo' => true,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        });
+    }
 
     protected $fillable = [
         'tenant_id',

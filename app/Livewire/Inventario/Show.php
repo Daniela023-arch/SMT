@@ -4,21 +4,27 @@ namespace App\Livewire\Inventario;
 
 use App\Models\Almacen;
 use App\Models\CodigoIdentificacion;
+use App\Models\Categoria;
 use App\Models\Existencia;
 use App\Models\Producto;
 use App\Models\StockMovimiento;
+use App\Models\Ubicacion;
 use App\Services\InventarioService;
+use App\Services\ProductoService;
 use Flux\Flux;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithPagination;
+use Livewire\WithFileUploads;
 
 #[Title('Inventario por almacén | MULTIVERSE')]
 class Show extends Component
 {
     use WithPagination;
+    use WithFileUploads;
 
     #[Locked]
     public int $establecimiento;
@@ -32,11 +38,39 @@ class Show extends Component
 
     public string $motivo = '';
 
+    public string $ubicacionNombre = 'Principal';
+
     public string $buscar = '';
 
     public string $codigoEscaneado = '';
 
     public string $tipoCodigo = 'barcode';
+
+    public string $pestana = 'existencias';
+    public string $filtroCategoria = '';
+    public string $filtroUbicacion = '';
+    public string $filtroEstado = '';
+    public bool $modalProducto = false;
+    public bool $modalMovimiento = false;
+    public bool $modalDetalle = false;
+    public bool $modalSuspender = false;
+    public bool $editandoProducto = false;
+    public string $tipoMovimiento = 'entrada';
+    public int $productoSeleccionado = 0;
+    public ?int $productoEscaneadoId = null;
+    public string $nombre = '';
+    public string $sku = '';
+    public string $codigoBarras = '';
+    public string $categoriaId = '';
+    public string $unidadMedida = 'pieza';
+    public string $fabricante = '';
+    public string $modelo = '';
+    public string $stockInicial = '0';
+    public string $stockMinimo = '0';
+    public string $costoUnitario = '0';
+    public string $precioVenta = '0';
+    public $imagen = null;
+    public ?string $imagenActual = null;
 
     public function mount(int $establecimiento, int $almacen): void
     {
@@ -44,27 +78,290 @@ class Show extends Component
         $this->almacen = $almacen;
     }
 
+    public function updatingBuscar(): void { $this->resetPage(); }
+    public function updatingFiltroCategoria(): void { $this->resetPage(); }
+    public function updatingFiltroUbicacion(): void { $this->resetPage(); }
+    public function updatingFiltroEstado(): void { $this->resetPage(); }
+
     public function registrarEntrada(InventarioService $service): void
     {
         $this->autorizarOperador();
+        $this->ubicacionNombre = trim($this->ubicacionNombre);
         $datos = $this->validate([
             'productoId' => ['required', 'integer', 'min:1'],
             'cantidad' => ['required', 'numeric', 'gt:0', 'decimal:0,4'],
             'motivo' => ['nullable', 'string', 'max:1000'],
+            'ubicacionNombre' => ['required', 'string', 'max:255'],
         ]);
 
-        $service->registrarEntradaEnAlmacen(
-            (int) auth()->user()->tenant_id,
-            $datos['productoId'],
-            $this->almacen,
-            (float) $datos['cantidad'],
-            usuarioId: (int) auth()->id(),
-            motivo: $datos['motivo'] ?: 'Entrada registrada desde almacén',
-            tipo: 'entrada_manual',
-        );
+        $tenantId = (int) auth()->user()->tenant_id;
+        $ubicacionNombre = trim($datos['ubicacionNombre']);
+
+        DB::transaction(function () use ($service, $tenantId, $datos, $ubicacionNombre): void {
+            $ubicacion = Ubicacion::query()
+                ->where('tenant_id', $tenantId)
+                ->where('almacen_id', $this->almacen)
+                ->whereRaw('LOWER(nombre) = ?', [mb_strtolower($ubicacionNombre)])
+                ->first();
+
+            if ($ubicacion === null) {
+                $ubicacion = Ubicacion::query()->create([
+                    'tenant_id' => $tenantId,
+                    'almacen_id' => $this->almacen,
+                    'nombre' => $ubicacionNombre,
+                ]);
+            }
+
+            $service->registrarEntradaEnAlmacen(
+                $tenantId,
+                $datos['productoId'],
+                $this->almacen,
+                (float) $datos['cantidad'],
+                ubicacionId: (int) $ubicacion->getKey(),
+                usuarioId: (int) auth()->id(),
+                motivo: $datos['motivo'] ?: 'Entrada registrada desde almacén',
+                tipo: 'entrada_manual',
+            );
+        });
 
         $this->reset('cantidad', 'motivo');
+        $this->ubicacionNombre = 'Principal';
         Flux::toast(variant: 'success', text: 'Entrada registrada.');
+    }
+
+    public function abrirNuevoProducto(): void
+    {
+        $this->autorizarAltaProducto();
+        $this->resetFormularioProducto();
+        $this->modalProducto = true;
+    }
+
+    public function abrirEdicion(int $productoId): void
+    {
+        $this->autorizarEdicionProducto();
+        $producto = $this->productoDelAlmacen($productoId, true);
+        $this->productoSeleccionado = (int) $producto->id;
+        $this->nombre = $producto->nombre;
+        $this->sku = $producto->sku;
+        $this->codigoBarras = (string) $producto->codigosIdentificacion()->where('tipo', 'barcode')->value('codigo');
+        $this->categoriaId = (string) ($producto->categoria_id ?? '');
+        $this->unidadMedida = $producto->unidad_medida;
+        $this->fabricante = (string) $producto->fabricante;
+        $this->modelo = (string) $producto->modelo;
+        $this->imagenActual = $producto->imagen_path;
+        $this->stockMinimo = (string) $producto->stock_minimo;
+        $this->costoUnitario = (string) $producto->costo_unitario;
+        $this->precioVenta = (string) $producto->precio_venta;
+        $this->editandoProducto = true;
+        $this->modalProducto = true;
+    }
+
+    public function guardarProducto(ProductoService $productos, InventarioService $inventario): void
+    {
+        $this->editandoProducto ? $this->autorizarEdicionProducto() : $this->autorizarAltaProducto();
+        $tenantId = (int) auth()->user()->tenant_id;
+        if ($this->editandoProducto) {
+            $this->productoDelAlmacen($this->productoSeleccionado, true);
+        }
+        $datos = $this->validate([
+            'nombre' => ['required', 'string', 'max:255'],
+            'sku' => ['required', 'string', 'max:100'],
+            'codigoBarras' => ['nullable', 'string', 'max:255'],
+            'categoriaId' => ['required', 'integer', 'exists:categorias,id'],
+            'unidadMedida' => ['required', 'string', 'max:30'],
+            'fabricante' => ['nullable', 'string', 'max:255'],
+            'modelo' => ['nullable', 'string', 'max:255'],
+            'stockInicial' => [$this->editandoProducto ? 'nullable' : 'required', 'numeric', 'min:0', 'decimal:0,4'],
+            'stockMinimo' => ['required', 'numeric', 'min:0', 'decimal:0,3'],
+            'costoUnitario' => ['required', 'numeric', 'min:0', 'decimal:0,2'],
+            'precioVenta' => ['required', 'numeric', 'min:0', 'decimal:0,2'],
+            'ubicacionNombre' => ['required', 'string', 'max:255'],
+            'imagen' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:3072'],
+        ]);
+        Categoria::query()->where('tenant_id', $tenantId)->findOrFail($datos['categoriaId']);
+
+        $eraEdicion = $this->editandoProducto;
+        $imagenAnterior = null;
+        DB::transaction(function () use ($datos, $productos, $inventario, $tenantId, &$imagenAnterior): void {
+            $atributos = [
+                'nombre' => trim($datos['nombre']),
+                'sku' => trim($datos['sku']),
+                'categoria_id' => (int) $datos['categoriaId'],
+                'unidad_medida' => trim($datos['unidadMedida']),
+                'fabricante' => trim($datos['fabricante'] ?? '') ?: null,
+                'modelo' => trim($datos['modelo'] ?? '') ?: null,
+                'stock_minimo' => $datos['stockMinimo'],
+                'costo_unitario' => $datos['costoUnitario'],
+                'precio_venta' => $datos['precioVenta'],
+            ];
+
+            if ($this->editandoProducto) {
+                $producto = $productos->actualizar($tenantId, $this->productoSeleccionado, $atributos);
+            } else {
+                $producto = $productos->crear($tenantId, $atributos);
+                if ((float) $datos['stockInicial'] > 0) {
+                    $ubicacion = $this->obtenerOCrearUbicacion($tenantId, $datos['ubicacionNombre']);
+                    $inventario->registrarEntradaEnAlmacen($tenantId, (int) $producto->id, $this->almacen, (float) $datos['stockInicial'], (int) $ubicacion->id, usuarioId: (int) auth()->id(), motivo: 'Stock inicial al crear producto', tipo: 'entrada_inicial');
+                } else {
+                    $ubicacion = $this->obtenerOCrearUbicacion($tenantId, $datos['ubicacionNombre']);
+                    Existencia::query()->firstOrCreate([
+                        'tenant_id' => $tenantId,
+                        'almacen_id' => $this->almacen,
+                        'producto_id' => $producto->id,
+                        'ubicacion_id' => $ubicacion->id,
+                        'lote_id' => null,
+                    ], ['cantidad' => 0]);
+                }
+                DB::table('producto_almacen')->updateOrInsert(
+                    ['tenant_id' => $tenantId, 'almacen_id' => $this->almacen, 'producto_id' => $producto->id],
+                    ['activo' => true, 'updated_at' => now(), 'created_at' => now()],
+                );
+            }
+
+            $codigo = trim($datos['codigoBarras'] ?? '');
+            if ($codigo !== '') {
+                $existente = CodigoIdentificacion::query()->where('tenant_id', $tenantId)->where('codigo', $codigo)->first();
+                if ($existente && (int) $existente->producto_id !== (int) $producto->id) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['codigoBarras' => 'Este código ya está vinculado a otro producto.']);
+                }
+                $codigoActual = CodigoIdentificacion::query()->where('tenant_id', $tenantId)->where('producto_id', $producto->id)->where('tipo', 'barcode')->first();
+                if ($codigoActual && ! $existente) {
+                    $codigoActual->update(['codigo' => $codigo]);
+                } elseif (! $existente) {
+                    CodigoIdentificacion::query()->create(['tenant_id' => $tenantId, 'producto_id' => $producto->id, 'tipo' => 'barcode', 'codigo' => $codigo]);
+                }
+            }
+
+            if ($this->imagen !== null) {
+                $imagenAnterior = $producto->imagen_path;
+                $producto->update(['imagen_path' => $this->imagen->store('productos/'.$tenantId, 'public')]);
+            }
+        });
+
+        if ($imagenAnterior) {
+            Storage::disk('public')->delete($imagenAnterior);
+        }
+        $this->modalProducto = false;
+        $this->resetFormularioProducto();
+        Flux::toast(variant: 'success', text: $eraEdicion ? 'Producto actualizado.' : 'Producto creado en este almacén.');
+    }
+
+    public function abrirMovimiento(int $productoId, string $tipo): void
+    {
+        $this->autorizarOperador();
+        abort_unless(in_array($tipo, ['entrada', 'baja'], true), 404);
+        $this->productoSeleccionado = $productoId;
+        $this->tipoMovimiento = $tipo;
+        $this->cantidad = '';
+        $this->motivo = '';
+        $this->ubicacionNombre = 'Principal';
+        $this->modalMovimiento = true;
+    }
+
+    public function verProducto(int $productoId): void
+    {
+        $this->autorizarOperador();
+        $this->productoDelAlmacen($productoId, true);
+        $this->productoSeleccionado = $productoId;
+        $this->modalDetalle = true;
+    }
+
+    public function confirmarBaja(int $productoId): void
+    {
+        $this->autorizarOperador();
+        $this->productoDelAlmacen($productoId, true);
+        $this->productoSeleccionado = $productoId;
+        $this->tipoMovimiento = 'baja';
+        $this->cantidad = '';
+        $this->motivo = '';
+        $this->modalMovimiento = true;
+    }
+
+    public function abrirSuspension(int $productoId): void
+    {
+        $this->autorizarGestorCatalogo();
+        $this->productoDelAlmacen($productoId, true);
+        $this->productoSeleccionado = $productoId;
+        $this->modalSuspender = true;
+    }
+
+    public function suspenderProducto(): void
+    {
+        $this->autorizarGestorCatalogo();
+        $this->productoDelAlmacen($this->productoSeleccionado, true);
+        DB::table('producto_almacen')->where('tenant_id', auth()->user()->tenant_id)
+            ->where('almacen_id', $this->almacen)->where('producto_id', $this->productoSeleccionado)
+            ->update(['activo' => false, 'updated_at' => now()]);
+        $this->modalSuspender = false;
+        Flux::toast(variant: 'success', text: 'Producto suspendido en este almacén. Su stock e historial se conservaron.');
+    }
+
+    public function reactivarProducto(int $productoId): void
+    {
+        $this->autorizarGestorCatalogo();
+        $affected = DB::table('producto_almacen')->where('tenant_id', auth()->user()->tenant_id)
+            ->where('almacen_id', $this->almacen)->where('producto_id', $productoId)->update(['activo' => true, 'updated_at' => now()]);
+        abort_unless($affected > 0, 404);
+        Flux::toast(variant: 'success', text: 'Producto reactivado en este almacén.');
+    }
+
+    public function guardarMovimiento(InventarioService $service): void
+    {
+        $this->autorizarOperador();
+        $datos = $this->validate([
+            'productoSeleccionado' => ['required', 'integer', 'min:1'],
+            'cantidad' => ['required', 'numeric', 'gt:0', 'decimal:0,4'],
+            'motivo' => [$this->tipoMovimiento === 'baja' ? 'required' : 'nullable', 'string', 'max:1000'],
+            'ubicacionNombre' => ['required', 'string', 'max:255'],
+        ]);
+        $tenantId = (int) auth()->user()->tenant_id;
+        $this->productoDelAlmacen((int) $datos['productoSeleccionado'], true);
+
+        if ($this->tipoMovimiento === 'entrada') {
+            DB::transaction(function () use ($service, $tenantId, $datos): void {
+                $ubicacion = $this->obtenerOCrearUbicacion($tenantId, $datos['ubicacionNombre']);
+                $service->registrarEntradaEnAlmacen($tenantId, $datos['productoSeleccionado'], $this->almacen, (float) $datos['cantidad'], (int) $ubicacion->id, usuarioId: (int) auth()->id(), motivo: $datos['motivo'] ?: 'Entrada manual', tipo: 'entrada_manual');
+            });
+        } else {
+            $service->registrarSalidaDeAlmacen($tenantId, $datos['productoSeleccionado'], $this->almacen, (float) $datos['cantidad'], usuarioId: (int) auth()->id(), motivo: $datos['motivo'], tipo: 'baja_manual');
+        }
+
+        $this->modalMovimiento = false;
+        $this->reset('cantidad', 'motivo');
+        Flux::toast(variant: 'success', text: $this->tipoMovimiento === 'entrada' ? 'Existencias agregadas.' : 'Producto dado de baja del almacén.');
+    }
+
+    private function obtenerOCrearUbicacion(int $tenantId, string $nombre): Ubicacion
+    {
+        $nombre = trim($nombre);
+        $ubicacion = Ubicacion::query()->where('tenant_id', $tenantId)->where('almacen_id', $this->almacen)
+            ->whereRaw('LOWER(nombre) = ?', [mb_strtolower($nombre)])->first();
+        return $ubicacion ?? Ubicacion::query()->create(['tenant_id' => $tenantId, 'almacen_id' => $this->almacen, 'nombre' => $nombre]);
+    }
+
+    private function productoDelAlmacen(int $productoId, bool $soloActivo = false): Producto
+    {
+        return Producto::query()->where('tenant_id', auth()->user()->tenant_id)
+            ->when($soloActivo, fn ($query) => $query->where('activo', true))
+            ->whereHas('existencias', fn ($query) => $query->where('tenant_id', auth()->user()->tenant_id)->where('almacen_id', $this->almacen))
+            ->whereExists(fn ($query) => $query->selectRaw('1')->from('producto_almacen as pa')->whereColumn('pa.producto_id', 'productos.id')->where('pa.tenant_id', auth()->user()->tenant_id)->where('pa.almacen_id', $this->almacen)->where('pa.activo', true))
+            ->findOrFail($productoId);
+    }
+
+    private function resetFormularioProducto(): void
+    {
+        $this->reset('productoSeleccionado', 'nombre', 'sku', 'codigoBarras', 'categoriaId', 'fabricante', 'modelo');
+        $this->reset('imagen');
+        $this->imagenActual = null;
+        $this->productoEscaneadoId = null;
+        $this->unidadMedida = 'pieza';
+        $this->stockInicial = '0';
+        $this->stockMinimo = '0';
+        $this->costoUnitario = '0';
+        $this->precioVenta = '0';
+        $this->ubicacionNombre = 'Principal';
+        $this->editandoProducto = false;
+        $this->resetValidation();
     }
 
     public function registrarSalida(InventarioService $service): void
@@ -90,25 +387,51 @@ class Show extends Component
         Flux::toast(variant: 'success', text: 'Salida registrada.');
     }
 
+    public function updatedCodigoEscaneado(string $value): void
+    {
+        $this->autorizarOperador();
+        $this->productoEscaneadoId = null;
+        $this->productoId = 0;
+        $this->resetErrorBag('codigoEscaneado');
+        $codigo = trim($value);
+        if ($codigo !== '') {
+            $this->seleccionarProductoPorCodigo($codigo);
+        }
+    }
+
     public function buscarCodigo(): void
     {
         $this->autorizarOperador();
-        $datos = $this->validate(['codigoEscaneado' => ['required', 'string', 'max:255']]);
+        $this->productoEscaneadoId = null;
+        $this->productoId = 0;
+        $this->resetErrorBag('codigoEscaneado');
+        $codigo = trim($this->codigoEscaneado);
+        if ($codigo === '') {
+            $this->addError('codigoEscaneado', 'Escanea o escribe un código para consultar el producto.');
+            return;
+        }
+
+        if (! $this->seleccionarProductoPorCodigo($codigo)) {
+            $this->addError('codigoEscaneado', 'No encontramos ese código en este almacén.');
+        }
+    }
+
+    private function seleccionarProductoPorCodigo(string $codigo): bool
+    {
         $tenantId = (int) auth()->user()->tenant_id;
-        $codigo = trim($datos['codigoEscaneado']);
         $producto = Producto::query()->where('tenant_id', $tenantId)->where('activo', true)
             ->where(fn ($query) => $query->where('sku', $codigo)
                 ->orWhereHas('codigosIdentificacion', fn ($codes) => $codes->where('tenant_id', $tenantId)->where('codigo', $codigo)))
             ->first();
 
-        if ($producto === null) {
-            $this->addError('codigoEscaneado', 'No encontramos ese código. Selecciona el producto y guarda el código para asociarlo.');
-            return;
-        }
+        if ($producto === null) return false;
+
+        $asignado = DB::table('producto_almacen')->where('tenant_id', $tenantId)->where('almacen_id', $this->almacen)->where('producto_id', $producto->id)->where('activo', true)->exists();
+        if (! $asignado) return false;
 
         $this->productoId = (int) $producto->getKey();
-        $this->resetErrorBag('codigoEscaneado');
-        Flux::toast(variant: 'success', text: "Producto seleccionado: {$producto->nombre}.");
+        $this->productoEscaneadoId = (int) $producto->getKey();
+        return true;
     }
 
     public function guardarCodigo(): void
@@ -151,25 +474,66 @@ class Show extends Component
             ->where('activo', true)->whereHas('establecimiento', fn ($query) => $query->where('activo', true))->find($this->almacen);
         $admin = $user->roles()->where('roles.slug', 'admin')->wherePivot('tenant_id', $tenantId)->exists();
         $manager = $user->roles()->where('roles.slug', 'gerente')->wherePivot('tenant_id', $tenantId)->exists();
-        $isWarehouseOperator = $user->roles()->where('roles.slug', 'almacen')->wherePivot('tenant_id', $tenantId)->exists();
+        $isWarehouseOperator = ! $admin && ! $manager
+            && $user->roles()->where('roles.slug', 'almacen')->wherePivot('tenant_id', $tenantId)->exists();
         $assigned = DB::table('usuario_establecimiento')->where('tenant_id', $tenantId)->where('usuario_id', $user->getKey())
             ->where('establecimiento_id', $this->establecimiento)->exists();
         $warehouseAssigned = DB::table('usuario_almacen')->where('tenant_id', $tenantId)
             ->where('usuario_id', $user->getKey())->where('almacen_id', $this->almacen)->exists();
 
-        abort_unless($hasRole && $warehouse !== null && (! $manager || $user->puede_ver_almacen) && ($admin || ($isWarehouseOperator ? $warehouseAssigned : $assigned)), 403);
+        abort_unless(
+            $hasRole
+                && $warehouse !== null
+                && ($admin || ! $manager || $user->puede_ver_almacen)
+                && ($admin || ($manager ? $assigned : ($isWarehouseOperator ? $warehouseAssigned : $assigned))),
+            403,
+        );
+    }
+
+    private function autorizarGestorCatalogo(): void
+    {
+        $this->autorizarOperador();
+        $user = auth()->user();
+        abort_unless($user->roles()->whereIn('roles.slug', ['admin', 'gerente'])->wherePivot('tenant_id', $user->tenant_id)->exists(), 403);
+    }
+
+    private function autorizarEdicionProducto(): void
+    {
+        $this->autorizarOperador();
+        $user = auth()->user();
+        abort_unless($user->roles()->whereIn('roles.slug', ['admin', 'gerente', 'almacen'])->wherePivot('tenant_id', $user->tenant_id)->exists(), 403);
+    }
+
+    private function autorizarAltaProducto(): void
+    {
+        $this->autorizarOperador();
+        $user = auth()->user();
+        abort_unless($user->roles()->whereIn('roles.slug', ['admin', 'gerente', 'almacen'])->wherePivot('tenant_id', $user->tenant_id)->exists(), 403);
     }
 
     public function render()
     {
+        $this->autorizarOperador();
         $tenantId = (int) auth()->user()->tenant_id;
-        $existencias = Existencia::query()
-            ->where('tenant_id', $tenantId)
-            ->where('almacen_id', $this->almacen)
-            ->whereHas('producto', fn ($query) => $query->where('nombre', 'like', '%'.$this->buscar.'%')->orWhere('sku', 'like', '%'.$this->buscar.'%'))
-            ->with(['producto:id,sku,nombre,unidad_medida,stock_minimo', 'ubicacion:id,nombre,codigo', 'lote:id,numero_lote'])
-            ->orderBy('producto_id')
-            ->paginate(30);
+        $productosInventario = Producto::query()
+            ->where('tenant_id', $tenantId)->where('activo', true)
+            ->whereExists(fn ($query) => $query->selectRaw('1')->from('producto_almacen as pa')->whereColumn('pa.producto_id', 'productos.id')->where('pa.tenant_id', $tenantId)->where('pa.almacen_id', $this->almacen)->where('pa.activo', true))
+            ->whereHas('existencias', fn ($stocks) => $stocks->where('tenant_id', $tenantId)->where('almacen_id', $this->almacen))
+            ->when($this->buscar !== '', fn ($query) => $query->where(fn ($q) => $q->where('nombre', 'ilike', '%'.$this->buscar.'%')->orWhere('sku', 'ilike', '%'.$this->buscar.'%')->orWhereHas('codigosIdentificacion', fn ($codes) => $codes->where('tenant_id', $tenantId)->where('codigo', 'ilike', '%'.$this->buscar.'%'))))
+            ->when($this->filtroCategoria !== '', fn ($query) => $query->where('categoria_id', $this->filtroCategoria))
+            ->when($this->filtroUbicacion !== '', fn ($query) => $query->whereHas('existencias', fn ($stocks) => $stocks->where('tenant_id', $tenantId)->where('almacen_id', $this->almacen)->where('ubicacion_id', $this->filtroUbicacion)))
+            ->when($this->filtroEstado === 'bajo', fn ($query) => $query->whereRaw('(select coalesce(sum(e2.cantidad), 0) from existencias e2 where e2.tenant_id = productos.tenant_id and e2.almacen_id = ? and e2.producto_id = productos.id) <= productos.stock_minimo', [$this->almacen]))
+            ->when($this->filtroEstado === 'disponible', fn ($query) => $query->whereRaw('(select coalesce(sum(e2.cantidad), 0) from existencias e2 where e2.tenant_id = productos.tenant_id and e2.almacen_id = ? and e2.producto_id = productos.id) > productos.stock_minimo', [$this->almacen]))
+            ->withSum(['existencias as stock_almacen' => fn ($stocks) => $stocks->where('tenant_id', $tenantId)->where('almacen_id', $this->almacen)], 'cantidad')
+            ->with('categoria:id,nombre')
+            ->with('codigosIdentificacion:id,producto_id,tipo,codigo')
+            ->with(['existencias' => fn ($stocks) => $stocks->where('tenant_id', $tenantId)->where('almacen_id', $this->almacen)->with('ubicacion:id,nombre')])
+            ->orderBy('nombre')->paginate(10);
+        $productosSuspendidos = Producto::query()->where('tenant_id', $tenantId)->where('activo', true)
+            ->whereExists(fn ($query) => $query->selectRaw('1')->from('producto_almacen as pa')->whereColumn('pa.producto_id', 'productos.id')->where('pa.tenant_id', $tenantId)->where('pa.almacen_id', $this->almacen)->where('pa.activo', false))
+            ->withSum(['existencias as stock_almacen' => fn ($stocks) => $stocks->where('tenant_id', $tenantId)->where('almacen_id', $this->almacen)], 'cantidad')
+            ->with(['categoria:id,nombre', 'existencias' => fn ($stocks) => $stocks->where('tenant_id', $tenantId)->where('almacen_id', $this->almacen)->with('ubicacion:id,nombre')])
+            ->orderBy('nombre')->get();
         $movimientos = StockMovimiento::query()
             ->where('tenant_id', $tenantId)
             ->where(fn ($query) => $query->where('almacen_origen_id', $this->almacen)->orWhere('almacen_destino_id', $this->almacen))
@@ -177,8 +541,14 @@ class Show extends Component
             ->latest('id')
             ->limit(20)
             ->get();
+        $bajas = StockMovimiento::query()->where('tenant_id', $tenantId)->where('almacen_origen_id', $this->almacen)
+            ->whereIn('tipo', ['baja_manual', 'salida_manual'])->with('producto:id,sku,nombre')->latest('id')->limit(50)->get();
         $productos = Producto::query()->where('tenant_id', $tenantId)->where('activo', true)->orderBy('nombre')->get(['id', 'sku', 'nombre']);
+        $categorias = Categoria::query()->where('tenant_id', $tenantId)->orderBy('nombre')->get(['id', 'nombre']);
+        $ubicaciones = Ubicacion::query()->where('tenant_id', $tenantId)->where('almacen_id', $this->almacen)->orderBy('nombre')->get(['id', 'nombre']);
+        $productoEscaneado = $this->productoEscaneadoId ? Producto::query()->where('tenant_id', $tenantId)->whereKey($this->productoEscaneadoId)->with('categoria:id,nombre')->withSum(['existencias as stock_almacen' => fn ($stocks) => $stocks->where('tenant_id', $tenantId)->where('almacen_id', $this->almacen)], 'cantidad')->with(['existencias' => fn ($stocks) => $stocks->where('tenant_id', $tenantId)->where('almacen_id', $this->almacen)->with('ubicacion:id,nombre')])->first() : null;
+        $productoDetalle = $this->productoSeleccionado ? Producto::query()->where('tenant_id', $tenantId)->whereKey($this->productoSeleccionado)->with('categoria:id,nombre')->withSum(['existencias as stock_almacen' => fn ($stocks) => $stocks->where('tenant_id', $tenantId)->where('almacen_id', $this->almacen)], 'cantidad')->first() : null;
 
-        return view('livewire.inventario.show', compact('existencias', 'movimientos', 'productos'))->layout('layouts.app');
+        return view('livewire.inventario.show', compact('productosInventario', 'productosSuspendidos', 'movimientos', 'bajas', 'productos', 'categorias', 'ubicaciones', 'productoEscaneado', 'productoDetalle'))->layout('layouts.app');
     }
 }

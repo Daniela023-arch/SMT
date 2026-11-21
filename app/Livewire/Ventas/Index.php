@@ -95,6 +95,7 @@ class Index extends Component
         $producto = Producto::query()
             ->where('tenant_id', auth()->user()->tenant_id)
             ->where('activo', true)
+            ->whereExists(fn ($query) => $query->selectRaw('1')->from('producto_almacen as pa')->whereColumn('pa.producto_id', 'productos.id')->where('pa.tenant_id', auth()->user()->tenant_id)->where('pa.almacen_id', $this->almacen)->where('pa.activo', true))
             ->findOrFail($productoId);
 
         $esVentas = auth()->user()->roles()->where('roles.slug', 'ventas')->wherePivot('tenant_id', auth()->user()->tenant_id)->exists();
@@ -133,6 +134,7 @@ class Index extends Component
         $tenantId = (int) auth()->user()->tenant_id;
         $codigo = trim($datos['codigoEscaneado']);
         $producto = Producto::query()->where('tenant_id', $tenantId)->where('activo', true)
+            ->whereExists(fn ($query) => $query->selectRaw('1')->from('producto_almacen as pa')->whereColumn('pa.producto_id', 'productos.id')->where('pa.tenant_id', $tenantId)->where('pa.almacen_id', $this->almacen)->where('pa.activo', true))
             ->where(fn ($query) => $query->where('sku', $codigo)
                 ->orWhereHas('codigosIdentificacion', fn ($codes) => $codes->where('tenant_id', $tenantId)->where('codigo', $codigo)))
             ->first();
@@ -163,7 +165,9 @@ class Index extends Component
             'codigoEscaneado' => ['required', 'string', 'max:255'],
             'tipoCodigo' => ['required', 'in:barcode,qr'],
         ]);
-        $producto = Producto::query()->where('tenant_id', $tenantId)->where('activo', true)->findOrFail($datos['productoCodigoId']);
+        $producto = Producto::query()->where('tenant_id', $tenantId)->where('activo', true)
+            ->whereExists(fn ($query) => $query->selectRaw('1')->from('producto_almacen as pa')->whereColumn('pa.producto_id', 'productos.id')->where('pa.tenant_id', $tenantId)->where('pa.almacen_id', $this->almacen)->where('pa.activo', true))
+            ->findOrFail($datos['productoCodigoId']);
         $codigo = trim($datos['codigoEscaneado']);
 
         if (CodigoIdentificacion::query()->where('tenant_id', $tenantId)->where('codigo', $codigo)->exists()) {
@@ -388,7 +392,9 @@ class Index extends Component
 
             $subtotal = 0;
             foreach ($lineas as $indice => $linea) {
-                $producto = Producto::query()->where('tenant_id', $tenantId)->where('activo', true)->findOrFail($linea['producto_id']);
+                $producto = Producto::query()->where('tenant_id', $tenantId)->where('activo', true)
+                    ->whereExists(fn ($query) => $query->selectRaw('1')->from('producto_almacen as pa')->whereColumn('pa.producto_id', 'productos.id')->where('pa.tenant_id', $tenantId)->where('pa.almacen_id', $this->almacen)->where('pa.activo', true))
+                    ->findOrFail($linea['producto_id']);
                 $cantidad = (float) $linea['cantidad'];
                 $loteId = filled($linea['lote_id'] ?? null) ? (int) $linea['lote_id'] : null;
                 $unidadId = filled($linea['unidad_inventario_id'] ?? null) ? (int) $linea['unidad_inventario_id'] : null;
@@ -416,6 +422,7 @@ class Index extends Component
                     'lote_id' => $loteId,
                     'cantidad' => $cantidad,
                     'precio_unitario' => $precio,
+                    'costo_unitario' => $producto->costo_unitario,
                     'descuento' => 0,
                     'impuesto' => 0,
                     'total' => $importe,
@@ -458,7 +465,11 @@ class Index extends Component
 
     private function esEncargadoVentas(): bool
     {
-        return auth()->user()->roles()->where('roles.slug', 'ventas')->wherePivot('tenant_id', auth()->user()->tenant_id)->exists();
+        $user = auth()->user();
+        $tenantId = (int) $user->tenant_id;
+
+        return ! $user->roles()->whereIn('roles.slug', ['admin', 'gerente'])->wherePivot('tenant_id', $tenantId)->exists()
+            && $user->roles()->where('roles.slug', 'ventas')->wherePivot('tenant_id', $tenantId)->exists();
     }
 
     private function autorizarGestionVentas(): void
@@ -484,18 +495,24 @@ class Index extends Component
         $warehouse = Almacen::query()->where('tenant_id', $tenantId)->where('establecimiento_id', $this->establecimiento)
             ->where('activo', true)->whereHas('establecimiento', fn ($query) => $query->where('activo', true))->find($this->almacen);
         $admin = $user->roles()->where('roles.slug', 'admin')->wherePivot('tenant_id', $tenantId)->exists();
-        $sales = $user->roles()->where('roles.slug', 'ventas')->wherePivot('tenant_id', $tenantId)->exists();
-        $manager = $user->roles()->where('roles.slug', 'gerente')->wherePivot('tenant_id', $tenantId)->exists();
+        $manager = ! $admin && $user->roles()->where('roles.slug', 'gerente')->wherePivot('tenant_id', $tenantId)->exists();
         $assigned = DB::table('usuario_establecimiento')->where('tenant_id', $tenantId)->where('usuario_id', $user->getKey())
             ->where('establecimiento_id', $this->establecimiento)->exists();
         $assignedWarehouse = DB::table('usuario_almacen')->where('tenant_id', $tenantId)->where('usuario_id', $user->getKey())
             ->where('almacen_id', $this->almacen)->exists();
 
-        abort_unless($hasRole && $warehouse !== null && (! $manager || $user->puede_ver_punto_venta) && ($admin || ($sales ? $assignedWarehouse : $assigned)), 403);
+        abort_unless(
+            $hasRole
+                && $warehouse !== null
+                && ($admin || ! $manager || $user->puede_ver_punto_venta)
+                && ($admin || ($manager ? $assigned : $assignedWarehouse)),
+            403,
+        );
     }
 
     public function render()
     {
+        $this->autorizarVentas();
         $tenantId = (int) auth()->user()->tenant_id;
         $ventas = Venta::query()->where('tenant_id', $tenantId)
             ->where('establecimiento_id', $this->establecimiento)->where('almacen_id', $this->almacen)
@@ -503,6 +520,7 @@ class Index extends Component
         $productosEnCarrito = collect($this->lineas)->pluck('producto_id')->filter()->map(fn ($id) => (int) $id)->all();
         $esVendedor = auth()->user()->roles()->where('roles.slug', 'ventas')->wherePivot('tenant_id', $tenantId)->exists();
         $productos = Producto::query()->where('tenant_id', $tenantId)->where('activo', true)
+            ->whereExists(fn ($query) => $query->selectRaw('1')->from('producto_almacen as pa')->whereColumn('pa.producto_id', 'productos.id')->where('pa.tenant_id', $tenantId)->where('pa.almacen_id', $this->almacen)->where('pa.activo', true))
             ->withSum(['existencias as stock_disponible' => fn ($query) => $query
                 ->where('tenant_id', $tenantId)->where('almacen_id', $this->almacen)], 'cantidad')
             ->when($esVendedor, fn ($query) => $query->whereHas('existencias', fn ($existencias) => $existencias
@@ -518,6 +536,7 @@ class Index extends Component
         if ($productosEnCarrito !== []) {
             $productos = $productos->merge(Producto::query()->where('tenant_id', $tenantId)->where('activo', true)
                 ->whereIn('id', $productosEnCarrito)
+                ->whereExists(fn ($query) => $query->selectRaw('1')->from('producto_almacen as pa')->whereColumn('pa.producto_id', 'productos.id')->where('pa.tenant_id', $tenantId)->where('pa.almacen_id', $this->almacen)->where('pa.activo', true))
                 ->withSum(['existencias as stock_disponible' => fn ($query) => $query
                     ->where('tenant_id', $tenantId)->where('almacen_id', $this->almacen)], 'cantidad')
                 ->get(['id', 'sku', 'nombre', 'unidad_medida', 'precio_venta', 'requiere_serie']))

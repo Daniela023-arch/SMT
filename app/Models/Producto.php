@@ -37,6 +37,10 @@ class Producto extends Model
         'sku',
         'nombre',
         'descripcion',
+        'fabricante',
+        'modelo',
+        'costo_unitario',
+        'imagen_path',
         'unidad_medida',
         'precio_venta',
         'stock_minimo',
@@ -48,6 +52,7 @@ class Producto extends Model
     {
         return [
             'precio_venta'   => 'decimal:2',
+            'costo_unitario' => 'decimal:2',
             'stock_minimo'   => 'decimal:3',
             'requiere_serie' => 'boolean',
             'activo'         => 'boolean',

@@ -33,6 +33,10 @@
     }
     if ($isAdmin || $isGerente) {
         $navItems[] = ['route' => 'tenant.usuarios', 'label' => 'Personal', 'icon' => 'users'];
+        $navItems[] = ['route' => 'tenant.reportes', 'label' => 'Reportes', 'icon' => 'chart-bar'];
+    }
+    if ($isAdmin || ($isGerente && $user->puede_ver_almacen)) {
+        $navItems[] = ['route' => 'compras.index', 'label' => 'Compras', 'icon' => 'shopping-bag'];
     }
     if ($isAdmin || $isGerente) {
         $navItems[] = ['route' => 'productos.index', 'label' => 'Catálogo', 'icon' => 'cube'];
@@ -128,6 +132,8 @@
                                     @case('users')<svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20v-1.4A5.5 5.5 0 0 1 9 13.1a5.5 5.5 0 0 1 5.5 5.5V20m.2-14.8a3.2 3.2 0 0 1 0 6.2m2.3 2a4.7 4.7 0 0 1 3.5 4.5V20"/></svg>@break
                                     @case('building-storefront')<svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 10h18l-2-6H5l-2 6Zm2 0v10h14V10m-9 10v-6h4v6"/><path d="M3 10a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/></svg>@break
                                     @case('arrows-right-left')<svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M17 3l4 4-4 4M3 7h18M7 21l-4-4 4-4m14 4H3"/></svg>@break
+                                    @case('shopping-bag')<svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 8h14l1 12H4L5 8Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg>@break
+                                    @case('chart-bar')<svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 20V10m5 10V4m5 16v-7m5 7V7"/><path d="M2 20h20"/></svg>@break
                                 @endswitch
                             </span>
                             <span class="whitespace-nowrap">{{ $item['label'] }}</span>

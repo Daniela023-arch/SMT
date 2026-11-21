@@ -100,6 +100,10 @@ class TenantDashboardController
             })
             ->where('productos.tenant_id', $tenantId)
             ->where('productos.activo', true)
+            ->when($esAlmacen && ! $esAdmin, fn ($query) => $query->whereExists(fn ($assignment) => $assignment
+                ->selectRaw('1')->from('producto_almacen as pa')
+                ->whereColumn('pa.producto_id', 'productos.id')->where('pa.tenant_id', $tenantId)
+                ->whereIn('pa.almacen_id', $almacenIds)->where('pa.activo', true)))
             ->select(['productos.id', 'productos.nombre', 'productos.sku', 'productos.stock_minimo'])
             ->selectRaw('COALESCE(SUM(existencias.cantidad), 0) as existencia_actual')
             ->groupBy('productos.id', 'productos.nombre', 'productos.sku', 'productos.stock_minimo')
@@ -107,6 +111,17 @@ class TenantDashboardController
             ->orderBy('productos.nombre')
             ->limit(6)
             ->get() : collect();
+
+        $totalProductos = $esAlmacen && ! $esAdmin
+            ? DB::table('producto_almacen as pa')
+                ->join('productos', 'productos.id', '=', 'pa.producto_id')
+                ->where('pa.tenant_id', $tenantId)
+                ->whereIn('pa.almacen_id', $almacenIds)
+                ->where('pa.activo', true)
+                ->where('productos.tenant_id', $tenantId)
+                ->where('productos.activo', true)
+                ->distinct('productos.id')->count('productos.id')
+            : $productos->count();
 
         $movimientos = $puedeVerAlmacen ? StockMovimiento::query()
             ->with(['producto:id,nombre,sku', 'usuario:id,name'])
@@ -134,7 +149,7 @@ class TenantDashboardController
             'personalGerenteTotal' => $personalGerenteTotal,
             'sucursalesEnAlcance' => $sucursalesEnAlcance,
             'almacenesOperativos' => $almacenes,
-            'totalProductos' => $productos->count(),
+            'totalProductos' => $totalProductos,
             'ventasHoyCantidad' => $ventasHoyCantidad,
             'ventasHoyTotal' => $ventasHoyTotal,
             'productosBajoStock' => $productosBajoStock,

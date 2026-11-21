@@ -5,6 +5,7 @@
     'placeholder' => 'Escanea o escribe el código',
     'camera' => true,
     'submit' => true,
+    'live' => false,
     'status' => 'Admite lector USB/Bluetooth (incluidos QR) o la cámara del dispositivo.',
 ])
 
@@ -13,7 +14,7 @@
 <div id="{{ $scannerId }}" class="space-y-2" data-barcode-scanner>
     <label for="{{ $scannerId }}-input" class="block text-xs font-semibold text-slate-800 dark:text-slate-100">{{ $label }}</label>
     <div class="flex flex-col gap-2 sm:flex-row">
-        <input id="{{ $scannerId }}-input" data-barcode-input autofocus type="search" wire:model="{{ $model }}" wire:keydown.enter.prevent="{{ $action }}" autocomplete="off" placeholder="{{ $placeholder }}" class="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-950 placeholder:text-slate-500 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-400" />
+        <input id="{{ $scannerId }}-input" data-barcode-input autofocus type="search" @if($live) wire:model.live.debounce.250ms="{{ $model }}" @else wire:model="{{ $model }}" @endif wire:keydown.enter.prevent="{{ $action }}" autocomplete="off" placeholder="{{ $placeholder }}" class="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-950 placeholder:text-slate-500 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-400" />
         @if ($camera || $submit)
         <div class="flex shrink-0 gap-2">
             @if ($camera)

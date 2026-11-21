@@ -18,6 +18,7 @@ class DetalleVenta extends Model
         'lote_id',
         'cantidad',
         'precio_unitario',
+        'costo_unitario',
         'descuento',
         'impuesto',
         'total'
@@ -28,6 +29,7 @@ class DetalleVenta extends Model
         return [
             'cantidad' => 'decimal:3',
             'precio_unitario' => 'decimal:2',
+            'costo_unitario' => 'decimal:2',
             'descuento' => 'decimal:2',
             'impuesto' => 'decimal:2',
             'total' => 'decimal:2'

@@ -64,5 +64,5 @@
         @endforelse
     </div><p class="mt-5 text-center text-xs text-slate-500">El envío de una solicitud no genera un cargo ni activa automáticamente una cuenta.</p></section>
 
-    <section class="bg-indigo-800 px-4 py-14 text-white"><div class="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 md:flex-row md:items-center md:px-8"><div><h2 class="text-2xl font-extrabold">¿Listo para ordenar tu operación?</h2><p class="mt-2 text-indigo-100">Platícanos cuántas sucursales y almacenes necesitas administrar.</p></div><a href="{{ route('public.solicitar') }}" wire:navigate class="rounded-full bg-white px-6 py-3 font-bold text-indigo-800 hover:bg-indigo-50">Solicitar información →</a></div></section>
+    <section class="border-y border-slate-200 bg-[#F1F5F9] px-4 py-14 text-slate-950"><div class="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 md:flex-row md:items-center md:px-8"><div><h2 class="text-2xl font-extrabold">¿Listo para ordenar tu operación?</h2><p class="mt-2 text-slate-600">Platícanos cuántas sucursales y almacenes necesitas administrar.</p></div><a href="{{ route('public.solicitar') }}" wire:navigate class="rounded-full bg-indigo-700 px-6 py-3 font-bold text-white shadow-sm transition hover:bg-indigo-800">Solicitar información →</a></div></section>
 </main>

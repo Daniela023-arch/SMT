@@ -5,8 +5,9 @@
             return ['indice' => $indice, 'producto' => $producto, 'cantidad' => (float) ($linea['cantidad'] ?: 0)];
         })->filter(fn ($linea) => $linea['producto'] !== null);
         $totalCarrito = $carrito->sum(fn ($linea) => (float) $linea['producto']->precio_venta * $linea['cantidad']);
-        $esPersonalVentas = auth()->user()->roles()->where('roles.slug', 'ventas')->wherePivot('tenant_id', auth()->user()->tenant_id)->exists();
-        $puedeGestionarVentas = auth()->user()->roles()->whereIn('roles.slug', ['admin', 'gerente'])->wherePivot('tenant_id', auth()->user()->tenant_id)->exists();
+        $rolesPuntoVenta = auth()->user()->roles()->wherePivot('tenant_id', auth()->user()->tenant_id)->pluck('roles.slug');
+        $puedeGestionarVentas = $rolesPuntoVenta->contains('admin') || $rolesPuntoVenta->contains('gerente');
+        $esPersonalVentas = ! $puedeGestionarVentas && $rolesPuntoVenta->contains('ventas');
     @endphp
 
     <header class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">

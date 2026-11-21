@@ -60,7 +60,7 @@ class EnsureWarehouseAccess
             ->pluck('r.slug');
 
         $user = $request->user();
-        if ($roles->contains('gerente')) {
+        if (! $roles->contains('admin') && $roles->contains('gerente')) {
             if ($request->routeIs('ventas.index') && ! $user->puede_ver_punto_venta) {
                 abort(Response::HTTP_NOT_FOUND);
             }
@@ -82,11 +82,11 @@ class EnsureWarehouseAccess
             ->where('almacen_id', $warehouse->getKey())
             ->exists();
 
-        $isWarehouseOperator = $roles->contains('almacen');
         $hasBranchScope = $roles->contains('gerente');
-        $hasAccess = $isWarehouseOperator
-            ? $isAssignedToWarehouse
-            : ($roles->contains('ventas') ? $isAssignedToWarehouse : ($hasBranchScope && $isAssignedToBranch));
+        $hasWarehouseAssignment = $roles->contains('almacen') || $roles->contains('ventas');
+        $hasAccess = $hasBranchScope
+            ? $isAssignedToBranch
+            : ($hasWarehouseAssignment && $isAssignedToWarehouse);
 
         if (! $hasAccess) {
             abort(Response::HTTP_NOT_FOUND);

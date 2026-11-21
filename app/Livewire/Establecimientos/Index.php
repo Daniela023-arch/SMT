@@ -2,9 +2,7 @@
 
 namespace App\Livewire\Establecimientos;
 
-use App\Models\Almacen;
 use App\Models\Establecimiento;
-use App\Models\Ubicacion;
 use App\Services\EstablecimientoService;
 use Flux\Flux;
 use Illuminate\Support\Facades\DB;
@@ -28,12 +26,6 @@ class Index extends Component
     public string $codigoAlmacen = '';
 
     public string $nombreAlmacen = '';
-
-    public int $almacenSeleccionado = 0;
-
-    public string $nombreUbicacion = '';
-
-    public string $codigoUbicacion = '';
 
     public int $usuarioId = 0;
 
@@ -90,33 +82,6 @@ class Index extends Component
         Flux::toast(variant: 'success', text: 'Almacén creado con ubicación principal.');
     }
 
-    public function crearUbicacion(): void
-    {
-        abort_unless(auth()->user()->roles()
-            ->whereIn('roles.slug', ['admin', 'gerente', 'almacen'])
-            ->wherePivot('tenant_id', auth()->user()->tenant_id)
-            ->exists(), 403);
-
-        $tenantId = (int) auth()->user()->tenant_id;
-        $datos = $this->validate([
-            'almacenSeleccionado' => ['required', 'integer', 'min:1'],
-            'nombreUbicacion' => ['required', 'string', 'max:255'],
-            'codigoUbicacion' => ['nullable', 'string', 'max:255', Rule::unique('ubicaciones', 'codigo')->where('tenant_id', $tenantId)],
-        ]);
-        $almacen = Almacen::query()->where('tenant_id', $tenantId)->findOrFail($datos['almacenSeleccionado']);
-        $this->autorizarAccesoAlmacen($almacen);
-
-        Ubicacion::query()->create([
-            'tenant_id' => $tenantId,
-            'almacen_id' => $almacen->getKey(),
-            'nombre' => $datos['nombreUbicacion'],
-            'codigo' => $datos['codigoUbicacion'] ?: null,
-        ]);
-
-        $this->reset('nombreUbicacion', 'codigoUbicacion');
-        Flux::toast(variant: 'success', text: 'Ubicación creada.');
-    }
-
     public function asignarUsuario(EstablecimientoService $service): void
     {
         $this->autorizarAdmin();
@@ -139,21 +104,6 @@ class Index extends Component
     private function autorizarAdmin(): void
     {
         abort_unless(auth()->user()->roles()->where('roles.slug', 'admin')->wherePivot('tenant_id', auth()->user()->tenant_id)->exists(), 403);
-    }
-
-    private function autorizarAccesoAlmacen(Almacen $almacen): void
-    {
-        $user = auth()->user();
-        $tenantId = (int) $user->tenant_id;
-        abort_unless($almacen->activo && $almacen->establecimiento()->where('activo', true)->exists(), 404);
-        $admin = $user->roles()->where('roles.slug', 'admin')->wherePivot('tenant_id', $tenantId)->exists();
-        $gerente = $user->roles()->where('roles.slug', 'gerente')->wherePivot('tenant_id', $tenantId)->exists();
-        $assigned = DB::table('usuario_establecimiento')->where('tenant_id', $tenantId)
-            ->where('usuario_id', $user->getKey())->where('establecimiento_id', $almacen->establecimiento_id)->exists();
-        $assignedWarehouse = DB::table('usuario_almacen')->where('tenant_id', $tenantId)
-            ->where('usuario_id', $user->getKey())->where('almacen_id', $almacen->getKey())->exists();
-        $isWarehouseOperator = $user->roles()->where('roles.slug', 'almacen')->wherePivot('tenant_id', $tenantId)->exists();
-        abort_unless($admin || ($gerente && $user->puede_ver_almacen && $assigned) || ($isWarehouseOperator && $assignedWarehouse), 404);
     }
 
     private function autorizarAdminOGerenteEnSucursal(int $establecimientoId): void

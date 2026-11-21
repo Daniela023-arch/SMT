@@ -38,26 +38,11 @@
                 <div class="pt-1"><flux:button type="submit" variant="primary">Crear almacén</flux:button></div>
             </form>
 
-            <form wire:submit="crearUbicacion" class="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
-                <div><h2 class="font-semibold text-slate-950 dark:text-white">Agregar ubicación interna</h2><p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Organiza el almacén por pasillos, racks o estantes.</p></div>
-                <flux:select wire:model="almacenSeleccionado" label="Almacén" required><flux:select.option value="0">Selecciona un almacén</flux:select.option>@foreach($establecimientos as $establecimiento)@foreach($establecimiento->almacenes as $almacen)<flux:select.option value="{{ $almacen->id }}">{{ $establecimiento->nombre }} · {{ $almacen->nombre }}</flux:select.option>@endforeach @endforeach</flux:select>
-                <div class="grid gap-4 sm:grid-cols-2"><flux:input wire:model="nombreUbicacion" label="Nombre" placeholder="Ej. Pasillo 2, Rack A" required /><flux:input wire:model="codigoUbicacion" label="Código (opcional)" /></div>
-                <flux:button type="submit" variant="primary">Guardar ubicación</flux:button>
-            </form>
-
         </section>
     @endif
 
-    @if(auth()->user()->roles()->where('roles.slug', 'almacen')->wherePivot('tenant_id', auth()->user()->tenant_id)->exists())
-        <form wire:submit="crearUbicacion" class="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
-            <div><h2 class="font-semibold text-slate-950 dark:text-white">Administrar ubicaciones</h2><p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Agrega pasillos, racks o estantes a tus almacenes asignados.</p></div>
-            <div class="grid gap-4 md:grid-cols-3"><flux:select wire:model="almacenSeleccionado" label="Almacén asignado" required><flux:select.option value="0">Selecciona un almacén</flux:select.option>@foreach($establecimientos as $establecimiento)@foreach($establecimiento->almacenes as $almacen)<flux:select.option value="{{ $almacen->id }}">{{ $establecimiento->nombre }} · {{ $almacen->nombre }}</flux:select.option>@endforeach @endforeach</flux:select><flux:input wire:model="nombreUbicacion" label="Nombre de la ubicación" required /><flux:input wire:model="codigoUbicacion" label="Código (opcional)" /></div>
-            <flux:button type="submit" variant="primary">Crear ubicación</flux:button>
-        </form>
-    @endif
-
     <section class="space-y-4">
-        <div><h2 class="text-lg font-bold text-slate-950 dark:text-white">Estructura de la empresa</h2><p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Accesos rápidos a {{ $puedeVerAlmacen && $puedeVerPuntoVenta ? 'inventario y punto de venta' : ($puedeVerAlmacen ? 'inventario' : 'punto de venta') }}.</p></div>
+        <div><h2 class="text-lg font-bold text-slate-950 dark:text-white">Estructura de la empresa</h2><p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Accesos rápidos a inventarios.</p></div>
         @forelse($establecimientos as $establecimiento)
             <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
                 <div class="flex flex-col justify-between gap-4 border-b border-slate-100 bg-slate-50/80 p-5 dark:border-slate-800 dark:bg-slate-950/60 sm:flex-row sm:items-center sm:px-6">

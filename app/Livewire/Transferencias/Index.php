@@ -20,7 +20,9 @@ class Index extends Component
 
     public int $almacenDestinoId = 0;
 
-    public array $lineas = [['producto_id' => '', 'cantidad' => '']];
+    public string $productoId = '';
+
+    public string $cantidadSolicitada = '';
 
     public string $motivo = '';
 
@@ -28,27 +30,13 @@ class Index extends Component
 
     public array $recepciones = [];
 
-    public function agregarLinea(): void
-    {
-        $this->lineas[] = ['producto_id' => '', 'cantidad' => ''];
-    }
-
-    public function quitarLinea(int $indice): void
-    {
-        if (count($this->lineas) > 1) {
-            unset($this->lineas[$indice]);
-            $this->lineas = array_values($this->lineas);
-        }
-    }
-
     public function solicitar(TransferenciaService $service): void
     {
         $datos = $this->validate([
             'almacenOrigenId' => ['required', 'integer', 'min:1'],
             'almacenDestinoId' => ['required', 'integer', 'different:almacenOrigenId'],
-            'lineas' => ['required', 'array', 'min:1'],
-            'lineas.*.producto_id' => ['required', 'integer', 'min:1'],
-            'lineas.*.cantidad' => ['required', 'numeric', 'gt:0', 'decimal:0,4'],
+            'productoId' => ['required', 'integer', 'min:1'],
+            'cantidadSolicitada' => ['required', 'numeric', 'gt:0', 'decimal:0,4'],
             'motivo' => ['nullable', 'string', 'max:1000'],
         ]);
 
@@ -57,14 +45,13 @@ class Index extends Component
             (int) auth()->id(),
             $datos['almacenOrigenId'],
             $datos['almacenDestinoId'],
-            array_map(fn ($linea) => [
-                'producto_id' => (int) $linea['producto_id'],
-                'cantidad' => (float) $linea['cantidad'],
-            ], $datos['lineas']),
+            [[
+                'producto_id' => (int) $datos['productoId'],
+                'cantidad' => (float) $datos['cantidadSolicitada'],
+            ]],
             $datos['motivo'] ?: null,
         );
-        $this->reset('motivo', 'lineas');
-        $this->lineas = [['producto_id' => '', 'cantidad' => '']];
+        $this->reset('motivo', 'productoId', 'cantidadSolicitada');
         Flux::toast(variant: 'success', text: 'Transferencia solicitada y enviada a autorización.');
     }
 
