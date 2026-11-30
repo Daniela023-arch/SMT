@@ -39,6 +39,7 @@ services:
     volumes:
       - ./:/var/www/html
       - node_modules:/var/www/html/node_modules
+      - composer_vendor:/var/www/html/vendor
     networks:
       - laravel
 
