@@ -30,7 +30,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}" />
 
     <title>{{ filled($title) ? $title.' — '.config('app.name', 'MULTIVERSE') : config('app.name', 'MULTIVERSE') }}</title>
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/images/multiverse-eclipse.png?v=2" type="image/png" />
 
     {{-- Fuente: Plus Jakarta Sans (Google Fonts CDN) --}}
     <link rel="preconnect" href="https://fonts.googleapis.com" />

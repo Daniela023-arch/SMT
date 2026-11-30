@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Vista previa de pago | MULTIVERSE</title>
+    <link rel="icon" href="/images/multiverse-eclipse.png?v=2" type="image/png" />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-[#eef2f8] text-slate-900 antialiased">

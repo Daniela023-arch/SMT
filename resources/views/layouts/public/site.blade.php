@@ -4,6 +4,7 @@
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="MULTIVERSE ayuda a ferreterías a controlar productos, existencias, ventas y transferencias entre sucursales.">
     <title>{{ $title ?? 'MULTIVERSE | Inventario para ferreterías' }}</title>
+    <link rel="icon" href="/images/multiverse-eclipse.png?v=2" type="image/png" />
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -31,7 +32,7 @@
     {{ $slot }}
     <footer class="bg-slate-950 text-white">
         <div class="mx-auto grid max-w-7xl gap-8 px-4 py-12 md:grid-cols-3 md:px-8">
-            <div><x-multiverse-logo class="h-9 w-auto rounded bg-white px-2" /><p class="mt-3 max-w-sm text-sm leading-6 text-slate-400">Control de inventario, ventas y operación para ferreterías con una o varias sucursales.</p></div>
+            <div><x-multiverse-logo class="h-9 w-auto rounded bg-white px-2 dark:bg-slate-900" /><p class="mt-3 max-w-sm text-sm leading-6 text-slate-400">Control de inventario, ventas y operación para ferreterías con una o varias sucursales.</p></div>
             <div><h2 class="font-semibold">Explora</h2><div class="mt-3 grid gap-2 text-sm text-slate-400"><a href="{{ route('home') }}#funcionalidades">Funcionalidades</a><a href="{{ route('home') }}#planes">Planes</a><a href="{{ route('public.solicitar') }}" wire:navigate>Solicitar información</a></div></div>
             <p class="text-sm text-slate-400">Tu solicitud se revisa antes de activar un espacio de trabajo. La contratación y configuración se confirman contigo.</p>
         </div>
