@@ -7,6 +7,7 @@ services:
     working_dir: /var/www/html
     volumes:
       - ./:/var/www/html
+      - composer_vendor:/var/www/html/vendor
     environment:
       DB_HOST: db
       DB_PORT: 5432
@@ -68,3 +69,4 @@ networks:
 volumes:
   postgres_data:
   node_modules:
+  composer_vendor:

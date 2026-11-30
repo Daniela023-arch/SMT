@@ -7,7 +7,6 @@
         $totalCarrito = $carrito->sum(fn ($linea) => (float) $linea['producto']->precio_venta * $linea['cantidad']);
         $rolesPuntoVenta = auth()->user()->roles()->wherePivot('tenant_id', auth()->user()->tenant_id)->pluck('roles.slug');
         $puedeGestionarVentas = $rolesPuntoVenta->contains('admin') || $rolesPuntoVenta->contains('gerente');
-        $esPersonalVentas = ! $puedeGestionarVentas && $rolesPuntoVenta->contains('ventas');
     @endphp
 
     <header class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -18,11 +17,6 @@
         </div>
         <div class="flex items-center gap-2">
         <button type="button" wire:click="$set('mostrarOperaciones', true)" class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">Ventas y confirmaciones <span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">{{ $ventas->total() }}</span></button>
-        @unless (auth()->user()->roles()->where('roles.slug', 'ventas')->wherePivot('tenant_id', auth()->user()->tenant_id)->exists())
-        <a href="{{ route('establecimientos.index') }}" wire:navigate class="inline-flex items-center gap-2 self-start rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 sm:self-auto dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">
-            <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg> Cambiar almacén
-        </a>
-        @endunless
         </div>
     </header>
 
@@ -46,7 +40,7 @@
                 <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                     <div><h2 class="font-semibold text-slate-950 dark:text-white">Lector de códigos</h2><p class="mt-1 text-sm text-slate-600 dark:text-slate-300">El lector está listo para recibir el siguiente artículo.</p></div>
                 </div>
-                <div class="mt-5 grid gap-5 rounded-xl bg-slate-50 p-4 dark:bg-slate-950 {{ $esPersonalVentas ? 'lg:grid-cols-1' : 'lg:grid-cols-[minmax(0,1fr)_minmax(240px,0.8fr)]' }}">
+                <div class="mt-5 grid gap-5 rounded-xl bg-slate-50 p-4 dark:bg-slate-950">
                     <div>
                         <x-barcode-scanner model="codigoEscaneado" action="buscarCodigo" label="Escanear" placeholder="Escanea el código de barras o QR" :camera="false" :submit="false" status="Conecta el lector USB/Bluetooth y escanea el producto; se agregará automáticamente." />
                         <div class="relative mt-4">
@@ -69,12 +63,6 @@
                             @endif
                         </div>
                     </div>
-                    @unless (auth()->user()->roles()->where('roles.slug', 'ventas')->wherePivot('tenant_id', auth()->user()->tenant_id)->exists())
-                    <div class="space-y-3">
-                        <label class="block text-xs font-semibold text-slate-800 dark:text-slate-100">Si el código aún no está asociado, elige el producto<select wire:model="productoCodigoId" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-950 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white"><option value="0">Selecciona un producto</option>@foreach($productos as $producto)<option value="{{ $producto->id }}">{{ $producto->sku }} · {{ $producto->nombre }}</option>@endforeach</select></label>
-                        <div class="flex flex-col gap-3 sm:flex-row sm:items-end"><label class="block flex-1 text-xs font-semibold text-slate-800 dark:text-slate-100">Tipo<select wire:model="tipoCodigo" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-950 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white"><option value="barcode">Código de barras</option><option value="qr">Código QR</option></select></label><button type="button" wire:click="guardarCodigoYAgregar" class="rounded-lg border border-blue-300 bg-blue-50 px-3.5 py-2.5 text-sm font-semibold text-blue-900 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-100 dark:hover:bg-blue-900/60">Guardar código y agregar</button></div>
-                    </div>
-                    @endunless
                 </div>
             </div>
 

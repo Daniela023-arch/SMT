@@ -85,7 +85,27 @@ php artisan migrate
 php artisan serve
 ```
 
-Configura primero la conexión de base de datos en `.env`. El archivo de ejemplo usa SQLite. Esta aplicación es la base backend del proyecto; varias áreas descritas por la maqueta, como compras, devoluciones, conteos y suscripciones operativas, aún requieren integración e implementación.
+Configura primero la conexión de base de datos en `.env`. El archivo de ejemplo usa PostgreSQL. Esta aplicación es la base backend del proyecto; varias áreas descritas por la maqueta, como compras, devoluciones, conteos y suscripciones operativas, aún requieren integración e implementación.
+
+### Ejecutar la aplicación con Docker
+
+En un clon nuevo, prepara la configuración y levanta los servicios desde la raíz del proyecto:
+
+```powershell
+Copy-Item .env.example .env
+docker compose up -d --build
+docker compose exec app php artisan key:generate
+docker compose exec app php artisan migrate --seed
+```
+
+Define `DB_DATABASE`, `DB_USERNAME` y `DB_PASSWORD` en `.env` antes de iniciar PostgreSQL. Docker configura Laravel para conectarse al servicio `db` en el puerto interno `5432`; no uses `127.0.0.1` como `DB_HOST` dentro del contenedor. Abre <http://localhost:8080>. El contenedor instala `vendor/` desde `composer.lock` al arrancar si no está presente o si cambió el archivo de dependencias; no se incluye `vendor/` en Git.
+
+Si ejecutas Laravel directamente en Windows, instala las dependencias desde la raíz antes de usar Artisan:
+
+```powershell
+composer install
+php artisan serve
+```
 
 Las pruebas del backend se ejecutan con:
 

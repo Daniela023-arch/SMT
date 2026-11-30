@@ -12,14 +12,21 @@ RUN apt-get update && apt-get install -y \
 COPY --from=composer:2 \
     /usr/bin/composer /usr/bin/composer
 
+COPY docker/php/entrypoint.sh /usr/local/bin/multiverse-entrypoint
+RUN chmod +x /usr/local/bin/multiverse-entrypoint
+
 RUN groupadd -g 1000 laravel \
     && useradd -u 1000 -g laravel \
     -m -s /bin/bash laravel
 
+RUN git config --system --add safe.directory /var/www/html
+
 WORKDIR /var/www/html
+RUN mkdir -p vendor && chown laravel:laravel vendor
 
 USER laravel
 
-EXPOSE 9000
-
+ENTRYPOINT ["/usr/local/bin/multiverse-entrypoint"]
 CMD ["php-fpm"]
+
+EXPOSE 9000

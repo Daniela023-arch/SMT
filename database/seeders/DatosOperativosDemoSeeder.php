@@ -105,7 +105,7 @@ class DatosOperativosDemoSeeder extends Seeder
                 }
 
                 $this->crearVenta($tenant, $branch, $warehouse, $seller, $product, $sales, $payments, $index);
-                $this->crearTransferencia($tenant, $branch, $destinationBranch, $warehouse, $destinationLocation, $operator, $product, $location, $index);
+                $this->crearTransferencia($tenant, $branch, $destinationBranch, $warehouse, $destinationWarehouse, $destinationLocation, $operator, $product, $location, $index);
             }
         });
 
@@ -154,7 +154,7 @@ class DatosOperativosDemoSeeder extends Seeder
         $sale->forceFill(['created_at' => now()->subDays($index % 10)])->save();
     }
 
-    private function crearTransferencia(Tenant $tenant, Establecimiento $origin, Establecimiento $destination, Almacen $originWarehouse, Ubicacion $destinationLocation, User $operator, Producto $product, Ubicacion $location, int $index): void
+    private function crearTransferencia(Tenant $tenant, Establecimiento $origin, Establecimiento $destination, Almacen $originWarehouse, Almacen $destinationWarehouse, Ubicacion $destinationLocation, User $operator, Producto $product, Ubicacion $location, int $index): void
     {
         $folio = sprintf('DEMO-TRF-EXTRA-%04d', $index + 1);
         $transfer = Transferencia::query()->firstOrCreate(

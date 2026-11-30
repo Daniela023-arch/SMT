@@ -3,7 +3,6 @@
 namespace App\Livewire\Ventas;
 
 use App\Models\Almacen;
-use App\Models\CodigoIdentificacion;
 use App\Models\DetalleVenta;
 use App\Models\Existencia;
 use App\Models\Lote;
@@ -41,10 +40,6 @@ class Index extends Component
     public string $busquedaProducto = '';
 
     public string $codigoEscaneado = '';
-
-    public string $tipoCodigo = 'barcode';
-
-    public int $productoCodigoId = 0;
 
     public int $ventaPagoId = 0;
 
@@ -153,40 +148,6 @@ class Index extends Component
         $this->resetErrorBag('codigoEscaneado');
         $this->dispatch('barcode-ready');
         Flux::toast(variant: 'success', text: "Agregado al carrito: {$producto->nombre}.");
-    }
-
-    public function guardarCodigoYAgregar(): void
-    {
-        $this->autorizarVentas();
-        abort_unless(auth()->user()->roles()->whereIn('roles.slug', ['admin', 'gerente'])->wherePivot('tenant_id', auth()->user()->tenant_id)->exists(), 403);
-        $tenantId = (int) auth()->user()->tenant_id;
-        $datos = $this->validate([
-            'productoCodigoId' => ['required', 'integer', 'min:1'],
-            'codigoEscaneado' => ['required', 'string', 'max:255'],
-            'tipoCodigo' => ['required', 'in:barcode,qr'],
-        ]);
-        $producto = Producto::query()->where('tenant_id', $tenantId)->where('activo', true)
-            ->whereExists(fn ($query) => $query->selectRaw('1')->from('producto_almacen as pa')->whereColumn('pa.producto_id', 'productos.id')->where('pa.tenant_id', $tenantId)->where('pa.almacen_id', $this->almacen)->where('pa.activo', true))
-            ->findOrFail($datos['productoCodigoId']);
-        $codigo = trim($datos['codigoEscaneado']);
-
-        if (CodigoIdentificacion::query()->where('tenant_id', $tenantId)->where('codigo', $codigo)->exists()) {
-            $this->addError('codigoEscaneado', 'Ese código ya está asignado a un producto.');
-            return;
-        }
-
-        CodigoIdentificacion::query()->create([
-            'tenant_id' => $tenantId,
-            'producto_id' => $producto->getKey(),
-            'tipo' => $datos['tipoCodigo'],
-            'codigo' => $codigo,
-        ]);
-
-        $this->agregarProducto((int) $producto->getKey());
-        $this->reset('codigoEscaneado');
-        $this->resetErrorBag('codigoEscaneado');
-        $this->dispatch('barcode-ready');
-        Flux::toast(variant: 'success', text: 'Código guardado y producto agregado al carrito.');
     }
 
     public function prepararQuitarLinea(int $indice): void
