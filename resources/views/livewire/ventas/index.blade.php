@@ -4,7 +4,7 @@
             $producto = $productos->firstWhere('id', (int) ($linea['producto_id'] ?? 0));
             return ['indice' => $indice, 'producto' => $producto, 'cantidad' => (float) ($linea['cantidad'] ?: 0)];
         })->filter(fn ($linea) => $linea['producto'] !== null);
-        $totalCarrito = $carrito->sum(fn ($linea) => (float) $linea['producto']->precio_venta * $linea['cantidad']);
+        $totalCarrito = $carrito->sum(fn ($linea) => round((float) $linea['producto']->precio_venta * $linea['cantidad'], 2));
         $esPersonalVentas = auth()->user()->roles()->where('roles.slug', 'ventas')->wherePivot('tenant_id', auth()->user()->tenant_id)->exists();
         $puedeGestionarVentas = auth()->user()->roles()->whereIn('roles.slug', ['admin', 'gerente'])->wherePivot('tenant_id', auth()->user()->tenant_id)->exists();
     @endphp
@@ -86,15 +86,33 @@
                     <div class="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3" aria-live="polite">
                         @foreach ($carrito as $indiceArticulo => $articulo)
                             @php($productoAgregado = $articulo['producto'])
+                            @php($incrementoCantidad = $productoAgregado->unidad_medida === 'pieza' ? '1' : '0.001')
                             <article wire:key="producto-agregado-{{ $productoAgregado->id }}-{{ $indiceArticulo }}" class="flex min-h-28 items-center gap-3 rounded-xl border border-emerald-200 bg-white p-4 shadow-sm transition dark:border-emerald-900/70 dark:bg-slate-900">
                                 <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"><svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m4 7 8-4 8 4v10l-8 4-8-4V7Z"/><path d="m4 7 8 4 8-4M12 11v10"/></svg></span>
                                 <div class="min-w-0 flex-1">
                                     <span class="block truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{{ $productoAgregado->nombre }}</span>
                                     <span class="mt-1 block truncate text-xs text-slate-500 dark:text-slate-400">{{ $productoAgregado->sku }}</span>
-                                    <span class="mt-2 flex items-center justify-between gap-2">
-                                        <span class="text-xs font-semibold text-emerald-700 dark:text-emerald-300">Cantidad: {{ number_format($articulo['cantidad'], 3) }} {{ $productoAgregado->unidad_medida }}</span>
+                                    <div class="mt-2 flex flex-wrap items-end justify-between gap-2">
+                                        @if ($productoAgregado->requiere_serie)
+                                            <span class="text-xs font-semibold text-emerald-700 dark:text-emerald-300">Cantidad: {{ $articulo['cantidad'] }} {{ $productoAgregado->unidad_medida }}</span>
+                                        @else
+                                            <label class="block text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                                                Cantidad <span class="sr-only">de {{ $productoAgregado->nombre }}</span>
+                                                <span class="mt-1 flex flex-wrap items-center gap-2">
+                                                    <input type="number" min="{{ $incrementoCantidad }}" step="{{ $incrementoCantidad }}"
+                                                        inputmode="{{ $incrementoCantidad === '1' ? 'numeric' : 'decimal' }}"
+                                                        @if ($incrementoCantidad === '1')
+                                                            x-data
+                                                            x-on:input.capture="if (Number.isFinite($el.valueAsNumber)) { const entero = String(Math.max(1, Math.trunc($el.valueAsNumber))); if ($el.value !== entero) $el.value = entero }"
+                                                        @endif
+                                                        wire:model.live.debounce.300ms="lineas.{{ $articulo['indice'] }}.cantidad"
+                                                        class="w-24 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white" />
+                                                    <span>{{ $productoAgregado->unidad_medida }}</span>
+                                                </span>
+                                            </label>
+                                        @endif
                                         <span class="text-sm font-bold text-slate-900 dark:text-white">${{ number_format((float) $productoAgregado->precio_venta * $articulo['cantidad'], 2) }}</span>
-                                    </span>
+                                    </div>
                                     @if ($productoAgregado->requiere_serie)
                                         <label class="mt-3 block text-xs font-semibold text-slate-700 dark:text-slate-200">Unidad serializada
                                             <select wire:model="lineas.{{ $articulo['indice'] }}.unidad_inventario_id" class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white">

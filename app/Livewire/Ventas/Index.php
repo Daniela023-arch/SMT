@@ -390,6 +390,13 @@ class Index extends Component
             foreach ($lineas as $indice => $linea) {
                 $producto = Producto::query()->where('tenant_id', $tenantId)->where('activo', true)->findOrFail($linea['producto_id']);
                 $cantidad = (float) $linea['cantidad'];
+
+                if ($producto->unidad_medida === 'pieza' && floor($cantidad) !== $cantidad) {
+                    throw ValidationException::withMessages([
+                        "lineas.{$indice}.cantidad" => "La cantidad de {$producto->nombre} debe ser un número entero de piezas.",
+                    ]);
+                }
+
                 $loteId = filled($linea['lote_id'] ?? null) ? (int) $linea['lote_id'] : null;
                 $unidadId = filled($linea['unidad_inventario_id'] ?? null) ? (int) $linea['unidad_inventario_id'] : null;
 

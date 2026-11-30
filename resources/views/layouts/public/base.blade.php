@@ -27,7 +27,7 @@
 
     <title>{{ filled($title) ? $title.' — '.config('app.name', 'MULTIVERSE') : config('app.name', 'MULTIVERSE') }}</title>
 
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/images/multiverse-eclipse.png?v=2" type="image/png" />
 
     {{-- Fuente: Plus Jakarta Sans (Google Fonts CDN) --}}
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -171,7 +171,7 @@
 
                 {{-- Columna marca --}}
                 <div class="md:col-span-2">
-                    <div class="mb-4 inline-flex rounded bg-white px-2 py-1"><x-multiverse-logo class="h-9 w-auto" /></div>
+                    <div class="mb-4 inline-flex rounded bg-white px-2 py-1 dark:bg-slate-900"><x-multiverse-logo class="h-9 w-auto" /></div>
                     <p class="text-sm text-brand-300 max-w-xs leading-relaxed">
                         Plataforma inteligente y adaptable para administrar productos, existencias,
                         ventas, préstamos y operaciones desde un solo lugar.

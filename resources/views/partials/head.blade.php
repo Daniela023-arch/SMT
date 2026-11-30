@@ -5,7 +5,7 @@
     {{ filled($title ?? null) ? $title.' - '.config('app.name', 'MULTIVERSE') : config('app.name', 'MULTIVERSE') }}
 </title>
 
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/images/multiverse-eclipse.png?v=2" type="image/png">
 
 @fonts
 
