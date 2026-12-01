@@ -151,6 +151,144 @@
 
     const activeScanners = new WeakMap();
     const formats = ['qr_code', 'ean_13', 'ean_8', 'code_128', 'code_39', 'upc_a', 'upc_e', 'itf', 'data_matrix', 'pdf417', 'aztec'];
+    const lookupTimers = new WeakMap();
+    const lookupControllers = new WeakMap();
+
+    function resetProductLookup(root) {
+        root.querySelector('[data-barcode-lookup-product]')?.classList.add('hidden');
+        root.querySelector('[data-barcode-lookup-error]')?.classList.add('hidden');
+        const empty = root.querySelector('[data-barcode-lookup-empty]');
+        empty?.classList.remove('hidden');
+        const message = root.querySelector('[data-barcode-lookup-message]');
+        if (message) message.textContent = 'Listo para escanear';
+    }
+
+    async function lookupProduct(root, code) {
+        const oldController = lookupControllers.get(root);
+        oldController?.abort();
+
+        if (!code) {
+            resetProductLookup(root);
+            return;
+        }
+
+        const empty = root.querySelector('[data-barcode-lookup-empty]');
+        empty?.classList.remove('hidden');
+        root.querySelector('[data-barcode-lookup-product]')?.classList.add('hidden');
+        root.querySelector('[data-barcode-lookup-error]')?.classList.add('hidden');
+        const message = root.querySelector('[data-barcode-lookup-message]');
+        if (message) message.textContent = 'Consultando código…';
+
+        const controller = new AbortController();
+        lookupControllers.set(root, controller);
+
+        try {
+            const url = new URL(root.dataset.barcodeLookupUrl, window.location.origin);
+            url.searchParams.set('codigo', code);
+            const response = await fetch(url, {
+                method: 'GET',
+                credentials: 'same-origin',
+                headers: { Accept: 'application/json' },
+                signal: controller.signal,
+            });
+            const body = await response.json();
+
+            if (!response.ok) {
+                const firstValidationError = body.errors ? Object.values(body.errors).flat()[0] : null;
+                throw new Error(body.message || firstValidationError || 'No encontramos ese código en este almacén.');
+            }
+
+            const product = body.data;
+            const productPanel = root.querySelector('[data-barcode-lookup-product]');
+            const error = root.querySelector('[data-barcode-lookup-error]');
+            const image = root.querySelector('[data-barcode-product-image]');
+            const placeholder = root.querySelector('[data-barcode-product-placeholder]');
+            const setText = (selector, value) => {
+                const element = root.querySelector(selector);
+                if (element) element.textContent = value ?? '';
+            };
+            const showOptional = (selector, value) => {
+                const element = root.querySelector(selector);
+                if (!element) return;
+                element.textContent = value ?? '';
+                element.classList.toggle('hidden', !value);
+            };
+
+            setText('[data-barcode-product-name]', product.nombre);
+            setText('[data-barcode-product-sku]', product.sku);
+            setText('[data-barcode-product-category]', product.categoria);
+            setText('[data-barcode-product-stock]', Number(product.existencia).toLocaleString('es-MX', { minimumFractionDigits: 3, maximumFractionDigits: 3 }));
+            setText('[data-barcode-product-location]', product.ubicaciones?.length ? product.ubicaciones.join(', ') : '—');
+            setText('[data-barcode-product-minimum]', Number(product.stock_minimo).toLocaleString('es-MX', { minimumFractionDigits: 3, maximumFractionDigits: 3 }));
+            showOptional('[data-barcode-product-spec]', product.especificacion ? `Medida: ${product.especificacion}` : '');
+            const packageText = product.unidad_empaque
+                ? `Empaque: ${product.unidad_empaque}${product.cantidad_por_empaque ? ` · ${Number(product.cantidad_por_empaque).toLocaleString('es-MX')} ${product.unidad}` : ''}`
+                : '';
+            showOptional('[data-barcode-product-package]', packageText);
+
+            if (product.imagen_url) {
+                image.src = product.imagen_url;
+                image.alt = product.nombre;
+                image.classList.remove('hidden');
+                placeholder?.classList.add('hidden');
+            } else {
+                image.removeAttribute('src');
+                image.classList.add('hidden');
+                placeholder?.classList.remove('hidden');
+            }
+
+            const status = root.querySelector('[data-barcode-product-status]');
+            status.textContent = product.estado;
+            status.className = `rounded-full px-3 py-1 text-xs font-bold ${product.estado === 'Disponible' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200'}`;
+            empty?.classList.add('hidden');
+            error?.classList.add('hidden');
+            productPanel?.classList.remove('hidden');
+            root.querySelector('[data-barcode-status]').textContent = 'Producto encontrado en este almacén.';
+        } catch (lookupError) {
+            if (lookupError.name === 'AbortError') return;
+            const error = root.querySelector('[data-barcode-lookup-error]');
+            const errorMessage = lookupError.message || 'No se pudo consultar el producto. Revisa tu conexión.';
+            if (error) {
+                error.textContent = errorMessage;
+                error.classList.remove('hidden');
+            }
+            empty?.classList.add('hidden');
+            root.querySelector('[data-barcode-lookup-product]')?.classList.add('hidden');
+            root.querySelector('[data-barcode-status]').textContent = errorMessage;
+        }
+    }
+
+    document.addEventListener('input', (event) => {
+        if (!(event.target instanceof Element)) return;
+        const input = event.target.closest('[data-barcode-lookup-input]');
+        const root = input?.closest('[data-barcode-lookup]');
+        if (!input || !root) return;
+
+        clearTimeout(lookupTimers.get(root));
+        lookupControllers.get(root)?.abort();
+        const code = input.value.trim();
+        if (!code) {
+            lookupProduct(root, '');
+            return;
+        }
+        root.querySelector('[data-barcode-lookup-product]')?.classList.add('hidden');
+        root.querySelector('[data-barcode-lookup-error]')?.classList.add('hidden');
+        root.querySelector('[data-barcode-lookup-empty]')?.classList.remove('hidden');
+        const message = root.querySelector('[data-barcode-lookup-message]');
+        if (message) message.textContent = 'Leyendo código…';
+        lookupTimers.set(root, setTimeout(() => lookupProduct(root, code), 250));
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' || !(event.target instanceof Element)) return;
+        const input = event.target.closest('[data-barcode-lookup-input]');
+        const root = input?.closest('[data-barcode-lookup]');
+        if (!input || !root) return;
+
+        event.preventDefault();
+        clearTimeout(lookupTimers.get(root));
+        lookupProduct(root, input.value.trim());
+    });
 
     function stopScanner(root, message = 'Cámara detenida.') {
         const scanner = activeScanners.get(root);

@@ -28,27 +28,24 @@
             <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
                 <h2 class="font-bold text-slate-950 dark:text-white">Lector de códigos</h2>
                 <p class="mt-1 mb-4 text-sm text-slate-600 dark:text-slate-300">Conecta un lector USB o Bluetooth, o escribe el código para consultar el producto.</p>
-                <x-barcode-scanner model="codigoEscaneado" action="buscarCodigo" label="Escanear código de barras o QR" placeholder="Escanea o escribe el código" :camera="false" :submit="false" :live="true" status="El producto aparecerá automáticamente cuando se encuentre el código." />
-                @error('codigoEscaneado')<p role="alert" class="mt-2 text-sm font-medium text-rose-700 dark:text-rose-300">{{ $message }}</p>@enderror
+                <x-barcode-scanner model="codigoEscaneado" action="buscarCodigo" label="Escanear código de barras o QR" placeholder="Escanea o escribe el código" :camera="false" :submit="false" status="El producto aparecerá automáticamente cuando se encuentre el código." :lookup-url="route('api.inventario.producto', ['establecimiento' => $establecimiento, 'almacen' => $almacen])" />
             </article>
 
             <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
                 <h2 class="font-bold text-slate-950 dark:text-white">Resultado del escaneo</h2>
-                @if($productoEscaneado)
-                    @php($stockEscaneado = (float) ($productoEscaneado->stock_almacen ?? 0))
-                    <div class="mt-4 flex flex-wrap items-center gap-4">
-                        @if($productoEscaneado->imagen_path)
-                            <img src="{{ Storage::disk('public')->url($productoEscaneado->imagen_path) }}" alt="{{ $productoEscaneado->nombre }}" class="size-16 rounded-xl border border-slate-200 bg-white object-contain p-1 dark:border-slate-700">
-                        @else
-                            <span class="grid size-16 place-items-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300"><svg viewBox="0 0 24 24" class="size-8" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m12 3 9 5v8l-9 5-9-5V8l9-5Z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span>
-                        @endif
-                        <div class="min-w-0 flex-1"><h3 class="font-bold text-slate-950 dark:text-white">{{ $productoEscaneado->nombre }}</h3><p class="text-sm text-slate-600 dark:text-slate-300">SKU: {{ $productoEscaneado->sku }} · {{ $productoEscaneado->categoria?->nombre ?? 'Sin categoría' }}</p>@if($productoEscaneado->especificacion_medida)<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Medida: {{ $productoEscaneado->especificacion_medida }}</p>@endif</div>
-                        <span class="rounded-full px-3 py-1 text-xs font-bold {{ $stockEscaneado > (float) $productoEscaneado->stock_minimo ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200' }}">{{ $stockEscaneado > (float) $productoEscaneado->stock_minimo ? 'Disponible' : 'Stock bajo' }}</span>
+                <div wire:ignore data-barcode-lookup-panel>
+                    <div data-barcode-lookup-empty class="mt-4 grid min-h-40 place-items-center rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 text-center dark:border-slate-700 dark:bg-slate-800/50"><div><svg viewBox="0 0 24 24" class="mx-auto size-9 text-blue-600 dark:text-blue-300" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 8V5h3M20 8V5h-3M4 16v3h3m13-3v3h-3M8 7v10m3-10v10m3-10v10m3-10v10"/></svg><p data-barcode-lookup-message class="mt-2 font-semibold text-slate-800 dark:text-slate-100">Listo para escanear</p><p class="mt-1 text-sm text-slate-500 dark:text-slate-400">El producto y sus existencias aparecerán aquí.</p></div></div>
+                    <p data-barcode-lookup-error role="alert" class="mt-4 hidden rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200"></p>
+                    <div data-barcode-lookup-product class="mt-4 hidden">
+                        <div class="flex flex-wrap items-center gap-4">
+                            <img data-barcode-product-image alt="" class="hidden size-16 rounded-xl border border-slate-200 bg-white object-contain p-1 dark:border-slate-700">
+                            <span data-barcode-product-placeholder class="grid size-16 place-items-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300"><svg viewBox="0 0 24 24" class="size-8" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m12 3 9 5v8l-9 5-9-5V8l9-5Z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></span>
+                            <div class="min-w-0 flex-1"><h3 data-barcode-product-name class="font-bold text-slate-950 dark:text-white"></h3><p class="text-sm text-slate-600 dark:text-slate-300">SKU: <span data-barcode-product-sku></span> · <span data-barcode-product-category></span></p><p data-barcode-product-spec class="mt-1 hidden text-xs text-slate-500 dark:text-slate-400"></p><p data-barcode-product-package class="mt-1 hidden text-xs text-slate-500 dark:text-slate-400"></p></div>
+                            <span data-barcode-product-status class="rounded-full px-3 py-1 text-xs font-bold"></span>
+                        </div>
+                        <dl class="mt-4 grid grid-cols-3 gap-2 text-center"><div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800"><dt class="text-xs text-slate-500 dark:text-slate-400">Existencia</dt><dd data-barcode-product-stock class="mt-1 font-bold text-slate-950 dark:text-white"></dd></div><div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800"><dt class="text-xs text-slate-500 dark:text-slate-400">Ubicación</dt><dd data-barcode-product-location class="mt-1 truncate font-bold text-slate-950 dark:text-white"></dd></div><div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800"><dt class="text-xs text-slate-500 dark:text-slate-400">Stock mínimo</dt><dd data-barcode-product-minimum class="mt-1 font-bold text-slate-950 dark:text-white"></dd></div></dl>
                     </div>
-                    <dl class="mt-4 grid grid-cols-3 gap-2 text-center"><div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800"><dt class="text-xs text-slate-500 dark:text-slate-400">Existencia</dt><dd class="mt-1 font-bold text-slate-950 dark:text-white">{{ number_format($stockEscaneado, 3) }}</dd></div><div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800"><dt class="text-xs text-slate-500 dark:text-slate-400">Ubicación</dt><dd class="mt-1 truncate font-bold text-slate-950 dark:text-white">{{ $productoEscaneado->existencias->pluck('ubicacion.nombre')->filter()->unique()->join(', ') ?: '—' }}</dd></div><div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-800"><dt class="text-xs text-slate-500 dark:text-slate-400">Stock mínimo</dt><dd class="mt-1 font-bold text-slate-950 dark:text-white">{{ number_format((float) $productoEscaneado->stock_minimo, 3) }}</dd></div></dl>
-                @else
-                    <div class="mt-4 grid min-h-40 place-items-center rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 text-center dark:border-slate-700 dark:bg-slate-800/50"><div><svg viewBox="0 0 24 24" class="mx-auto size-9 text-blue-600 dark:text-blue-300" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 8V5h3M20 8V5h-3M4 16v3h3m13-3v3h-3M8 7v10m3-10v10m3-10v10m3-10v10"/></svg><p class="mt-2 font-semibold text-slate-800 dark:text-slate-100">{{ $codigoEscaneado ? 'Consultando código…' : 'Listo para escanear' }}</p><p class="mt-1 text-sm text-slate-500 dark:text-slate-400">El producto y sus existencias aparecerán aquí.</p></div></div>
-                @endif
+                </div>
             </article>
         </section>
 

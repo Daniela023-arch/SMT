@@ -19,6 +19,7 @@ use App\Livewire\Transferencias\Index as TransferenciasIndex;
 use App\Livewire\Compras\Index as ComprasIndex;
 use App\Livewire\Ventas\Index as VentasIndex;
 use App\Http\Controllers\TenantDashboardController;
+use App\Http\Controllers\Inventario\ProductoPorCodigoController;
 use App\Http\Controllers\MercadoPagoWebhookController;
 use App\Http\Controllers\MercadoPagoSimulacionController;
 use App\Livewire\Tenant\Onboarding;
@@ -73,6 +74,10 @@ Route::middleware(['auth', 'active', 'verified', 'tenant.onboarding'])->group(fu
         Route::livewire('establecimientos/{establecimiento}/almacenes/{almacen}/inventario', InventarioShow::class)
             ->middleware(['role:admin,gerente,almacen', 'establishment:establecimiento', 'warehouse:almacen', 'module:stock'])
             ->name('inventario.show');
+
+        Route::get('api/establecimientos/{establecimiento}/almacenes/{almacen}/producto', ProductoPorCodigoController::class)
+            ->middleware(['role:admin,gerente,almacen', 'establishment:establecimiento', 'warehouse:almacen', 'module:stock'])
+            ->name('api.inventario.producto');
 
         Route::livewire('establecimientos/{establecimiento}/almacenes/{almacen}/ventas', VentasIndex::class)
             ->middleware(['role:admin,gerente,ventas', 'establishment:establecimiento', 'warehouse:almacen', 'module:ventas'])
