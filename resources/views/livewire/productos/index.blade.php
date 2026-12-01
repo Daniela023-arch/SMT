@@ -42,9 +42,9 @@
                     @forelse($productos as $producto)
                         <tr wire:key="producto-{{ $producto->id }}" class="border-t border-slate-200 text-slate-700 dark:border-slate-800 dark:text-slate-300">
                             <td class="whitespace-nowrap px-4 py-3 font-mono text-xs font-semibold">{{ $producto->sku }}</td>
-                            <td class="px-4 py-3 font-semibold text-slate-950 dark:text-white">{{ $producto->nombre }}</td>
+                            <td class="px-4 py-3 font-semibold text-slate-950 dark:text-white">{{ $producto->nombre }}@if($producto->especificacion_medida)<span class="mt-0.5 block text-xs font-normal text-slate-500 dark:text-slate-400">{{ $producto->especificacion_medida }}</span>@endif</td>
                             <td class="px-4 py-3">{{ $producto->categoria?->nombre ?? '—' }}</td>
-                            <td class="px-4 py-3">{{ $producto->unidad_medida }}</td>
+                            <td class="px-4 py-3">{{ $producto->unidad_medida }}@if($producto->unidad_empaque)<span class="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">{{ $producto->unidad_empaque }}@if($producto->cantidad_por_empaque) · {{ number_format((float) $producto->cantidad_por_empaque, 3) }} {{ $producto->unidad_medida }}@endif</span>@endif</td>
                             <td class="px-4 py-3 text-right tabular-nums">{{ number_format((float) $producto->precio_venta, 2) }}</td>
                             <td class="px-4 py-3 text-right tabular-nums">{{ number_format((float) $producto->stock_minimo, 3) }}</td>
                             <td class="px-4 py-3"><span @class(['rounded-full px-2.5 py-1 text-xs font-semibold', 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200' => $producto->activo, 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' => ! $producto->activo])>{{ $producto->activo ? 'Activo' : 'Inactivo' }}</span></td>
@@ -90,6 +90,10 @@
                     <flux:input wire:model="sku" label="SKU o código interno" required />
                     <flux:input wire:model="nombre" label="Nombre del producto" required />
                     <flux:input wire:model="unidadMedida" label="Unidad de medida" placeholder="pieza, caja, metro…" required />
+                    <flux:input wire:model="especificacionMedida" label="Medida o especificación" placeholder="Ej. 1/4 × 1 pulg., calibre 12" />
+                    <flux:input wire:model="unidadEmpaque" label="Presentación del empaque (opcional)" placeholder="Ej. caja, bolsa, paquete" />
+                    <flux:input wire:model="cantidadPorEmpaque" type="number" min="0.001" step="0.001" label="Contenido del empaque (opcional)" placeholder="Ej. 100" />
+                    <p class="sm:col-span-2 -mt-2 text-xs text-slate-500 dark:text-slate-400">El contenido se expresa en la unidad de inventario. Ejemplo: 1 caja contiene 100 piezas. El stock se seguirá capturando en piezas.</p>
                     <label class="grid gap-1.5 text-sm font-medium text-slate-800 dark:text-slate-200">Categoría (opcional)<select wire:model="categoriaId" class="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white"><option value="">Sin categoría</option>@foreach($categorias as $categoria)<option value="{{ $categoria->id }}">{{ $categoria->nombre }}</option>@endforeach</select></label>
                     <flux:input wire:model="precio" type="number" min="0" step="0.01" label="Precio de venta (MXN)" required />
                     <flux:input wire:model="stockMinimo" type="number" min="0" step="0.001" label="Existencia mínima" required />

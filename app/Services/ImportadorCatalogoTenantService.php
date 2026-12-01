@@ -14,7 +14,7 @@ use Throwable;
 class ImportadorCatalogoTenantService
 {
     /**
-     * Importa SKU, nombre, unidad_medida, precio_venta, stock_minimo y descripcion.
+     * Importa SKU, nombre, unidad_medida, especificacion_medida, presentacion y precios.
      * Las filas con SKU existente actualizan ese producto dentro del mismo tenant.
      */
     public function importar(int $tenantId, User $usuario, UploadedFile $archivo): ImportacionCsv
@@ -68,21 +68,25 @@ class ImportadorCatalogoTenantService
             $nombre = $row['nombre'] ?? '';
             $price = $row['precio_venta'] ?? '';
             $minimum = $row['stock_minimo'] ?? '';
+            $packageQuantity = $row['cantidad_por_empaque'] ?? '';
             if ($sku === '' || mb_strlen($sku) > 255 || $nombre === '' || mb_strlen($nombre) > 255) {
                 $errores[] = ['fila' => $linea, 'mensaje' => 'SKU y nombre son obligatorios y deben tener máximo 255 caracteres.'];
                 continue;
             }
-            if (($price !== '' && (! is_numeric($price) || (float) $price < 0)) || ($minimum !== '' && (! is_numeric($minimum) || (float) $minimum < 0))) {
-                $errores[] = ['fila' => $linea, 'sku' => $sku, 'mensaje' => 'Precio y stock mínimo deben ser números mayores o iguales a cero.'];
+            if (($price !== '' && (! is_numeric($price) || (float) $price < 0)) || ($minimum !== '' && (! is_numeric($minimum) || (float) $minimum < 0)) || ($packageQuantity !== '' && (! is_numeric($packageQuantity) || (float) $packageQuantity <= 0))) {
+                $errores[] = ['fila' => $linea, 'sku' => $sku, 'mensaje' => 'Precio y stock mínimo deben ser mayores o iguales a cero; el contenido del empaque debe ser mayor a cero.'];
                 continue;
             }
 
             try {
-                DB::transaction(function () use ($tenantId, $row, $sku, $nombre, $price, $minimum): void {
+                DB::transaction(function () use ($tenantId, $row, $sku, $nombre, $price, $minimum, $packageQuantity): void {
                     $producto = Producto::query()->withTrashed()->firstOrNew(['tenant_id' => $tenantId, 'sku' => $sku]);
                     $producto->forceFill([
                         'nombre' => $nombre,
                         'unidad_medida' => ($row['unidad_medida'] ?? '') ?: 'pieza',
+                        'especificacion_medida' => ($row['especificacion_medida'] ?? '') ?: null,
+                        'unidad_empaque' => ($row['unidad_empaque'] ?? '') ?: null,
+                        'cantidad_por_empaque' => $packageQuantity === '' ? null : $packageQuantity,
                         'precio_venta' => $price === '' ? null : $price,
                         'stock_minimo' => $minimum === '' ? 0 : $minimum,
                         'descripcion' => ($row['descripcion'] ?? '') ?: null,

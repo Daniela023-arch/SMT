@@ -12,6 +12,10 @@ use Livewire\Component;
 #[Title('Planes | MULTIVERSE')]
 class Planes extends Component
 {
+    public bool $mostrarFormulario = false;
+
+    public string $pestanaFormulario = 'plan';
+
     public ?int $planEditando = null;
     public string $nombre = '';
     public string $precio = '';
@@ -61,6 +65,15 @@ class Planes extends Component
         $this->periodicidad = $plan->periodicidad;
         $this->limiteUsuarios = (string) ($plan->limite_usuarios ?? '');
         $this->limiteProductos = (string) ($plan->limite_productos ?? '');
+        $this->pestanaFormulario = 'plan';
+        $this->mostrarFormulario = true;
+        $this->resetValidation();
+    }
+
+    public function crear(): void
+    {
+        $this->cancelarEdicion();
+        $this->mostrarFormulario = true;
     }
 
     public function cambiarActivo(int $planId, AuditoriaService $auditoria): void
@@ -76,6 +89,8 @@ class Planes extends Component
     {
         $this->reset('planEditando', 'nombre', 'precio', 'limiteUsuarios', 'limiteProductos');
         $this->periodicidad = 'mensual';
+        $this->pestanaFormulario = 'plan';
+        $this->mostrarFormulario = false;
         $this->resetValidation();
     }
 

@@ -65,7 +65,7 @@
                         <h2 class="font-semibold text-slate-900 dark:text-white">Artículos que requieren atención</h2>
                         <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Productos en el mínimo o por debajo de su existencia mínima.</p>
                     </div>
-                    <a href="{{ route('productos.index') }}" wire:navigate class="shrink-0 text-sm font-semibold hover:underline" style="color: var(--tenant-primary)">Catálogo</a>
+                    <a href="{{ route('establecimientos.index') }}" wire:navigate class="shrink-0 text-sm font-semibold hover:underline" style="color: var(--tenant-primary)">Ver inventarios</a>
                 </div>
                 @forelse ($productosBajoStock as $producto)
                     <div class="flex items-center justify-between gap-4 border-t border-slate-100 py-3 dark:border-slate-800">

@@ -4,7 +4,6 @@ use App\Livewire\Establecimientos\Index as EstablecimientosIndex;
 use App\Livewire\Inventario\Show as InventarioShow;
 use App\Livewire\Publico\Inicio as PublicInicio;
 use App\Livewire\Publico\Solicitud as PublicSolicitud;
-use App\Livewire\Productos\Index as ProductosIndex;
 use App\Livewire\Superadministrador\Dashboard as SuperadminDashboard;
 use App\Livewire\Superadministrador\Modulos as SuperadminModulos;
 use App\Livewire\Superadministrador\Planes as SuperadminPlanes;
@@ -65,9 +64,11 @@ Route::middleware(['auth', 'active', 'verified', 'tenant.onboarding'])->group(fu
             ->middleware(['role:admin,gerente,ventas,almacen', 'module:sucursales'])
             ->name('establecimientos.index');
 
-        Route::livewire('productos', ProductosIndex::class)
-            ->middleware(['role:admin,gerente,almacen', 'module:productos'])
-            ->name('productos.index');
+        // Conserva compatibilidad con enlaces guardados al catálogo general,
+        // que ahora se administra desde cada inventario de almacén.
+        Route::redirect('productos', '/establecimientos')
+            ->middleware('role:admin,gerente,almacen')
+            ->name('productos.legacy');
 
         Route::livewire('establecimientos/{establecimiento}/almacenes/{almacen}/inventario', InventarioShow::class)
             ->middleware(['role:admin,gerente,almacen', 'establishment:establecimiento', 'warehouse:almacen', 'module:stock'])

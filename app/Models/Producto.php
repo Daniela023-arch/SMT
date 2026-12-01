@@ -17,6 +17,9 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string      $nombre
  * @property string|null $descripcion
  * @property string      $unidad_medida
+ * @property string|null $especificacion_medida
+ * @property string|null $unidad_empaque
+ * @property string|null $cantidad_por_empaque
  * @property float|null  $precio_venta
  * @property float       $stock_minimo
  * @property bool        $requiere_serie
@@ -42,6 +45,9 @@ class Producto extends Model
         'costo_unitario',
         'imagen_path',
         'unidad_medida',
+        'especificacion_medida',
+        'unidad_empaque',
+        'cantidad_por_empaque',
         'precio_venta',
         'stock_minimo',
         'requiere_serie',
@@ -54,6 +60,7 @@ class Producto extends Model
             'precio_venta'   => 'decimal:2',
             'costo_unitario' => 'decimal:2',
             'stock_minimo'   => 'decimal:3',
+            'cantidad_por_empaque' => 'decimal:3',
             'requiere_serie' => 'boolean',
             'activo'         => 'boolean',
         ];

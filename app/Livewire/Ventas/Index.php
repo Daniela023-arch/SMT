@@ -500,14 +500,14 @@ class Index extends Component
                         ->orWhere('sku', 'ilike', "%{$termino}%");
                 });
             })
-            ->orderBy('nombre')->limit(60)->get(['id', 'sku', 'nombre', 'unidad_medida', 'precio_venta', 'requiere_serie']);
+            ->orderBy('nombre')->limit(60)->get(['id', 'sku', 'nombre', 'unidad_medida', 'especificacion_medida', 'unidad_empaque', 'cantidad_por_empaque', 'precio_venta', 'requiere_serie']);
         if ($productosEnCarrito !== []) {
             $productos = $productos->merge(Producto::query()->where('tenant_id', $tenantId)->where('activo', true)
                 ->whereIn('id', $productosEnCarrito)
                 ->whereExists(fn ($query) => $query->selectRaw('1')->from('producto_almacen as pa')->whereColumn('pa.producto_id', 'productos.id')->where('pa.tenant_id', $tenantId)->where('pa.almacen_id', $this->almacen)->where('pa.activo', true))
                 ->withSum(['existencias as stock_disponible' => fn ($query) => $query
                     ->where('tenant_id', $tenantId)->where('almacen_id', $this->almacen)], 'cantidad')
-                ->get(['id', 'sku', 'nombre', 'unidad_medida', 'precio_venta', 'requiere_serie']))
+                ->get(['id', 'sku', 'nombre', 'unidad_medida', 'especificacion_medida', 'unidad_empaque', 'cantidad_por_empaque', 'precio_venta', 'requiere_serie']))
                 ->unique('id')->values();
         }
         $unidadesPorProducto = $productosEnCarrito === []

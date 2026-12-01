@@ -63,6 +63,9 @@ class Show extends Component
     public string $codigoBarras = '';
     public string $categoriaId = '';
     public string $unidadMedida = 'pieza';
+    public string $especificacionMedida = '';
+    public string $unidadEmpaque = '';
+    public string $cantidadPorEmpaque = '';
     public string $fabricante = '';
     public string $modelo = '';
     public string $stockInicial = '0';
@@ -146,6 +149,9 @@ class Show extends Component
         $this->codigoBarras = (string) $producto->codigosIdentificacion()->where('tipo', 'barcode')->value('codigo');
         $this->categoriaId = (string) ($producto->categoria_id ?? '');
         $this->unidadMedida = $producto->unidad_medida;
+        $this->especificacionMedida = (string) $producto->especificacion_medida;
+        $this->unidadEmpaque = (string) $producto->unidad_empaque;
+        $this->cantidadPorEmpaque = (string) ($producto->cantidad_por_empaque ?? '');
         $this->fabricante = (string) $producto->fabricante;
         $this->modelo = (string) $producto->modelo;
         $this->imagenActual = $producto->imagen_path;
@@ -169,6 +175,9 @@ class Show extends Component
             'codigoBarras' => ['nullable', 'string', 'max:255'],
             'categoriaId' => ['required', 'integer', 'exists:categorias,id'],
             'unidadMedida' => ['required', 'string', 'max:30'],
+            'especificacionMedida' => ['nullable', 'string', 'max:120'],
+            'unidadEmpaque' => ['nullable', 'string', 'max:60'],
+            'cantidadPorEmpaque' => ['nullable', 'numeric', 'gt:0', 'decimal:0,3'],
             'fabricante' => ['nullable', 'string', 'max:255'],
             'modelo' => ['nullable', 'string', 'max:255'],
             'stockInicial' => [$this->editandoProducto ? 'nullable' : 'required', 'numeric', 'min:0', 'decimal:0,4'],
@@ -188,6 +197,9 @@ class Show extends Component
                 'sku' => trim($datos['sku']),
                 'categoria_id' => (int) $datos['categoriaId'],
                 'unidad_medida' => trim($datos['unidadMedida']),
+                'especificacion_medida' => trim($datos['especificacionMedida'] ?? '') ?: null,
+                'unidad_empaque' => trim($datos['unidadEmpaque'] ?? '') ?: null,
+                'cantidad_por_empaque' => $datos['cantidadPorEmpaque'] ?? null,
                 'fabricante' => trim($datos['fabricante'] ?? '') ?: null,
                 'modelo' => trim($datos['modelo'] ?? '') ?: null,
                 'stock_minimo' => $datos['stockMinimo'],
@@ -350,7 +362,7 @@ class Show extends Component
 
     private function resetFormularioProducto(): void
     {
-        $this->reset('productoSeleccionado', 'nombre', 'sku', 'codigoBarras', 'categoriaId', 'fabricante', 'modelo');
+        $this->reset('productoSeleccionado', 'nombre', 'sku', 'codigoBarras', 'categoriaId', 'fabricante', 'modelo', 'especificacionMedida', 'unidadEmpaque', 'cantidadPorEmpaque');
         $this->reset('imagen');
         $this->imagenActual = null;
         $this->productoEscaneadoId = null;
