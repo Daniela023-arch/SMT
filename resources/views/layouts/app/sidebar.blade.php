@@ -39,12 +39,10 @@
         $navItems[] = ['route' => 'compras.index', 'label' => 'Compras', 'icon' => 'shopping-bag'];
     }
     if ($isAdmin || $isGerente) {
-        $navItems[] = ['route' => 'productos.index', 'label' => 'Catálogo', 'icon' => 'cube'];
         $navItems[] = ['route' => 'establecimientos.index', 'label' => 'Sucursales', 'icon' => 'building-storefront'];
         $navItems[] = ['route' => 'transferencias.index', 'label' => 'Transferencias', 'icon' => 'arrows-right-left'];
     } elseif ($isAlmacen) {
         $navItems[] = ['route' => 'establecimientos.index', 'label' => 'Inventario', 'icon' => 'warehouse'];
-        $navItems[] = ['route' => 'productos.index', 'label' => 'Productos', 'icon' => 'cube'];
         $navItems[] = ['route' => 'transferencias.index', 'label' => 'Traspasos', 'icon' => 'arrows-right-left'];
     }
     // El superadministrador utiliza su propio layout; nunca le aplicamos cambios aquí.
@@ -116,10 +114,6 @@
                                 $active = request()->routeIs('ventas.index') || request()->routeIs('establecimientos.index');
                             } elseif ($item['label'] === 'Inventario') {
                                 $active = request()->routeIs('inventario.show') || request()->routeIs('establecimientos.index');
-                            }
-                            // No resaltar Productos y Sucursales simultáneamente.
-                            if ($item['route'] === 'productos.index') {
-                                $active = request()->routeIs('productos.index');
                             }
                         @endphp
                         <a href="{{ route($item['route'], $item['parameters'] ?? []) }}" wire:navigate @class(['tenant-shell-nav-link group relative flex shrink-0 flex-col items-center gap-1.5 pb-3 pt-2 text-xs font-semibold transition-colors', 'tenant-shell-nav-link--active' => $active]) @if($active) aria-current="page" @endif>

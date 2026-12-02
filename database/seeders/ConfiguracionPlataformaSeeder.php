@@ -10,7 +10,8 @@ class ConfiguracionPlataformaSeeder extends Seeder
     /** @var array<string, string> */
     private const CONFIGURACION = [
         'nombre_comercial' => 'MULTIVERSE',
-        'correo_soporte' => '',
+        'correo_soporte' => 'multiversgpt@gmail.com',
+        'horario_atencion' => 'Lunes a viernes, 9:00 a.m. a 9:00 p.m.',
         'zona_horaria' => 'America/Mexico_City',
     ];
 

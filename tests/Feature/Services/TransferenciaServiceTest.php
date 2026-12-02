@@ -5,6 +5,7 @@ use App\Models\Transferencia;
 use App\Services\EstablecimientoService;
 use App\Services\InventarioService;
 use App\Services\TransferenciaService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 it('autoriza, despacha y recibe parcialmente una transferencia entre almacenes', function () {
@@ -17,6 +18,13 @@ it('autoriza, despacha y recibe parcialmente una transferencia entre almacenes',
     $admin = $this->serviceRoleUser($tenant, 'admin');
     app(EstablecimientoService::class)->asignarUsuario($tenant->id, $sourceUser->id, $sourceBranch->id);
     app(EstablecimientoService::class)->asignarUsuario($tenant->id, $sourceUser->id, $destinationBranch->id);
+    DB::table('usuario_almacen')->insert(collect([$sourceWarehouse, $destinationWarehouse])->map(fn ($warehouse) => [
+        'tenant_id' => $tenant->id,
+        'usuario_id' => $sourceUser->id,
+        'almacen_id' => $warehouse->id,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ])->all());
     $product = $this->serviceProduct($tenant);
     app(InventarioService::class)->registrarEntradaEnAlmacen($tenant->id, $product->id, $sourceWarehouse->id, 10);
     $service = app(TransferenciaService::class);
@@ -54,6 +62,14 @@ it('impide transferencias entre tenants y recepciones mayores a lo enviado', fun
     $warehouseUser = $this->serviceRoleUser($tenant, 'almacen');
     $admin = $this->serviceRoleUser($tenant, 'admin');
     app(EstablecimientoService::class)->asignarUsuario($tenant->id, $warehouseUser->id, $sourceBranch->id);
+    app(EstablecimientoService::class)->asignarUsuario($tenant->id, $warehouseUser->id, $destinationBranch->id);
+    DB::table('usuario_almacen')->insert(collect([$sourceWarehouse, $destinationWarehouse])->map(fn ($warehouse) => [
+        'tenant_id' => $tenant->id,
+        'usuario_id' => $warehouseUser->id,
+        'almacen_id' => $warehouse->id,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ])->all());
     $product = $this->serviceProduct($tenant);
     app(InventarioService::class)->registrarEntradaEnAlmacen($tenant->id, $product->id, $sourceWarehouse->id, 3);
     $service = app(TransferenciaService::class);
@@ -70,5 +86,35 @@ it('impide transferencias entre tenants y recepciones mayores a lo enviado', fun
     $detailId = $transfer->detalles->first()->id;
 
     expect(fn () => $service->recibir($transfer->id, $warehouseUser->id, [$detailId => 3]))
+        ->toThrow(ValidationException::class);
+});
+
+it('impide que el encargado de almacén reciba en un almacén no asignado', function () {
+    $tenant = $this->serviceTenant();
+    $sourceBranch = $this->serviceEstablishment($tenant, 'centro_distribucion');
+    $destinationBranch = $this->serviceEstablishment($tenant);
+    $sourceWarehouse = $this->serviceWarehouse($tenant, $sourceBranch);
+    $destinationWarehouse = $this->serviceWarehouse($tenant, $destinationBranch);
+    $warehouseUser = $this->serviceRoleUser($tenant, 'almacen');
+    $admin = $this->serviceRoleUser($tenant, 'admin');
+    DB::table('usuario_almacen')->insert([
+        'tenant_id' => $tenant->id,
+        'usuario_id' => $warehouseUser->id,
+        'almacen_id' => $sourceWarehouse->id,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+    $product = $this->serviceProduct($tenant);
+    app(InventarioService::class)->registrarEntradaEnAlmacen($tenant->id, $product->id, $sourceWarehouse->id, 5);
+    $service = app(TransferenciaService::class);
+
+    $transfer = $service->solicitar($tenant->id, $admin->id, $sourceWarehouse->id, $destinationWarehouse->id, [
+        ['producto_id' => $product->id, 'cantidad' => 2],
+    ]);
+    $service->autorizar($transfer->id, $admin->id);
+    $service->despachar($transfer->id, $admin->id);
+    $detailId = $transfer->detalles->first()->id;
+
+    expect(fn () => $service->recibir($transfer->id, $warehouseUser->id, [$detailId => 2]))
         ->toThrow(ValidationException::class);
 });

@@ -90,7 +90,7 @@
                 <div class="border-t border-slate-100 pt-6 dark:border-slate-800">
                     <h2 class="text-lg font-semibold">Carga masiva de productos <span class="text-sm font-normal text-slate-500">(opcional)</span></h2>
                     <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Sube un CSV de hasta 5,000 filas. SKU existente se actualiza en este tenant; filas inválidas se reportan sin detener las demás.</p>
-                    <p class="mt-2 text-xs text-slate-500">Encabezados: <code class="rounded bg-slate-100 px-1 py-0.5 dark:bg-slate-800">sku,nombre,unidad_medida,precio_venta,stock_minimo,descripcion</code></p>
+                    <p class="mt-2 text-xs text-slate-500">Encabezados: <code class="rounded bg-slate-100 px-1 py-0.5 dark:bg-slate-800">sku,nombre,unidad_medida,especificacion_medida,unidad_empaque,cantidad_por_empaque,precio_venta,stock_minimo,descripcion</code></p>
                     <input type="file" wire:model="archivoCsv" accept=".csv,text/csv" class="mt-3 block w-full rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-700 dark:bg-slate-950">
                     @error('archivoCsv') <span class="mt-1 block text-xs text-red-600">{{ $message }}</span> @enderror
                     @if ($resultadoImportacion)

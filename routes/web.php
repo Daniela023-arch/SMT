@@ -4,7 +4,8 @@ use App\Livewire\Establecimientos\Index as EstablecimientosIndex;
 use App\Livewire\Inventario\Show as InventarioShow;
 use App\Livewire\Publico\Inicio as PublicInicio;
 use App\Livewire\Publico\Solicitud as PublicSolicitud;
-use App\Livewire\Productos\Index as ProductosIndex;
+use App\Livewire\Publico\Contacto as PublicContacto;
+use App\Livewire\Publico\AvisoPrivacidad as PublicAvisoPrivacidad;
 use App\Livewire\Superadministrador\Dashboard as SuperadminDashboard;
 use App\Livewire\Superadministrador\Modulos as SuperadminModulos;
 use App\Livewire\Superadministrador\Planes as SuperadminPlanes;
@@ -20,6 +21,7 @@ use App\Livewire\Transferencias\Index as TransferenciasIndex;
 use App\Livewire\Compras\Index as ComprasIndex;
 use App\Livewire\Ventas\Index as VentasIndex;
 use App\Http\Controllers\TenantDashboardController;
+use App\Http\Controllers\Inventario\ProductoPorCodigoController;
 use App\Http\Controllers\MercadoPagoWebhookController;
 use App\Http\Controllers\MercadoPagoSimulacionController;
 use App\Livewire\Tenant\Onboarding;
@@ -29,6 +31,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::livewire('/', PublicInicio::class)->name('home');
 Route::livewire('/solicitar', PublicSolicitud::class)->name('public.solicitar');
+Route::livewire('/contacto', PublicContacto::class)->name('public.contacto');
+Route::livewire('/aviso-de-privacidad', PublicAvisoPrivacidad::class)->name('public.privacidad');
 Route::post('/webhooks/mercadopago', MercadoPagoWebhookController::class)
     ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class])
     ->name('mercadopago.webhook');
@@ -65,13 +69,19 @@ Route::middleware(['auth', 'active', 'verified', 'tenant.onboarding'])->group(fu
             ->middleware(['role:admin,gerente,ventas,almacen', 'module:sucursales'])
             ->name('establecimientos.index');
 
-        Route::livewire('productos', ProductosIndex::class)
-            ->middleware(['role:admin,gerente,almacen', 'module:productos'])
-            ->name('productos.index');
+        // Conserva compatibilidad con enlaces guardados al catálogo general,
+        // que ahora se administra desde cada inventario de almacén.
+        Route::redirect('productos', '/establecimientos')
+            ->middleware('role:admin,gerente,almacen')
+            ->name('productos.legacy');
 
         Route::livewire('establecimientos/{establecimiento}/almacenes/{almacen}/inventario', InventarioShow::class)
             ->middleware(['role:admin,gerente,almacen', 'establishment:establecimiento', 'warehouse:almacen', 'module:stock'])
             ->name('inventario.show');
+
+        Route::get('api/establecimientos/{establecimiento}/almacenes/{almacen}/producto', ProductoPorCodigoController::class)
+            ->middleware(['role:admin,gerente,almacen', 'establishment:establecimiento', 'warehouse:almacen', 'module:stock'])
+            ->name('api.inventario.producto');
 
         Route::livewire('establecimientos/{establecimiento}/almacenes/{almacen}/ventas', VentasIndex::class)
             ->middleware(['role:admin,gerente,ventas', 'establishment:establecimiento', 'warehouse:almacen', 'module:ventas'])

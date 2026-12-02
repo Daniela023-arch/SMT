@@ -1,24 +1,116 @@
 <div class="space-y-6">
-    <header class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p class="text-xs font-bold uppercase tracking-[.16em] text-blue-700 dark:text-blue-300">Oferta comercial</p><h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">Planes y costos</h1><p class="mt-2 max-w-2xl text-sm text-slate-500 dark:text-zinc-400">Administra los precios, la periodicidad y los límites que incluye cada plan.</p></div><span class="inline-flex w-fit items-center gap-2 rounded-full bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-800 dark:bg-blue-500/10 dark:text-blue-200"><svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-14 5h3"/></svg>Precios en MXN</span></header>
-    <div class="grid gap-6 xl:grid-cols-[.8fr_1.2fr]">
-        <form wire:submit="guardar" class="h-fit space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
-            <div><h2 class="text-lg font-bold">{{ $planEditando ? 'Modificar plan y costo' : 'Crear plan' }}</h2><p class="mt-1 text-xs text-slate-500 dark:text-zinc-400">{{ $planEditando ? 'Actualiza el precio que se muestra para este plan.' : 'Define el precio y las condiciones del nuevo plan.' }}</p></div>
-            <label class="grid gap-1.5 text-sm font-semibold">Nombre<input wire:model="nombre" class="rounded-xl border-slate-300 text-sm dark:border-zinc-700 dark:bg-zinc-950" placeholder="Plan mensual">@error('nombre')<span class="text-xs text-red-600">{{ $message }}</span>@enderror</label>
-            <div class="grid gap-4 sm:grid-cols-2"><label class="grid gap-1.5 text-sm font-semibold">Costo del plan (MXN)<span class="flex items-center rounded-xl border border-slate-300 bg-white focus-within:border-blue-600 focus-within:ring-2 focus-within:ring-blue-100 dark:border-zinc-700 dark:bg-zinc-950"><span class="pl-3 text-base font-semibold text-slate-400">$</span><input wire:model="precio" type="number" min="0" step="0.01" inputmode="decimal" class="w-full border-0 bg-transparent text-base font-semibold focus:ring-0 dark:bg-transparent"></span><span class="-mt-1 text-[11px] font-normal text-slate-500 dark:text-zinc-400">Importe que se mostrará como precio de este plan.</span>@error('precio')<span class="text-xs text-red-600">{{ $message }}</span>@enderror</label><label class="grid gap-1.5 text-sm font-semibold">Periodicidad<select wire:model="periodicidad" class="rounded-xl border-slate-300 text-sm dark:border-zinc-700 dark:bg-zinc-950"><option value="mensual">Mensual</option><option value="trimestral">Trimestral</option><option value="anual">Anual</option></select></label></div>
-            <div class="grid gap-4 sm:grid-cols-2"><label class="grid gap-1.5 text-sm font-semibold">Límite de usuarios<input wire:model="limiteUsuarios" type="number" min="1" class="rounded-xl border-slate-300 text-sm dark:border-zinc-700 dark:bg-zinc-950" placeholder="Sin límite"></label><label class="grid gap-1.5 text-sm font-semibold">Límite de productos<input wire:model="limiteProductos" type="number" min="1" class="rounded-xl border-slate-300 text-sm dark:border-zinc-700 dark:bg-zinc-950" placeholder="Sin límite"></label></div>
-            @error('limiteUsuarios')<p class="text-xs text-red-600">{{ $message }}</p>@enderror @error('limiteProductos')<p class="text-xs text-red-600">{{ $message }}</p>@enderror
-            <div class="flex gap-2"><button class="flex-1 rounded-xl bg-indigo-700 px-4 py-3 text-sm font-bold text-white hover:bg-indigo-800">{{ $planEditando ? 'Guardar cambios' : 'Crear plan' }}</button>@if($planEditando)<button type="button" wire:click="cancelarEdicion" class="rounded-xl border border-slate-300 px-4 text-sm font-semibold dark:border-zinc-700">Cancelar</button>@endif</div>
-        </form>
+    <header class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+            <p class="text-xs font-bold uppercase tracking-[.16em] text-blue-700 dark:text-blue-300">Oferta comercial</p>
+            <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">Planes y costos</h1>
+            <p class="mt-2 max-w-2xl text-sm text-slate-500 dark:text-zinc-400">Administra los precios, la periodicidad y los límites que incluye cada plan.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <span class="inline-flex w-fit items-center gap-2 rounded-full bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-800 dark:bg-blue-500/10 dark:text-blue-200">
+                <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-14 5h3"/></svg>
+                Precios en MXN
+            </span>
+            <button type="button" wire:click="crear" class="inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">
+                <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                Crear plan
+            </button>
+        </div>
+    </header>
 
-        <section class="grid gap-4 md:grid-cols-2">
-            @forelse($planes as $plan)
-                <article class="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-                    <div class="flex items-start justify-between gap-3"><div><h2 class="font-bold">{{ $plan->nombre }}</h2><p class="mt-1 text-xs text-slate-500">{{ ucfirst($plan->periodicidad) }} · {{ $plan->suscripciones_count }} suscripciones</p></div><span class="rounded-full px-2.5 py-1 text-xs font-bold {{ $plan->activo ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-300' }}">{{ $plan->activo ? 'Activo' : 'Inactivo' }}</span></div>
-                    <p class="mt-5 text-3xl font-extrabold">${{ number_format((float) $plan->precio, 2) }} <span class="text-xs font-medium text-slate-500">MXN / {{ $plan->periodicidad }}</span></p>
-                    <p class="mt-3 flex-1 text-sm text-slate-600 dark:text-zinc-300">{{ $plan->limite_usuarios ? $plan->limite_usuarios.' usuarios' : 'Usuarios sin límite' }} · {{ $plan->limite_productos ? number_format($plan->limite_productos).' productos' : 'Productos sin límite' }}</p>
-                    <div class="mt-5 flex gap-2"><button wire:click="editar({{ $plan->id }})" class="flex-1 rounded-xl border border-blue-200 px-3 py-2 text-xs font-bold text-blue-800 transition hover:bg-blue-50 dark:border-blue-900 dark:text-blue-300 dark:hover:bg-blue-950/40">Editar precio y plan</button><button wire:click="cambiarActivo({{ $plan->id }})" wire:confirm="¿Cambiar la disponibilidad de este plan?" class="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold dark:border-zinc-700">{{ $plan->activo ? 'Desactivar' : 'Activar' }}</button></div>
-                </article>
-            @empty<p class="rounded-2xl border border-dashed border-slate-300 p-8 text-sm text-slate-500 md:col-span-2 dark:border-zinc-700">Aún no hay planes. Crea el primero para poder aprobar solicitudes.</p>@endforelse
-        </section>
-    </div>
+    <section class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        @forelse($planes as $plan)
+            <article wire:key="plan-{{ $plan->id }}" class="flex min-h-64 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900 dark:text-white">{{ $plan->nombre }}</h2>
+                        <p class="mt-1 text-sm text-slate-500 dark:text-zinc-400">{{ ucfirst($plan->periodicidad) }} · {{ $plan->suscripciones_count }} {{ $plan->suscripciones_count === 1 ? 'suscripción' : 'suscripciones' }}</p>
+                    </div>
+                    <span @class(['rounded-full px-2.5 py-1 text-xs font-bold', 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' => $plan->activo, 'bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-300' => ! $plan->activo])>{{ $plan->activo ? 'Activo' : 'Inactivo' }}</span>
+                </div>
+
+                <p class="mt-6 text-3xl font-extrabold tracking-tight text-slate-950 dark:text-white">${{ number_format((float) $plan->precio, 2) }} <span class="text-sm font-semibold text-slate-500 dark:text-zinc-400">MXN <span class="font-normal">/ {{ $plan->periodicidad }}</span></span></p>
+                <p class="mt-3 flex-1 text-sm leading-6 text-slate-600 dark:text-zinc-300">
+                    {{ $plan->limite_usuarios ? number_format($plan->limite_usuarios).' usuarios' : 'Usuarios sin límite' }}
+                    <span class="text-slate-300 dark:text-zinc-600">·</span>
+                    {{ $plan->limite_productos ? number_format($plan->limite_productos).' productos' : 'Productos sin límite' }}
+                </p>
+
+                <div class="mt-5 flex gap-2 border-t border-slate-100 pt-4 dark:border-zinc-800">
+                    <button type="button" wire:click="editar({{ $plan->id }})" class="flex-1 rounded-xl border border-blue-200 px-3 py-2.5 text-sm font-bold text-blue-800 transition hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-blue-900 dark:text-blue-300 dark:hover:bg-blue-950/40">Editar plan</button>
+                    <button type="button" wire:click="cambiarActivo({{ $plan->id }})" wire:confirm="¿Cambiar la disponibilidad de este plan?" class="rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800">{{ $plan->activo ? 'Desactivar' : 'Activar' }}</button>
+                </div>
+            </article>
+        @empty
+            <div class="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center md:col-span-2 xl:col-span-3 dark:border-zinc-700 dark:bg-zinc-900">
+                <div class="mx-auto grid size-12 place-items-center rounded-2xl bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300"><svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></div>
+                <h2 class="mt-4 font-bold text-slate-900 dark:text-white">Aún no hay planes</h2>
+                <p class="mt-1 text-sm text-slate-500 dark:text-zinc-400">Crea el primero para ofrecer suscripciones a los tenants.</p>
+                <button type="button" wire:click="crear" class="mt-5 rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-800">Crear primer plan</button>
+            </div>
+        @endforelse
+    </section>
+
+    @if($mostrarFormulario)
+        <div class="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/55 p-0 backdrop-blur-sm sm:items-center sm:p-6" wire:click.self="cancelarEdicion" wire:keydown.escape.window="cancelarEdicion" aria-labelledby="plan-modal-title" aria-modal="true" role="dialog">
+            <form wire:submit="guardar" class="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border border-slate-200 bg-white shadow-2xl dark:border-zinc-700 dark:bg-zinc-900 sm:rounded-3xl">
+                <header class="relative flex items-start justify-between gap-4 overflow-hidden border-b border-slate-100 bg-gradient-to-br from-indigo-50 via-white to-sky-50 px-5 py-6 sm:px-7 dark:border-zinc-800 dark:from-indigo-950/50 dark:via-zinc-900 dark:to-slate-900">
+                    <span class="pointer-events-none absolute -right-8 -top-12 size-40 rounded-full bg-indigo-200/30 blur-2xl dark:bg-indigo-500/10"></span>
+                    <div class="flex items-start gap-3">
+                        <span class="relative grid size-12 shrink-0 place-items-center rounded-2xl bg-white text-indigo-700 shadow-sm ring-1 ring-indigo-100 dark:bg-zinc-800 dark:text-indigo-300 dark:ring-zinc-700"><svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 5v14M5 12h14"/><rect x="3" y="3" width="18" height="18" rx="5"/></svg></span>
+                        <div class="relative"><p class="text-[11px] font-bold uppercase tracking-[.18em] text-indigo-700 dark:text-indigo-300">Configuración comercial</p><h2 id="plan-modal-title" class="mt-1 text-xl font-bold tracking-tight text-slate-950 dark:text-white">{{ $planEditando ? 'Editar plan' : 'Crear plan' }}</h2><p class="mt-1 max-w-md text-sm leading-5 text-slate-600 dark:text-zinc-300">{{ $planEditando ? 'Actualiza el precio, la periodicidad o los límites.' : 'Define el precio y las condiciones del nuevo plan.' }}</p></div>
+                    </div>
+                    <button type="button" wire:click="cancelarEdicion" class="relative grid size-9 shrink-0 place-items-center rounded-xl border border-white/80 bg-white/80 text-slate-500 shadow-sm transition hover:bg-white hover:text-slate-900 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-white" aria-label="Cerrar ventana"><svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+                </header>
+
+                <div class="border-b border-slate-100 px-5 py-4 sm:px-7 dark:border-zinc-800">
+                    <nav class="grid grid-cols-2 gap-1 rounded-2xl bg-slate-100 p-1.5 dark:bg-zinc-800/80" role="tablist" aria-label="Secciones de configuración del plan">
+                        <button type="button" role="tab" wire:click="$set('pestanaFormulario', 'plan')" @class(['flex min-w-0 items-center gap-3 rounded-xl px-3 py-2.5 text-left transition', 'bg-white text-indigo-800 shadow-sm ring-1 ring-slate-200 dark:bg-zinc-700 dark:text-white dark:ring-zinc-600' => $pestanaFormulario === 'plan', 'text-slate-600 hover:bg-white/70 dark:text-zinc-300 dark:hover:bg-zinc-700/60' => $pestanaFormulario !== 'plan']) aria-selected="{{ $pestanaFormulario === 'plan' ? 'true' : 'false' }}"><span @class(['grid size-8 shrink-0 place-items-center rounded-lg text-xs font-extrabold', 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-200' => $pestanaFormulario === 'plan', 'bg-white text-slate-500 dark:bg-zinc-800 dark:text-zinc-300' => $pestanaFormulario !== 'plan'])>1</span><span class="min-w-0"><span class="block truncate text-sm font-bold">Plan y precio</span><span class="hidden text-[11px] font-medium opacity-70 sm:block">Nombre y cobro</span></span></button>
+                        <button type="button" role="tab" wire:click="$set('pestanaFormulario', 'limites')" @class(['flex min-w-0 items-center gap-3 rounded-xl px-3 py-2.5 text-left transition', 'bg-white text-indigo-800 shadow-sm ring-1 ring-slate-200 dark:bg-zinc-700 dark:text-white dark:ring-zinc-600' => $pestanaFormulario === 'limites', 'text-slate-600 hover:bg-white/70 dark:text-zinc-300 dark:hover:bg-zinc-700/60' => $pestanaFormulario !== 'limites']) aria-selected="{{ $pestanaFormulario === 'limites' ? 'true' : 'false' }}"><span @class(['grid size-8 shrink-0 place-items-center rounded-lg text-xs font-extrabold', 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-200' => $pestanaFormulario === 'limites', 'bg-white text-slate-500 dark:bg-zinc-800 dark:text-zinc-300' => $pestanaFormulario !== 'limites'])>2</span><span class="min-w-0"><span class="block truncate text-sm font-bold">Límites</span><span class="hidden text-[11px] font-medium opacity-70 sm:block">Usuarios y catálogo</span></span></button>
+                    </nav>
+                </div>
+
+                @if($errors->any())
+                    <div class="mx-5 mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 sm:mx-7 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-200" role="alert">
+                        <p class="font-semibold">Revisa estos campos:</p><ul class="mt-1 list-inside list-disc">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+                    </div>
+                @endif
+
+                <div class="min-h-64 overflow-y-auto px-5 py-6 sm:px-7 sm:py-7">
+                    @if($pestanaFormulario === 'plan')
+                        <div class="space-y-6" role="tabpanel" aria-label="Plan y precio">
+                            <div><p class="text-sm font-bold text-slate-900 dark:text-white">Datos principales</p><p class="mt-1 text-xs text-slate-500 dark:text-zinc-400">El nombre y la periodicidad se mostrarán a los nuevos tenants.</p></div>
+                            <label class="grid gap-2 text-sm font-semibold text-slate-800 dark:text-zinc-100">Nombre del plan<input wire:model="nombre" class="rounded-xl border-slate-300 bg-white px-3.5 py-3 text-sm shadow-sm placeholder:text-slate-400 focus:border-indigo-500 focus:ring-indigo-500 dark:border-zinc-700 dark:bg-zinc-950" placeholder="Ej. Plan mensual">@error('nombre')<span class="text-xs font-medium text-rose-600">{{ $message }}</span>@enderror</label>
+                            <div class="grid gap-5 sm:grid-cols-2">
+                                <label class="grid content-start gap-2 text-sm font-semibold text-slate-800 dark:text-zinc-100">Costo del plan <span class="text-xs font-medium text-slate-500 dark:text-zinc-400">MXN por periodo</span><span class="flex items-center rounded-xl border border-slate-300 bg-white shadow-sm transition focus-within:border-indigo-500 focus-within:ring-4 focus-within:ring-indigo-100 dark:border-zinc-700 dark:bg-zinc-950 dark:focus-within:ring-indigo-950"><span class="pl-3.5 text-lg font-bold text-slate-400">$</span><input wire:model="precio" type="number" min="0" step="0.01" inputmode="decimal" class="w-full rounded-xl border-0 bg-transparent px-2 py-3 text-lg font-bold text-slate-900 focus:ring-0 dark:bg-transparent dark:text-white"></span>@error('precio')<span class="text-xs font-medium text-rose-600">{{ $message }}</span>@enderror</label>
+                                <label class="grid content-start gap-2 text-sm font-semibold text-slate-800 dark:text-zinc-100">Periodicidad <span class="text-xs font-medium text-slate-500 dark:text-zinc-400">Cada cuándo se cobra</span><select wire:model="periodicidad" class="rounded-xl border-slate-300 bg-white px-3.5 py-3 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"><option value="mensual">Mensual</option><option value="trimestral">Trimestral</option><option value="anual">Anual</option></select>@error('periodicidad')<span class="text-xs font-medium text-rose-600">{{ $message }}</span>@enderror</label>
+                            </div>
+                            <div class="flex items-center gap-3 rounded-2xl border border-indigo-100 bg-gradient-to-r from-indigo-50 to-sky-50 p-4 dark:border-indigo-900/60 dark:from-indigo-950/40 dark:to-slate-900"><span class="grid size-10 shrink-0 place-items-center rounded-xl bg-white text-indigo-700 shadow-sm dark:bg-zinc-800 dark:text-indigo-300"><svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-14 5h3"/></svg></span><p class="text-xs leading-5 text-indigo-950 dark:text-indigo-100"><strong class="block text-sm">Precio en pesos mexicanos</strong>El costo se mostrará junto con la frecuencia de cobro seleccionada.</p></div>
+                        </div>
+                    @else
+                        <div class="space-y-6" role="tabpanel" aria-label="Límites del plan">
+                            <div><p class="text-sm font-bold text-slate-900 dark:text-white">Capacidad incluida</p><p class="mt-1 text-xs leading-5 text-slate-500 dark:text-zinc-400">Deja un campo vacío para permitir uso sin límite.</p></div>
+                            <div class="grid gap-4 sm:grid-cols-2">
+                                <label class="grid content-start gap-2 rounded-2xl border border-slate-200 bg-white p-4 text-sm font-semibold text-slate-800 shadow-sm dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"><span class="flex items-center gap-2"><span class="grid size-8 place-items-center rounded-lg bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300"><svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0m3-12v7m-3.5-3.5h7"/></svg></span>Usuarios</span><input wire:model="limiteUsuarios" type="number" min="1" class="rounded-xl border-slate-300 bg-white px-3 py-2.5 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-zinc-700 dark:bg-zinc-900" placeholder="Sin límite">@error('limiteUsuarios')<span class="text-xs font-medium text-rose-600">{{ $message }}</span>@enderror</label>
+                                <label class="grid content-start gap-2 rounded-2xl border border-slate-200 bg-white p-4 text-sm font-semibold text-slate-800 shadow-sm dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"><span class="flex items-center gap-2"><span class="grid size-8 place-items-center rounded-lg bg-violet-50 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300"><svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg></span>Productos</span><input wire:model="limiteProductos" type="number" min="1" class="rounded-xl border-slate-300 bg-white px-3 py-2.5 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-zinc-700 dark:bg-zinc-900" placeholder="Sin límite">@error('limiteProductos')<span class="text-xs font-medium text-rose-600">{{ $message }}</span>@enderror</label>
+                            </div>
+                            <div class="flex gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/60 dark:bg-amber-950/20"><svg viewBox="0 0 24 24" class="mt-0.5 size-5 shrink-0 text-amber-700 dark:text-amber-300" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg><p class="text-xs leading-5 text-amber-950 dark:text-amber-100"><strong class="block text-sm">¿Qué pasa si lo dejo vacío?</strong>El tenant podrá agregar usuarios o productos sin un tope definido por este plan.</p></div>
+                        </div>
+                    @endif
+                </div>
+
+                <footer class="flex flex-col-reverse gap-2 border-t border-slate-100 bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-7 dark:border-zinc-800 dark:bg-zinc-900">
+                    <p class="hidden text-xs text-slate-500 sm:block dark:text-zinc-400">{{ $pestanaFormulario === 'plan' ? 'Paso 1 de 2' : 'Paso 2 de 2' }} <span class="mx-1 text-slate-300 dark:text-zinc-600">·</span> Los campos con error se indicarán aquí.</p>
+                    <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                    <button type="button" wire:click="cancelarEdicion" class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800">Cancelar</button>
+                    @if($pestanaFormulario === 'limites')
+                        <button type="button" wire:click="$set('pestanaFormulario', 'plan')" class="rounded-xl border border-indigo-200 bg-white px-4 py-2.5 text-sm font-semibold text-indigo-800 hover:bg-indigo-50 dark:border-indigo-900 dark:bg-zinc-900 dark:text-indigo-200">Anterior</button>
+                        <button type="submit" wire:loading.attr="disabled" class="rounded-xl bg-indigo-700 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-800 disabled:opacity-60"><span wire:loading.remove wire:target="guardar">{{ $planEditando ? 'Guardar cambios' : 'Crear plan' }}</span><span wire:loading wire:target="guardar">Guardando…</span></button>
+                    @else
+                        <button type="button" wire:click="$set('pestanaFormulario', 'limites')" class="rounded-xl bg-indigo-700 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-800">Continuar</button>
+                    @endif
+                    </div>
+                </footer>
+            </form>
+        </div>
+    @endif
 </div>

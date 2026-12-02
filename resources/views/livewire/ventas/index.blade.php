@@ -81,6 +81,7 @@
                                 <div class="min-w-0 flex-1">
                                     <span class="block truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{{ $productoAgregado->nombre }}</span>
                                     <span class="mt-1 block truncate text-xs text-slate-500 dark:text-slate-400">{{ $productoAgregado->sku }}</span>
+                                    @if($productoAgregado->especificacion_medida)<span class="mt-0.5 block truncate text-xs text-slate-500 dark:text-slate-400">{{ $productoAgregado->especificacion_medida }}</span>@endif
                                     <div class="mt-2 flex flex-wrap items-end justify-between gap-2">
                                         @if ($productoAgregado->requiere_serie)
                                             <span class="text-xs font-semibold text-emerald-700 dark:text-emerald-300">Cantidad: {{ $articulo['cantidad'] }} {{ $productoAgregado->unidad_medida }}</span>

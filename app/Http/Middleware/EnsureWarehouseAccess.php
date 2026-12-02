@@ -65,7 +65,7 @@ class EnsureWarehouseAccess
                 abort(Response::HTTP_NOT_FOUND);
             }
 
-            if ($request->routeIs('inventario.show') && ! $user->puede_ver_almacen) {
+            if ($request->routeIs('inventario.show', 'api.inventario.producto') && ! $user->puede_ver_almacen) {
                 abort(Response::HTTP_NOT_FOUND);
             }
         }

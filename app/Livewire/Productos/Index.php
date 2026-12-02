@@ -24,6 +24,12 @@ class Index extends Component
 
     public string $unidadMedida = 'pieza';
 
+    public string $especificacionMedida = '';
+
+    public string $unidadEmpaque = '';
+
+    public string $cantidadPorEmpaque = '';
+
     public string $precio = '0';
 
     public string $stockMinimo = '0';
@@ -52,6 +58,9 @@ class Index extends Component
         $this->sku = $producto->sku;
         $this->nombre = $producto->nombre;
         $this->unidadMedida = $producto->unidad_medida;
+        $this->especificacionMedida = (string) $producto->especificacion_medida;
+        $this->unidadEmpaque = (string) $producto->unidad_empaque;
+        $this->cantidadPorEmpaque = (string) ($producto->cantidad_por_empaque ?? '');
         $this->precio = (string) ($producto->precio_venta ?? 0);
         $this->stockMinimo = (string) $producto->stock_minimo;
         $this->categoriaId = $producto->categoria_id;
@@ -67,6 +76,9 @@ class Index extends Component
             'sku' => ['required', 'string', 'max:255', Rule::unique('productos', 'sku')->where('tenant_id', $tenantId)->ignore($this->productoEditandoId ?? 0)],
             'nombre' => ['required', 'string', 'max:255'],
             'unidadMedida' => ['required', 'string', 'max:30'],
+            'especificacionMedida' => ['nullable', 'string', 'max:120'],
+            'unidadEmpaque' => ['nullable', 'string', 'max:60'],
+            'cantidadPorEmpaque' => ['nullable', 'numeric', 'gt:0', 'decimal:0,3'],
             'precio' => ['required', 'numeric', 'min:0'],
             'stockMinimo' => ['required', 'numeric', 'min:0'],
             'categoriaId' => ['nullable', 'integer', Rule::exists('categorias', 'id')->where('tenant_id', $tenantId)],
@@ -76,6 +88,9 @@ class Index extends Component
             'sku' => $datos['sku'],
             'nombre' => $datos['nombre'],
             'unidad_medida' => $datos['unidadMedida'],
+            'especificacion_medida' => trim($datos['especificacionMedida'] ?? '') ?: null,
+            'unidad_empaque' => trim($datos['unidadEmpaque'] ?? '') ?: null,
+            'cantidad_por_empaque' => $datos['cantidadPorEmpaque'] ?? null,
             'precio_venta' => $datos['precio'],
             'stock_minimo' => $datos['stockMinimo'],
             'categoria_id' => $datos['categoriaId'],
@@ -126,7 +141,7 @@ class Index extends Component
 
     private function resetFormulario(): void
     {
-        $this->reset('sku', 'nombre', 'unidadMedida', 'precio', 'stockMinimo', 'categoriaId', 'productoEditandoId');
+        $this->reset('sku', 'nombre', 'unidadMedida', 'especificacionMedida', 'unidadEmpaque', 'cantidadPorEmpaque', 'precio', 'stockMinimo', 'categoriaId', 'productoEditandoId');
         $this->unidadMedida = 'pieza';
         $this->precio = '0';
         $this->stockMinimo = '0';

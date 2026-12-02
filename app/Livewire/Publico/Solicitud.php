@@ -58,6 +58,7 @@ class Solicitud extends Component
                 'Periodicidad solicitada: '.$datos['plan'],
                 'Descripción: '.$datos['descripcion'],
                 filled($datos['comentarios']) ? 'Comentarios: '.$datos['comentarios'] : null,
+                'Aviso de privacidad aceptado: '.now()->toDateTimeString(),
             ])),
         ]);
 
