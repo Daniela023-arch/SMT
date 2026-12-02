@@ -4,6 +4,8 @@ use App\Livewire\Establecimientos\Index as EstablecimientosIndex;
 use App\Livewire\Inventario\Show as InventarioShow;
 use App\Livewire\Publico\Inicio as PublicInicio;
 use App\Livewire\Publico\Solicitud as PublicSolicitud;
+use App\Livewire\Publico\Contacto as PublicContacto;
+use App\Livewire\Publico\AvisoPrivacidad as PublicAvisoPrivacidad;
 use App\Livewire\Superadministrador\Dashboard as SuperadminDashboard;
 use App\Livewire\Superadministrador\Modulos as SuperadminModulos;
 use App\Livewire\Superadministrador\Planes as SuperadminPlanes;
@@ -29,6 +31,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::livewire('/', PublicInicio::class)->name('home');
 Route::livewire('/solicitar', PublicSolicitud::class)->name('public.solicitar');
+Route::livewire('/contacto', PublicContacto::class)->name('public.contacto');
+Route::livewire('/aviso-de-privacidad', PublicAvisoPrivacidad::class)->name('public.privacidad');
 Route::post('/webhooks/mercadopago', MercadoPagoWebhookController::class)
     ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class])
     ->name('mercadopago.webhook');
