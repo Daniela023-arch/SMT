@@ -1,7 +1,7 @@
 <?php
 namespace App\Services;
 
-use App\Models\{ConfiguracionInventario,SolicitudInventario,Tenant,TipoInventario};
+use App\Models\{Categoria, ConfiguracionInventario, SolicitudInventario, Tenant, TipoInventario};
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -28,6 +28,37 @@ class TenantService
                 'controlar_series' => false,
                 'permitir_stock_negativo' => false,
             ]);
+
+            // Cada tenant ferretero inicia con categorías propias para que el
+            // formulario de alta de productos tenga opciones desde el primer acceso.
+            $categoriasFerreteria = [
+                'Adhesivos y selladores',
+                'Brocas y accesorios',
+                'Cables y extensiones',
+                'Cerrajería y seguridad',
+                'Discos abrasivos',
+                'Herramientas eléctricas',
+                'Herramientas manuales',
+                'Material eléctrico',
+                'Materiales de construcción',
+                'Medición y trazado',
+                'Niveles y medición',
+                'Pinturas',
+                'Plomería y llaves',
+                'Seguridad industrial',
+                'Sujeción y corte',
+                'Tornillería',
+            ];
+
+            if (Str::lower($tipo->nombre) === 'ferretería') {
+                foreach ($categoriasFerreteria as $nombreCategoria) {
+                    Categoria::query()->firstOrCreate([
+                        'tenant_id' => $tenant->getKey(),
+                        'nombre' => $nombreCategoria,
+                    ], ['categoria_padre_id' => null]);
+                }
+            }
+
             return $tenant;
         });
     }
