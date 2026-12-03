@@ -17,6 +17,8 @@ use Livewire\Component;
 #[Title('Promociones | MULTIVERSE')]
 class Promociones extends Component
 {
+    public bool $mostrarModalPublica = false;
+    public bool $mostrarModalCodigo = false;
     public ?int $promocionPublicaId = null;
     public string $titulo = '';
     public string $etiqueta = '';
@@ -35,6 +37,20 @@ class Promociones extends Component
     public string $usosMaximos = '';
     public int $suscripcionId = 0;
     public int $promocionIdAsignar = 0;
+
+    public function abrirNuevaPublica(): void
+    {
+        $this->cancelarPublica();
+        $this->mostrarModalPublica = true;
+    }
+
+    public function abrirNuevoCodigo(): void
+    {
+        $this->reset('codigo', 'valorDescuento', 'inicioDescuento', 'finDescuento', 'usosMaximos');
+        $this->tipoDescuento = 'porcentaje';
+        $this->resetValidation();
+        $this->mostrarModalCodigo = true;
+    }
 
     public function guardarPublica(AuditoriaService $auditoria): void
     {
@@ -83,6 +99,7 @@ class Promociones extends Component
         $this->orden = (string) $promo->orden;
         $this->vigenciaInicio = $promo->vigencia_inicio?->format('Y-m-d\TH:i') ?? '';
         $this->vigenciaFin = $promo->vigencia_fin?->format('Y-m-d\TH:i') ?? '';
+        $this->mostrarModalPublica = true;
     }
 
     public function alternarPublica(int $id, AuditoriaService $auditoria): void
@@ -121,6 +138,7 @@ class Promociones extends Component
         $auditoria->registrar((int) auth()->id(), 'codigo_promocional_creado', 'PromocionSuscripcion', $promo->id, null, null, $promo->only(['codigo', 'tipo', 'valor', 'usos_maximos']));
         $this->reset('codigo', 'valorDescuento', 'inicioDescuento', 'finDescuento', 'usosMaximos');
         $this->tipoDescuento = 'porcentaje';
+        $this->mostrarModalCodigo = false;
         Flux::toast(variant: 'success', text: 'Código promocional creado.');
     }
 
@@ -145,8 +163,15 @@ class Promociones extends Component
 
     public function cancelarPublica(): void
     {
-        $this->reset('promocionPublicaId', 'titulo', 'etiqueta', 'descripcion', 'textoBoton', 'urlBoton', 'vigenciaInicio', 'vigenciaFin');
+        $this->reset('mostrarModalPublica', 'promocionPublicaId', 'titulo', 'etiqueta', 'descripcion', 'textoBoton', 'urlBoton', 'vigenciaInicio', 'vigenciaFin');
         $this->orden = '0';
+        $this->resetValidation();
+    }
+
+    public function cancelarCodigo(): void
+    {
+        $this->reset('mostrarModalCodigo', 'codigo', 'valorDescuento', 'inicioDescuento', 'finDescuento', 'usosMaximos');
+        $this->tipoDescuento = 'porcentaje';
         $this->resetValidation();
     }
 
