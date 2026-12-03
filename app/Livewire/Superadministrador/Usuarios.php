@@ -3,6 +3,8 @@
 namespace App\Livewire\Superadministrador;
 
 use App\Models\Auditoria;
+use App\Models\Rol;
+use App\Models\Tenant;
 use App\Models\User;
 use App\Services\AuditoriaService;
 use Flux\Flux;
@@ -19,11 +21,35 @@ class Usuarios extends Component
 
     public string $buscar = '';
     public string $filtroEstado = 'todos';
+    public string $filtroTenant = '';
+    public string $filtroRol = '';
     public ?string $enlaceRestablecimiento = null;
     public ?string $emailRestablecimiento = null;
 
     public function updatedBuscar(): void
     {
+        $this->resetPage();
+    }
+
+    public function updatedFiltroEstado(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedFiltroTenant(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedFiltroRol(): void
+    {
+        $this->resetPage();
+    }
+
+    public function limpiarFiltros(): void
+    {
+        $this->reset('buscar', 'filtroTenant', 'filtroRol');
+        $this->filtroEstado = 'todos';
         $this->resetPage();
     }
 
@@ -33,7 +59,7 @@ class Usuarios extends Component
         $activar = ! (bool) $user->activo;
 
         if (! $activar && (int) $user->id === (int) auth()->id()) {
-            $this->addError('usuario', 'No puedes desactivar la cuenta con la que tienes abierta esta sesión.');
+            $this->addError('usuario', 'No puedes bloquear la cuenta con la que tienes abierta esta sesión.');
             return;
         }
 
@@ -67,19 +93,26 @@ class Usuarios extends Component
     public function render()
     {
         $usuarios = User::query()
+            ->where('id', '<>', (int) auth()->id())
             ->with(['tenant:id,nombre', 'roles'])
             ->when($this->filtroEstado === 'activo', fn ($query) => $query->where('activo', true))
             ->when($this->filtroEstado === 'inactivo', fn ($query) => $query->where('activo', false))
+            ->when($this->filtroTenant === 'global', fn ($query) => $query->whereNull('tenant_id'))
+            ->when($this->filtroTenant !== '' && $this->filtroTenant !== 'global', fn ($query) => $query->where('tenant_id', (int) $this->filtroTenant))
+            ->when($this->filtroRol !== '', fn ($query) => $query->whereHas('roles', fn ($roles) => $roles->where('roles.slug', $this->filtroRol)))
             ->when($this->buscar !== '', fn ($query) => $query->where(fn ($users) => $users
                 ->where('name', 'like', '%'.$this->buscar.'%')
                 ->orWhere('email', 'like', '%'.$this->buscar.'%')
                 ->orWhereHas('tenant', fn ($tenant) => $tenant->where('nombre', 'like', '%'.$this->buscar.'%'))))
+            ->orderBy('tenant_id')
             ->orderBy('name')
             ->paginate(15);
 
-        $totalActivos = User::query()->where('activo', true)->count();
-        $totalGlobales = User::query()->whereHas('roles', fn ($query) => $query->where('roles.slug', 'superadmin')->whereNull('roles.tenant_id'))->count();
+        $totalActivos = User::query()->where('id', '<>', (int) auth()->id())->where('activo', true)->count();
+        $totalGlobales = User::query()->where('id', '<>', (int) auth()->id())->whereHas('roles', fn ($query) => $query->where('roles.slug', 'superadmin')->whereNull('roles.tenant_id'))->count();
+        $tenants = Tenant::query()->orderBy('nombre')->get(['id', 'nombre']);
+        $roles = Rol::query()->select(['slug', 'nombre'])->distinct()->orderBy('nombre')->get();
 
-        return view('livewire.superadministrador.usuarios', compact('usuarios', 'totalActivos', 'totalGlobales'))->layout('layouts.superadministrador');
+        return view('livewire.superadministrador.usuarios', compact('usuarios', 'totalActivos', 'totalGlobales', 'tenants', 'roles'))->layout('layouts.superadministrador');
     }
 }
