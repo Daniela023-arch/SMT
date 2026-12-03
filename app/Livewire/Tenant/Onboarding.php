@@ -5,7 +5,7 @@ namespace App\Livewire\Tenant;
 use App\Models\ConfiguracionTenant;
 use App\Models\SuscripcionTenant;
 use App\Services\ImportadorCatalogoTenantService;
-use App\Services\MercadoPagoSuscripcionService;
+use App\Services\PayPalSuscripcionService;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\Rule;
@@ -190,7 +190,7 @@ class Onboarding extends Component
         }
     }
 
-    public function iniciarPago(MercadoPagoSuscripcionService $mercadoPago, ImportadorCatalogoTenantService $importador)
+    public function iniciarPago(PayPalSuscripcionService $paypal, ImportadorCatalogoTenantService $importador)
     {
         abort_if(auth()->user()->debe_cambiar_password, 403);
 
@@ -199,10 +199,18 @@ class Onboarding extends Component
             ->where('tenant_id', auth()->user()->tenant_id)->latest('id')->firstOrFail();
 
         try {
-            $checkoutUrl = $mercadoPago->iniciar($subscription);
+            $checkoutUrl = $paypal->iniciar($subscription);
             return redirect()->away($checkoutUrl);
         } catch (ValidationException $exception) {
             $this->errorPago = collect($exception->errors())->flatten()->first();
+            return null;
+        } catch (\Illuminate\Http\Client\ConnectionException $exception) {
+            report($exception);
+            $this->errorPago = 'No se pudo conectar con PayPal. Revisa que el servidor tenga conexión a internet e inténtalo de nuevo.';
+            return null;
+        } catch (\RuntimeException $exception) {
+            report($exception);
+            $this->errorPago = $exception->getMessage();
             return null;
         } catch (Throwable $exception) {
             report($exception);
@@ -211,23 +219,27 @@ class Onboarding extends Component
         }
     }
 
-    public function revisarPago(MercadoPagoSuscripcionService $mercadoPago): void
+    public function revisarPago(PayPalSuscripcionService $paypal): void
     {
         abort_if(auth()->user()->debe_cambiar_password, 403);
 
         $subscription = SuscripcionTenant::query()->where('tenant_id', auth()->user()->tenant_id)->latest('id')->firstOrFail();
-        if ($subscription->proveedor !== 'mercadopago' || ! $subscription->suscripcion_externa_id) {
+        if ($subscription->proveedor !== 'paypal' || ! $subscription->suscripcion_externa_id) {
             $this->errorPago = 'Aún no hay un intento de pago para revisar.';
             return;
         }
 
         try {
-            $remote = $mercadoPago->sincronizarSuscripcion($subscription->suscripcion_externa_id);
+            $remote = $paypal->sincronizarSuscripcion($subscription->suscripcion_externa_id);
             $this->estadoPago = $remote['status'] ?? $subscription->estado;
+            if (($remote['status'] ?? null) === 'ACTIVE') {
+                $subscription->forceFill(['estado' => 'pago_autorizado'])->save();
+                $this->estadoPago = 'Autorización recibida; esperando confirmación del primer pago.';
+            }
             $this->errorPago = null;
         } catch (Throwable $exception) {
             report($exception);
-            $this->errorPago = 'No se pudo consultar Mercado Pago. La confirmación automática seguirá pendiente.';
+            $this->errorPago = 'No se pudo consultar PayPal. La confirmación automática seguirá pendiente.';
         }
     }
 

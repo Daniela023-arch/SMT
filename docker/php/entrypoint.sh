@@ -13,4 +13,7 @@ if [ -f composer.lock ]; then
     fi
 fi
 
+php artisan storage:link --force
+
 exec "$@"
+

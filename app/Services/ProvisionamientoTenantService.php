@@ -65,7 +65,7 @@ class ProvisionamientoTenantService
                 'tenant_id' => $tenant->getKey(),
                 'plan_id' => $plan->getKey(),
                 'estado' => 'personalizacion_pendiente',
-                'proveedor' => 'mercadopago',
+                'proveedor' => 'paypal',
                 'inicio_at' => now(),
                 'fin_at' => null,
             ]);

@@ -26,15 +26,43 @@ class Suscripciones extends Component
     public int $nuevoPlanId = 0;
     public string $nuevoEstado = '';
     public string $finAt = '';
-    public string $montoPago = '';
-    public string $referencia = '';
     public int $tenantNuevoId = 0;
     public int $planNuevoId = 0;
+    public bool $mostrarCrear = false;
+    public bool $mostrarDetalle = false;
 
     public function mount(): void
     {
         $this->planNuevoId = (int) (PlanSuscripcion::query()->where('activo', true)->orderBy('precio')->value('id') ?? 0);
         $this->tenantNuevoId = (int) (Tenant::query()->where('estado', 'activo')->orderBy('nombre')->value('id') ?? 0);
+    }
+
+    public function abrirCrear(): void
+    {
+        $this->resetValidation();
+        $this->mostrarCrear = true;
+    }
+
+    public function cerrarCrear(): void
+    {
+        $this->mostrarCrear = false;
+        $this->resetValidation();
+    }
+
+    public function cerrarDetalle(): void
+    {
+        $this->mostrarDetalle = false;
+        $this->resetValidation();
+    }
+
+    public function updatedBuscar(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedEstadoFiltro(): void
+    {
+        $this->resetPage();
     }
 
     public function seleccionar(int $id): void
@@ -44,7 +72,8 @@ class Suscripciones extends Component
         $this->nuevoPlanId = (int) $suscripcion->plan_id;
         $this->nuevoEstado = $suscripcion->estado;
         $this->finAt = $suscripcion->fin_at?->format('Y-m-d') ?? '';
-        $this->reset('montoPago', 'referencia');
+        $this->resetValidation();
+        $this->mostrarDetalle = true;
     }
 
     public function guardarCambios(AuditoriaService $auditoria): void
@@ -84,29 +113,9 @@ class Suscripciones extends Component
             'fin_at' => $this->periodEnd($plan->periodicidad),
         ]);
         $auditoria->registrar((int) auth()->id(), 'suscripcion_creada', 'SuscripcionTenant', $subscription->id, $tenant->id, null, ['plan_id' => $plan->id]);
+        $this->mostrarCrear = false;
+        $this->resetValidation();
         Flux::toast(variant: 'success', text: 'Suscripción creada.');
-    }
-
-    public function registrarPago(AuditoriaService $auditoria): void
-    {
-        $datos = $this->validate([
-            'suscripcionId' => ['required', 'integer', 'exists:suscripciones_tenant,id'],
-            'montoPago' => ['required', 'numeric', 'gt:0', 'decimal:0,2'],
-            'referencia' => ['nullable', 'string', 'max:255', Rule::unique('pagos_suscripcion', 'referencia_externa')],
-        ]);
-
-        $subscription = SuscripcionTenant::query()->findOrFail($datos['suscripcionId']);
-        $payment = DB::transaction(fn () => PagoSuscripcion::query()->create([
-            'suscripcion_id' => $subscription->id,
-            'monto' => $datos['montoPago'],
-            'moneda' => $subscription->plan?->moneda ?? 'MXN',
-            'estado' => 'pagado',
-            'referencia_externa' => $datos['referencia'] ?: null,
-            'pagado_at' => now(),
-        ]));
-        $auditoria->registrar((int) auth()->id(), 'pago_suscripcion_registrado', 'PagoSuscripcion', $payment->id, (int) $subscription->tenant_id, null, ['suscripcion_id' => $subscription->id, 'monto' => $payment->monto, 'referencia' => $payment->referencia_externa]);
-        $this->reset('montoPago', 'referencia');
-        Flux::toast(variant: 'success', text: 'Pago registrado.');
     }
 
     private function periodEnd(string $periodicidad): Carbon
@@ -130,6 +139,12 @@ class Suscripciones extends Component
 
         return view('livewire.superadministrador.suscripciones', [
             'suscripciones' => $suscripciones,
+            'resumen' => [
+                'total' => SuscripcionTenant::query()->count(),
+                'activas' => SuscripcionTenant::query()->where('estado', 'activa')->count(),
+                'porVencer' => SuscripcionTenant::query()->where('estado', 'activa')->whereNotNull('fin_at')->whereBetween('fin_at', [now(), now()->addDays(30)])->count(),
+                'pagos' => (float) PagoSuscripcion::query()->where('estado', 'pagado')->sum('monto'),
+            ],
             'planes' => PlanSuscripcion::query()->orderBy('nombre')->get(),
             'planesActivos' => PlanSuscripcion::query()->where('activo', true)->orderBy('nombre')->get(),
             'tenantsActivos' => Tenant::query()->where('estado', 'activo')->orderBy('nombre')->get(['id', 'nombre']),

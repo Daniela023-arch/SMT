@@ -5,19 +5,33 @@
         <p class="mt-2 text-sm text-slate-600">Consulta las personas, sucursales y movimientos de cada tenant desde una sola pantalla.</p>
     </div>
 
-    <section class="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-3">
-        <label class="text-sm font-medium text-slate-700">Tenant
-            <select wire:model.live="tenantId" class="mt-1 block w-full rounded-lg border-slate-300 text-sm"><option value="">Todos los tenants</option>@foreach($tenants as $tenant)<option value="{{ $tenant->id }}">{{ $tenant->nombre }}</option>@endforeach</select>
-        </label>
-        <label class="text-sm font-medium text-slate-700">Desde<input wire:model.live="desde" type="date" class="mt-1 block w-full rounded-lg border-slate-300 text-sm"></label>
-        <label class="text-sm font-medium text-slate-700">Hasta<input wire:model.live="hasta" type="date" class="mt-1 block w-full rounded-lg border-slate-300 text-sm"></label>
+    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+        <div class="flex flex-col justify-between gap-3 border-b border-slate-100 p-5 sm:flex-row sm:items-center dark:border-zinc-800">
+            <div><h2 class="font-bold text-slate-900 dark:text-white">Filtrar supervisión</h2><p class="mt-1 text-sm text-slate-500 dark:text-zinc-400">Tenant y periodo se aplican a los registros globales.</p></div>
+            <button type="button" wire:click="limpiarFiltros" class="inline-flex items-center justify-center gap-2 self-start rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800 sm:self-auto"><svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.4L3 8"/><path d="M3 3v5h5"/></svg>Restablecer filtros</button>
+        </div>
+        <div class="grid gap-3 p-5 sm:grid-cols-2 xl:grid-cols-3">
+            <label class="grid gap-1.5 text-xs font-semibold text-slate-600 dark:text-zinc-300"><span>Tenant</span><select wire:model.live="tenantId" class="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white"><option value="">Todos los tenants</option>@foreach($tenants as $tenant)<option value="{{ $tenant->id }}">{{ $tenant->nombre }}</option>@endforeach</select></label>
+            <label class="grid gap-1.5 text-xs font-semibold text-slate-600 dark:text-zinc-300"><span>Desde</span><input wire:model.live="desde" type="date" class="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white"></label>
+            <label class="grid gap-1.5 text-xs font-semibold text-slate-600 dark:text-zinc-300"><span>Hasta</span><input wire:model.live="hasta" type="date" class="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white"></label>
+            <div class="sm:col-span-2 xl:col-span-3">
+                <p class="mb-2 text-xs font-semibold text-slate-500 dark:text-zinc-400">Periodos rápidos</p>
+                <div class="flex flex-wrap gap-2">
+                    @foreach(['hoy' => 'Hoy', '7' => '7 días', '30' => '30 días', '90' => '90 días', 'todo' => 'Todo el historial'] as $periodo => $etiqueta)
+                        <button type="button" wire:click="actualizarPeriodo('{{ $periodo }}')" @class(['rounded-lg border px-3 py-2 text-xs font-semibold transition', 'border-indigo-200 bg-indigo-50 text-indigo-800 dark:border-indigo-900 dark:bg-indigo-500/10 dark:text-indigo-200' => $periodoRapido === $periodo, 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-300 dark:hover:bg-zinc-800' => $periodoRapido !== $periodo])>{{ $etiqueta }}</button>
+                    @endforeach
+                    @if($desde !== '' && $hasta !== '' && $desde > $hasta)<span role="alert" class="self-center text-xs font-semibold text-rose-700 dark:text-rose-300">La fecha inicial debe ser anterior a la fecha final.</span>@endif
+                </div>
+            </div>
+        </div>
     </section>
 
     <section class="space-y-3">
-        <div class="flex flex-wrap items-end justify-between gap-3">
+        <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
             <div><h2 class="text-xl font-bold text-slate-900">Personas del tenant</h2><p class="text-sm text-slate-500">Consulta sus roles, estado y asignaciones. No se modifican cuentas desde esta vista.</p></div>
-            <input wire:model.live.debounce.300ms="buscarUsuario" type="search" placeholder="Buscar nombre o correo" class="w-full rounded-lg border-slate-300 text-sm sm:max-w-xs">
+            <span class="text-xs font-medium text-slate-500">{{ number_format($usuarios->total()) }} personas</span>
         </div>
+        <div class="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 xl:grid-cols-3 dark:border-zinc-800 dark:bg-zinc-900"><label class="grid gap-1.5 text-xs font-semibold text-slate-600 dark:text-zinc-300"><span>Buscar persona</span><input wire:model.live.debounce.300ms="buscarUsuario" type="search" placeholder="Nombre o correo" class="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900 placeholder:text-slate-400 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white"></label><label class="grid gap-1.5 text-xs font-semibold text-slate-600 dark:text-zinc-300"><span>Rol asignado</span><select wire:model.live="filtroRolUsuario" class="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white"><option value="">Todos los roles</option>@foreach($rolesUsuario as $rol)<option value="{{ $rol->slug }}">{{ $rol->nombre }}</option>@endforeach</select></label><label class="grid gap-1.5 text-xs font-semibold text-slate-600 dark:text-zinc-300"><span>Estado de cuenta</span><select wire:model.live="filtroEstadoUsuario" class="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white"><option value="todos">Todos</option><option value="activo">Activo</option><option value="inactivo">Inactivo</option></select></label></div>
         <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div class="overflow-x-auto"><table class="w-full min-w-[900px] text-left text-sm">
                 <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th class="px-4 py-3">Persona</th><th class="px-4 py-3">Tenant</th><th class="px-4 py-3">Rol</th><th class="px-4 py-3">Sucursales</th><th class="px-4 py-3">Almacenes asignados</th><th class="px-4 py-3">Cuenta</th></tr></thead>

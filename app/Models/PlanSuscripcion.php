@@ -29,6 +29,12 @@ class PlanSuscripcion extends Model
         'limite_usuarios',
         'limite_productos',
         'activo',
+        'paypal_sandbox_product_id',
+        'paypal_sandbox_plan_id',
+        'paypal_sandbox_fingerprint',
+        'paypal_live_product_id',
+        'paypal_live_plan_id',
+        'paypal_live_fingerprint',
     ];
 
     protected function casts(): array

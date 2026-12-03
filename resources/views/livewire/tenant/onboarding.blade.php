@@ -110,27 +110,21 @@
                         <div>
                             <h2 class="text-lg font-semibold">Activar el plan {{ $suscripcion->plan->nombre }}</h2>
                             <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">${{ number_format((float) $suscripcion->plan->precio, 2) }} {{ $suscripcion->plan->moneda }} / {{ $suscripcion->plan->periodicidad }}</p>
-                            <p class="mt-2 text-xs text-slate-500">El acceso se habilita únicamente cuando Mercado Pago confirme el primer pago.</p>
+                            <p class="mt-2 text-xs text-slate-500">El acceso se habilita cuando PayPal confirme el primer pago.</p>
                         </div>
                         @if ($suscripcion->estado === 'activa' && $tenant->estado === 'activo')
                             <a href="{{ route('dashboard') }}" class="rounded-lg bg-blue-700 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-800">Ir al panel</a>
                         @else
                             <button type="button" wire:click="iniciarPago" wire:loading.attr="disabled" class="rounded-lg bg-blue-700 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60">
-                                <span wire:loading.remove wire:target="iniciarPago">Guardar y continuar al pago</span>
-                                <span wire:loading wire:target="iniciarPago">Preparando pago…</span>
+                                <span wire:loading.remove wire:target="iniciarPago">Continuar con PayPal</span>
+                                <span wire:loading wire:target="iniciarPago">Conectando con PayPal…</span>
                             </button>
                         @endif
                     </div>
-                    @if (app()->isLocal() && ! ($suscripcion->estado === 'activa' && $tenant->estado === 'activo'))
-                        <a href="{{ route('onboarding.simulacion') }}" class="mt-4 inline-flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-800 transition hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-200 dark:hover:bg-blue-900">
-                            <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
-                            Vista previa del checkout (simulación local)
-                        </a>
-                    @endif
                     @if ($errorPago)<p role="alert" class="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{{ $errorPago }}</p>@endif
-                    @if ($suscripcion->suscripcion_externa_id && ! ($suscripcion->estado === 'activa' && $tenant->estado === 'activo'))
+                    @if ($suscripcion->proveedor === 'paypal' && $suscripcion->suscripcion_externa_id && ! ($suscripcion->estado === 'activa' && $tenant->estado === 'activo'))
                         <div class="mt-4 rounded-lg bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">
-                            El pago está en proceso. La activación se confirmará automáticamente al recibir el evento de pago aprobado.
+                            El pago está en proceso. PayPal confirmará automáticamente el primer cobro y las renovaciones.
                             <button type="button" wire:click="revisarPago" class="ml-2 font-semibold underline">Revisar estado</button>
                             @if ($estadoPago)<span class="ml-2 text-xs">Estado reportado: {{ $estadoPago }}</span>@endif
                         </div>

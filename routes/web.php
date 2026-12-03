@@ -22,8 +22,7 @@ use App\Livewire\Compras\Index as ComprasIndex;
 use App\Livewire\Ventas\Index as VentasIndex;
 use App\Http\Controllers\TenantDashboardController;
 use App\Http\Controllers\Inventario\ProductoPorCodigoController;
-use App\Http\Controllers\MercadoPagoWebhookController;
-use App\Http\Controllers\MercadoPagoSimulacionController;
+use App\Http\Controllers\PayPalWebhookController;
 use App\Livewire\Tenant\Onboarding;
 use App\Livewire\Tenant\Reportes as TenantReportes;
 use App\Livewire\Tenant\Usuarios as TenantUsuarios;
@@ -33,13 +32,12 @@ Route::livewire('/', PublicInicio::class)->name('home');
 Route::livewire('/solicitar', PublicSolicitud::class)->name('public.solicitar');
 Route::livewire('/contacto', PublicContacto::class)->name('public.contacto');
 Route::livewire('/aviso-de-privacidad', PublicAvisoPrivacidad::class)->name('public.privacidad');
-Route::post('/webhooks/mercadopago', MercadoPagoWebhookController::class)
+Route::post('/webhooks/paypal', PayPalWebhookController::class)
     ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class])
-    ->name('mercadopago.webhook');
+    ->name('paypal.webhook');
 
 Route::middleware(['auth', 'active', 'verified', 'tenant.onboarding'])->group(function (): void {
     Route::livewire('/configuracion-inicial', Onboarding::class)->name('onboarding.show');
-    Route::get('/configuracion-inicial/checkout-preview', MercadoPagoSimulacionController::class)->name('onboarding.simulacion');
     Route::get('dashboard', TenantDashboardController::class)->middleware('password.changed')->name('dashboard');
 
     Route::prefix('superadmin')->middleware(['password.changed', 'role:superadmin'])->group(function (): void {

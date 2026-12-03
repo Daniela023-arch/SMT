@@ -3,6 +3,7 @@
 namespace App\Livewire\Superadministrador;
 
 use App\Models\Auditoria;
+use App\Models\Rol;
 use App\Models\StockMovimiento;
 use App\Models\Tenant;
 use App\Models\Transferencia;
@@ -20,12 +21,65 @@ class Actividad extends Component
     public string $tenantId = '';
     public string $desde = '';
     public string $hasta = '';
+    public string $periodoRapido = '30';
     public string $buscarUsuario = '';
+    public string $filtroRolUsuario = '';
+    public string $filtroEstadoUsuario = 'todos';
 
     public function mount(): void
     {
-        $this->desde = now()->subDays(30)->toDateString();
+        $this->desde = today()->subDays(29)->toDateString();
         $this->hasta = today()->toDateString();
+    }
+
+    public function actualizarPeriodo(string $periodo): void
+    {
+        if (! in_array($periodo, ['hoy', '7', '30', '90', 'todo'], true)) {
+            return;
+        }
+
+        $this->periodoRapido = $periodo;
+        $fin = today();
+        [$inicio, $fin] = match ($periodo) {
+            'hoy' => [$fin->copy(), $fin],
+            '7' => [$fin->copy()->subDays(6), $fin],
+            '30' => [$fin->copy()->subDays(29), $fin],
+            '90' => [$fin->copy()->subDays(89), $fin],
+            default => [null, null],
+        };
+        $this->desde = $inicio?->toDateString() ?? '';
+        $this->hasta = $fin?->toDateString() ?? '';
+        $this->resetPage();
+        $this->resetPage(pageName: 'movimientosPage');
+        $this->resetPage(pageName: 'ventasPage');
+        $this->resetPage(pageName: 'transferenciasPage');
+        $this->resetPage(pageName: 'usuariosPage');
+    }
+
+    public function updatedDesde(): void
+    {
+        $this->periodoRapido = 'personalizado';
+    }
+
+    public function updatedHasta(): void
+    {
+        $this->periodoRapido = 'personalizado';
+    }
+
+    public function limpiarFiltros(): void
+    {
+        $this->tenantId = '';
+        $this->periodoRapido = '30';
+        $this->desde = today()->subDays(29)->toDateString();
+        $this->hasta = today()->toDateString();
+        $this->buscarUsuario = '';
+        $this->filtroRolUsuario = '';
+        $this->filtroEstadoUsuario = 'todos';
+        $this->resetPage();
+        $this->resetPage(pageName: 'movimientosPage');
+        $this->resetPage(pageName: 'ventasPage');
+        $this->resetPage(pageName: 'transferenciasPage');
+        $this->resetPage(pageName: 'usuariosPage');
     }
 
     public function updated(): void
@@ -55,6 +109,11 @@ class Actividad extends Component
     {
         $usuarios = User::query()->whereNotNull('tenant_id')
             ->when($this->tenantId !== '', fn ($query) => $query->where('tenant_id', (int) $this->tenantId))
+            ->when($this->filtroEstadoUsuario === 'activo', fn ($query) => $query->where('activo', true))
+            ->when($this->filtroEstadoUsuario === 'inactivo', fn ($query) => $query->where('activo', false))
+            ->when($this->filtroRolUsuario !== '', fn ($query) => $query->whereHas('roles', fn ($roles) => $roles
+                ->whereColumn('roles.tenant_id', 'users.tenant_id')
+                ->where('roles.slug', $this->filtroRolUsuario)))
             ->when(trim($this->buscarUsuario) !== '', fn ($query) => $query->where(function ($users): void {
                 $term = '%'.trim($this->buscarUsuario).'%';
                 $users->where('name', 'ilike', $term)->orWhere('email', 'ilike', $term);
@@ -65,6 +124,7 @@ class Actividad extends Component
 
         return view('livewire.superadministrador.actividad', [
             'tenants' => Tenant::query()->orderBy('nombre')->get(['id', 'nombre']),
+            'rolesUsuario' => Rol::query()->whereNotNull('tenant_id')->select(['slug', 'nombre'])->distinct()->orderBy('nombre')->get(),
             'usuarios' => $usuarios,
             'auditorias' => $this->aplicarFiltros(Auditoria::query()->with(['tenant:id,nombre', 'usuario:id,name'])->latest('created_at'))->paginate(15),
             'movimientos' => $this->aplicarFiltros(StockMovimiento::query()->with(['tenant:id,nombre', 'usuario:id,name', 'producto:id,nombre,sku', 'almacenOrigen:id,nombre', 'almacenDestino:id,nombre'])->latest(), 'stock_movimientos.created_at')->paginate(15, pageName: 'movimientosPage'),

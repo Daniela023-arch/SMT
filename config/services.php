@@ -35,10 +35,12 @@ return [
         ],
     ],
 
-    'mercadopago' => [
-        'access_token' => env('MERCADOPAGO_ACCESS_TOKEN'),
-        'webhook_secret' => env('MERCADOPAGO_WEBHOOK_SECRET'),
-        'back_url' => env('MERCADOPAGO_BACK_URL'),
+    'paypal' => [
+        'mode' => env('PAYPAL_MODE', 'sandbox'),
+        'client_id' => env('PAYPAL_CLIENT_ID'),
+        'client_secret' => env('PAYPAL_CLIENT_SECRET'),
+        'webhook_id' => env('PAYPAL_WEBHOOK_ID'),
+        'brand_name' => env('PAYPAL_BRAND_NAME', 'MULTIVERSE'),
     ],
 
 ];

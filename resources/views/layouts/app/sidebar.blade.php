@@ -10,6 +10,11 @@
     $brand = is_string($brand) && preg_match('/^#[0-9a-f]{6}$/i', $brand) ? $brand : '#04724d';
     $brandSecondary = $tenant?->configuracionTenant?->color_secundario;
     $brandSecondary = is_string($brandSecondary) && preg_match('/^#[0-9a-f]{6}$/i', $brandSecondary) ? $brandSecondary : '#0f172a';
+    $tenantLogo = $tenant?->configuracionTenant?->logotipo;
+    $tenantLogoUrl = $tenantLogo && (str_starts_with($tenantLogo, 'http') || \Illuminate\Support\Facades\Storage::disk('public')->exists($tenantLogo))
+        ? (str_starts_with($tenantLogo, 'http') ? $tenantLogo : \Illuminate\Support\Facades\Storage::disk('public')->url($tenantLogo))
+        : null;
+    $tenantInitial = str($tenant?->nombre ?? 'M')->squish()->substr(0, 1)->upper();
     // Las rutas de operaciones requieren establecimiento y almacén; la pantalla
     // Sucursales es el selector real, no una URL inventada del prototipo React.
     $isAdmin = in_array('admin', $roles, true);
@@ -60,15 +65,13 @@
     <body class="tenant-shell multiverse-workspace min-h-screen bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100" style="--tenant-primary: {{ $brand }}; --tenant-secondary: {{ $brandSecondary }}; --tenant-primary-dark: color-mix(in srgb, {{ $brand }} 55%, white)">
         <header class="multiverse-workspace-header sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-900/95">
             <div class="mx-auto flex h-[72px] max-w-[1440px] items-center justify-between gap-4 px-4 md:px-10">
-                <a href="{{ route('dashboard') }}" wire:navigate class="flex min-w-0 items-center gap-2.5" aria-label="MULTIVERSE, inicio">
-                    @if ($tenant?->configuracionTenant?->logotipo)
-                        <img src="{{ str_starts_with($tenant->configuracionTenant->logotipo, 'http') ? $tenant->configuracionTenant->logotipo : \Illuminate\Support\Facades\Storage::disk('public')->url($tenant->configuracionTenant->logotipo) }}" alt="" class="size-8 shrink-0 rounded-lg object-contain" />
+                <a href="{{ route('dashboard') }}" wire:navigate class="flex min-w-0 items-center gap-2.5" aria-label="{{ ($tenant?->nombre ?? 'MULTIVERSE').', inicio' }}">
+                    @if ($tenantLogoUrl)
+                        <img src="{{ $tenantLogoUrl }}" alt="Logotipo de {{ $tenant?->nombre ?? 'la empresa' }}" class="size-9 shrink-0 rounded-xl border border-slate-200 bg-white object-contain p-0.5 dark:border-slate-700" />
                     @else
-                        <x-multiverse-logo class="h-9 w-auto" />
+                        <span aria-hidden="true" class="grid size-9 shrink-0 place-items-center rounded-full text-sm font-extrabold text-white" style="background-color: var(--tenant-primary)">{{ $tenantInitial }}</span>
                     @endif
-                    @if ($tenant?->configuracionTenant?->logotipo)
-                        <span class="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">MULTIVERSE</span>
-                    @endif
+                    <span class="truncate text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">{{ $tenant?->nombre ?? 'MULTIVERSE' }}</span>
                 </a>
 
                 <div class="flex min-w-0 items-center gap-2">
@@ -76,9 +79,7 @@
                         <svg id="tenant-theme-moon" viewBox="0 0 24 24" class="size-[18px]" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20.9 13A8.5 8.5 0 0 1 11 3.1 8.5 8.5 0 1 0 20.9 13Z"/></svg>
                         <svg id="tenant-theme-sun" viewBox="0 0 24 24" class="hidden size-[18px]" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
                     </button>
-                    <span class="hidden max-w-[240px] truncate rounded-full px-3 py-2 text-sm font-medium text-slate-500 dark:text-slate-400 md:block">
-                        {{ $tenant?->nombre ?? ($isSuperadmin ? 'Global' : 'Operación') }}
-                    </span>
+
                     <details class="relative">
                         <summary class="flex cursor-pointer list-none items-center gap-1.5 rounded-full border border-slate-200 py-1 pl-2 pr-1 transition hover:bg-slate-50 hover:shadow-sm dark:border-slate-700 dark:hover:bg-slate-800" aria-label="Abrir configuración y cierre de sesión">
                             <svg viewBox="0 0 24 24" class="size-4 text-slate-700 dark:text-slate-200" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
@@ -190,3 +191,4 @@
         @endpersist
     </body>
 </html>
+
