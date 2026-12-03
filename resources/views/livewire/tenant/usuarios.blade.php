@@ -16,15 +16,6 @@
     @error('usuario') <div role="alert" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200">{{ $message }}</div> @enderror
     @error('personal') <div role="alert" class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">{{ $message }}</div> @enderror
 
-    @if ($enlaceInicial)
-        <section class="rounded-2xl border border-blue-200 bg-blue-50 p-5 dark:border-blue-900 dark:bg-blue-950">
-            <h2 class="font-semibold text-blue-950 dark:text-blue-100">Enlace seguro para {{ $emailEnlace }}</h2>
-            <p class="mt-1 text-sm text-blue-900 dark:text-blue-200">Comparte este enlace con la persona para que establezca su contraseña. Por seguridad se muestra solo en esta sesión.</p>
-            <a href="{{ $enlaceInicial }}" target="_blank" rel="noopener noreferrer" class="mt-3 inline-flex max-w-full break-all rounded-lg bg-white px-3 py-2 text-sm font-semibold text-blue-800 underline dark:bg-slate-900 dark:text-blue-200">{{ $enlaceInicial }}</a>
-            <button type="button" wire:click="$set('enlaceInicial', null)" class="ml-3 text-xs font-semibold text-blue-800 underline dark:text-blue-200">Cerrar</button>
-        </section>
-    @endif
-
     @if ($personalHabilitado)
         <section class="space-y-6">
             <div class="flex flex-wrap items-center justify-between gap-3">
@@ -45,6 +36,20 @@
                 @error('nombre') <p class="-mt-4 text-xs text-rose-600">{{ $message }}</p> @enderror
                 <flux:input wire:model="email" type="email" label="Correo electrónico" autocomplete="email" />
                 @error('email') <p class="-mt-4 text-xs text-rose-600">{{ $message }}</p> @enderror
+
+                @if (! $usuarioSeleccionado)
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <label class="grid gap-1.5 text-sm font-medium text-slate-800 dark:text-slate-200">Contraseña inicial
+                            <input wire:model="password" type="password" autocomplete="new-password" minlength="8" required class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
+                            @error('password') <span class="text-xs text-rose-600">{{ $message }}</span> @enderror
+                        </label>
+                        <label class="grid gap-1.5 text-sm font-medium text-slate-800 dark:text-slate-200">Confirmar contraseña
+                            <input wire:model="password_confirmation" type="password" autocomplete="new-password" minlength="8" required class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
+                            @error('password_confirmation') <span class="text-xs text-rose-600">{{ $message }}</span> @enderror
+                        </label>
+                    </div>
+                    <p class="-mt-3 text-xs text-slate-500 dark:text-slate-400">La persona podrá iniciar sesión con esta contraseña. Se guarda cifrada y no se mostrará nuevamente.</p>
+                @endif
 
                 <flux:select wire:model.live="rol" label="Rol" required>
                     @if ($esAdmin)<flux:select.option value="gerente">Gerente</flux:select.option>@endif

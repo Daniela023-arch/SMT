@@ -162,7 +162,7 @@ class UsuarioTenantService
                 'puede_ver_almacen' => $puedeVerAlmacen,
             ]);
             if (! $target->exists) {
-                $target->forceFill(['password' => Str::random(48), 'email_verified_at' => now()]);
+                $target->forceFill(['password' => $datos['password'], 'email_verified_at' => now()]);
             }
             $target->save();
 
@@ -199,13 +199,7 @@ class UsuarioTenantService
                 $despues,
             );
 
-            $resetUrl = null;
-            if ($usuarioId === null) {
-                $token = Password::broker()->createToken($target);
-                $resetUrl = URL::route('password.reset', ['token' => $token, 'email' => $target->email]);
-            }
-
-            return ['usuario' => $target->fresh(['roles', 'establecimientos', 'almacenesAsignados']), 'enlaceInicial' => $resetUrl];
+            return ['usuario' => $target->fresh(['roles', 'establecimientos', 'almacenesAsignados'])];
         });
     }
 

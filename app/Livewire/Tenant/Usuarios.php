@@ -24,6 +24,10 @@ class Usuarios extends Component
 
     public string $email = '';
 
+    public string $password = '';
+
+    public string $password_confirmation = '';
+
     public string $rol = 'ventas';
 
     public array $establecimientos = [];
@@ -39,8 +43,6 @@ class Usuarios extends Component
     public bool $puedeVerAlmacen = true;
 
     public bool $personalHabilitado = true;
-
-    public ?string $enlaceInicial = null;
 
     public ?string $enlaceRestablecimiento = null;
 
@@ -88,7 +90,7 @@ class Usuarios extends Component
         $this->establecimientos = $usuario->establecimientos->pluck('id')->map(fn ($id) => (string) $id)->all();
         $this->almacenes = $usuario->almacenesAsignados->pluck('id')->map(fn ($id) => (string) $id)->all();
         $this->almacenVentaId = $this->rol === 'ventas' ? (string) ($this->almacenes[0] ?? '') : '';
-        $this->reset('enlaceInicial', 'enlaceRestablecimiento', 'emailEnlace');
+        $this->reset('password', 'password_confirmation', 'enlaceRestablecimiento', 'emailEnlace');
         $this->usuarioEnlaceId = null;
         $this->mostrarFormulario = true;
         $this->resetValidation();
@@ -97,7 +99,7 @@ class Usuarios extends Component
     public function guardar(UsuarioTenantService $service): void
     {
         $tenantId = (int) auth()->user()->tenant_id;
-        $datos = $this->validate([
+        $reglas = [
             'nombre' => ['required', 'string', 'min:2', 'max:120'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($this->usuarioSeleccionado)],
             'rol' => ['required', Rule::in(auth()->user()->roles()->where('roles.slug', 'gerente')->wherePivot('tenant_id', $tenantId)->exists() ? ['ventas', 'almacen'] : ['gerente', 'ventas', 'almacen'])],
@@ -109,21 +111,23 @@ class Usuarios extends Component
             'activo' => ['required', 'boolean'],
             'puedeVerPuntoVenta' => ['required_if:rol,gerente', 'boolean'],
             'puedeVerAlmacen' => ['required_if:rol,gerente', 'boolean'],
+        ];
+        if ($this->usuarioSeleccionado === null) {
+            $reglas['password'] = ['required', 'string', 'min:8', 'confirmed'];
+        }
+        $datos = $this->validate($reglas, [
+            'password.required' => 'Define una contraseña para el nuevo usuario.',
+            'password.min' => 'La contraseña debe tener al menos 8 caracteres.',
+            'password.confirmed' => 'Las contraseñas no coinciden.',
         ]);
         $datos['almacenes'] = $this->rol === 'ventas' ? [(int) $datos['almacenVentaId']] : $datos['almacenes'];
         $datos['puede_ver_punto_venta'] = (bool) ($datos['puedeVerPuntoVenta'] ?? true);
         $datos['puede_ver_almacen'] = (bool) ($datos['puedeVerAlmacen'] ?? true);
 
         $editando = $this->usuarioSeleccionado !== null;
-        $resultado = $service->guardar(auth()->user(), $datos, $this->usuarioSeleccionado);
-        $enlaceInicial = $resultado['enlaceInicial'];
-        $emailNuevo = $resultado['usuario']->email;
+        $service->guardar(auth()->user(), $datos, $this->usuarioSeleccionado);
         $this->resetForm();
-        if (! $editando) {
-            $this->enlaceInicial = $enlaceInicial;
-            $this->emailEnlace = $emailNuevo;
-        }
-        Flux::toast(variant: 'success', text: $editando ? 'Cambios del usuario guardados.' : 'Usuario agregado al tenant.');
+        Flux::toast(variant: 'success', text: $editando ? 'Cambios del usuario guardados.' : 'Usuario agregado. Ya puede iniciar sesión con la contraseña asignada.');
     }
 
     public function alternarActivo(int $usuarioId, UsuarioTenantService $service): void
@@ -141,7 +145,6 @@ class Usuarios extends Component
         $usuario = $service->usuarios(auth()->user())->firstWhere('id', $usuarioId);
         abort_if($usuario === null, 404);
         $this->mostrarFormulario = false;
-        $this->enlaceInicial = null;
         $this->enlaceRestablecimiento = $service->enlaceRestablecimiento(auth()->user(), $usuarioId);
         $this->emailEnlace = $usuario->email;
         $this->usuarioEnlaceId = $usuarioId;
@@ -167,7 +170,7 @@ class Usuarios extends Component
 
     private function resetForm(): void
     {
-        $this->reset('usuarioSeleccionado', 'usuarioEnlaceId', 'nombre', 'email', 'establecimientos', 'almacenes', 'almacenVentaId', 'enlaceInicial', 'enlaceRestablecimiento', 'emailEnlace');
+        $this->reset('usuarioSeleccionado', 'usuarioEnlaceId', 'nombre', 'email', 'establecimientos', 'almacenes', 'almacenVentaId', 'enlaceRestablecimiento', 'emailEnlace', 'password', 'password_confirmation');
         $this->rol = 'ventas';
         $this->activo = true;
         $this->puedeVerPuntoVenta = true;
