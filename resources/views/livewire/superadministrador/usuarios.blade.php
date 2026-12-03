@@ -28,7 +28,7 @@
                                 <td class="p-4">{{ $usuario->roles->pluck('nombre')->join(', ') ?: 'Sin rol asignado' }}</td>
                                 <td class="p-4">{{ $tenantGrupo?->nombre ?? 'Plataforma global' }}</td>
                                 <td class="p-4"><span class="rounded-full px-2.5 py-1 text-xs font-bold {{ $usuario->activo ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300' }}">{{ $usuario->activo ? 'Activo' : 'Bloqueado' }}</span></td>
-                                <td class="p-4"><div class="flex items-center gap-2"><button wire:click="generarEnlaceRestablecimiento({{ $usuario->id }})" class="rounded-lg border border-indigo-200 px-3 py-2 text-xs font-bold text-indigo-800 dark:border-indigo-900 dark:text-indigo-300">Restablecer acceso</button>@if((int) $usuario->id === (int) auth()->id())<span title="No puedes bloquear tu propia cuenta" class="rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-500 dark:bg-zinc-800 dark:text-zinc-400">Tu cuenta</span>@else<button wire:click="cambiarActivo({{ $usuario->id }})" wire:confirm="¿Cambiar el acceso de esta cuenta?" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold dark:border-zinc-700">{{ $usuario->activo ? 'Bloquear' : 'Activar' }}</button>@endif</div></td>
+                                <td class="p-4"><div class="flex items-center gap-2"><button wire:click="generarEnlaceRestablecimiento({{ $usuario->id }})" class="rounded-lg border border-indigo-200 px-3 py-2 text-xs font-bold text-indigo-800 dark:border-indigo-900 dark:text-indigo-300">Restablecer acceso</button>@if((int) $usuario->id === (int) auth()->id())<span title="No puedes bloquear tu propia cuenta" class="rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-500 dark:bg-zinc-800 dark:text-zinc-400">Tu cuenta</span>@else<button wire:click="solicitarCambioActivo({{ $usuario->id }})" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold transition hover:bg-slate-50 dark:border-zinc-700 dark:hover:bg-zinc-800">{{ $usuario->activo ? 'Bloquear' : 'Activar' }}</button>@endif</div></td>
                             </tr>
                         @endforeach
                     @empty
@@ -39,4 +39,22 @@
         </div>
         <div class="p-4">{{ $usuarios->links() }}</div>
     </section>
+    @if($usuarioCambioPendiente)
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm" wire:click.self="cancelarCambioActivo" wire:keydown.escape="cancelarCambioActivo" role="dialog" aria-modal="true" aria-labelledby="confirmar-acceso-titulo">
+            <section class="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-zinc-700 dark:bg-zinc-900">
+                <header class="flex items-start gap-3 border-b border-slate-100 p-5 dark:border-zinc-800">
+                    <span @class(['grid size-11 shrink-0 place-items-center rounded-xl', 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300' => $usuarioCambioPendiente->activo, 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300' => ! $usuarioCambioPendiente->activo])>
+                        <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3 4 7v5c0 5 3.5 8 8 9 4.5-1 8-4 8-9V7l-8-4Z"/><path d="M12 8v4m0 4h.01"/></svg>
+                    </span>
+                    <div class="min-w-0 flex-1"><h2 id="confirmar-acceso-titulo" class="text-lg font-bold text-slate-950 dark:text-white">{{ $usuarioCambioPendiente->activo ? '¿Bloquear el acceso?' : '¿Reactivar el acceso?' }}</h2><p class="mt-1 text-sm leading-5 text-slate-600 dark:text-zinc-300">{{ $usuarioCambioPendiente->activo ? 'La persona no podrá iniciar sesión mientras su cuenta esté bloqueada.' : 'La persona podrá volver a iniciar sesión en la plataforma.' }}</p></div>
+                    <button type="button" wire:click="cancelarCambioActivo" class="rounded-lg p-1.5 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-zinc-800 dark:hover:text-white" aria-label="Cerrar confirmación"><svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+                </header>
+                <div class="p-5">
+                    <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-zinc-700 dark:bg-zinc-950"><p class="truncate font-semibold text-slate-900 dark:text-white">{{ $usuarioCambioPendiente->name }}</p><p class="mt-0.5 truncate text-sm text-slate-500 dark:text-zinc-400">{{ $usuarioCambioPendiente->email }}</p><p class="mt-2 text-xs text-slate-500 dark:text-zinc-400">{{ $usuarioCambioPendiente->tenant?->nombre ?? 'Plataforma global' }}</p></div>
+                    @error('usuario')<p role="alert" class="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">{{ $message }}</p>@enderror
+                </div>
+                <footer class="flex flex-col-reverse justify-end gap-2 border-t border-slate-100 bg-slate-50/70 p-4 sm:flex-row dark:border-zinc-800 dark:bg-zinc-950/50"><button type="button" wire:click="cancelarCambioActivo" class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800">Cancelar</button><button type="button" wire:click="confirmarCambioActivo" wire:loading.attr="disabled" class="rounded-xl px-4 py-2.5 text-sm font-bold text-white transition disabled:opacity-50 {{ $usuarioCambioPendiente->activo ? 'bg-rose-700 hover:bg-rose-800' : 'bg-indigo-700 hover:bg-indigo-800' }}">{{ $usuarioCambioPendiente->activo ? 'Sí, bloquear cuenta' : 'Sí, reactivar cuenta' }}</button></footer>
+            </section>
+        </div>
+    @endif
 </div>

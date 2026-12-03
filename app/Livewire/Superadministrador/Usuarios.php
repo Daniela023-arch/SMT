@@ -25,6 +25,7 @@ class Usuarios extends Component
     public string $filtroRol = '';
     public ?string $enlaceRestablecimiento = null;
     public ?string $emailRestablecimiento = null;
+    public ?int $usuarioCambioPendienteId = null;
 
     public function updatedBuscar(): void
     {
@@ -53,7 +54,39 @@ class Usuarios extends Component
         $this->resetPage();
     }
 
-    public function cambiarActivo(int $userId, AuditoriaService $auditoria): void
+    public function solicitarCambioActivo(int $userId): void
+    {
+        $user = User::query()->findOrFail($userId);
+        $this->resetErrorBag('usuario');
+
+        if ((int) $user->id === (int) auth()->id()) {
+            $this->addError('usuario', 'No puedes cambiar el acceso de tu propia cuenta desde esta pantalla.');
+            return;
+        }
+
+        $this->usuarioCambioPendienteId = (int) $user->id;
+    }
+
+    public function cancelarCambioActivo(): void
+    {
+        $this->reset('usuarioCambioPendienteId');
+        $this->resetErrorBag('usuario');
+    }
+
+    public function confirmarCambioActivo(AuditoriaService $auditoria): void
+    {
+        if ($this->usuarioCambioPendienteId === null) {
+            return;
+        }
+
+        $this->aplicarCambioActivo($this->usuarioCambioPendienteId, $auditoria);
+
+        if (! $this->getErrorBag()->has('usuario')) {
+            $this->reset('usuarioCambioPendienteId');
+        }
+    }
+
+    private function aplicarCambioActivo(int $userId, AuditoriaService $auditoria): void
     {
         $user = User::query()->with('roles')->findOrFail($userId);
         $activar = ! (bool) $user->activo;
@@ -112,7 +145,10 @@ class Usuarios extends Component
         $totalGlobales = User::query()->where('id', '<>', (int) auth()->id())->whereHas('roles', fn ($query) => $query->where('roles.slug', 'superadmin')->whereNull('roles.tenant_id'))->count();
         $tenants = Tenant::query()->orderBy('nombre')->get(['id', 'nombre']);
         $roles = Rol::query()->select(['slug', 'nombre'])->distinct()->orderBy('nombre')->get();
+        $usuarioCambioPendiente = $this->usuarioCambioPendienteId
+            ? User::query()->find($this->usuarioCambioPendienteId)
+            : null;
 
-        return view('livewire.superadministrador.usuarios', compact('usuarios', 'totalActivos', 'totalGlobales', 'tenants', 'roles'))->layout('layouts.superadministrador');
+        return view('livewire.superadministrador.usuarios', compact('usuarios', 'totalActivos', 'totalGlobales', 'tenants', 'roles', 'usuarioCambioPendiente'))->layout('layouts.superadministrador');
     }
 }
