@@ -7,13 +7,6 @@
 
         <x-auth-session-status class="mb-5 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800" :status="session('status')" />
 
-        @if ($errors->any())
-            <div role="alert" class="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-                <p class="font-semibold">No se pudo iniciar sesión.</p>
-                <ul class="mt-1 list-inside list-disc">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
-            </div>
-        @endif
-
         <form method="POST" action="{{ route('login.store') }}" class="space-y-5">
             @csrf
 
