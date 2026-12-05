@@ -3,6 +3,8 @@
 namespace App\Livewire\Settings;
 
 use App\Concerns\ProfileValidationRules;
+use App\Models\TenantUser;
+use App\Models\TenantUserDirectory;
 use Flux\Flux;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Support\Facades\Auth;
@@ -35,6 +37,14 @@ class Profile extends Component
     {
         $user = Auth::user();
 
+        if ($user instanceof TenantUser && mb_strtolower($this->email) !== mb_strtolower((string) $user->email)
+            && TenantUserDirectory::on('central')->where('email', mb_strtolower($this->email))
+                ->where('tenant_user_id', '!=', $user->getKey())->exists()) {
+            $this->addError('email', 'Ese correo ya está asociado a otra cuenta.');
+
+            return;
+        }
+
         $validated = $this->validate($this->profileRules($user->id));
 
         $user->fill($validated);
@@ -44,6 +54,17 @@ class Profile extends Component
         }
 
         $user->save();
+
+        if ($user instanceof TenantUser) {
+            TenantUserDirectory::on('central')->updateOrCreate(
+                ['tenant_user_id' => (int) $user->getKey()],
+                [
+                    'tenant_id' => (int) $user->tenant_id,
+                    'email' => mb_strtolower((string) $user->email),
+                    'activo' => (bool) $user->activo,
+                ],
+            );
+        }
 
         Flux::toast(variant: 'success', text: __('Profile updated.'));
     }

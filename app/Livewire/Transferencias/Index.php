@@ -7,6 +7,8 @@ use App\Models\Transferencia;
 use App\Services\TransferenciaService;
 use Flux\Flux;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -30,12 +32,19 @@ class Index extends Component
 
     public array $recepciones = [];
 
+    public function mount(): void
+    {
+        Gate::authorize('viewAny', Transferencia::class);
+    }
+
     public function solicitar(TransferenciaService $service): void
     {
+        Gate::authorize('create', Transferencia::class);
+        $tenantId = (int) auth()->user()->tenant_id;
         $datos = $this->validate([
-            'almacenOrigenId' => ['required', 'integer', 'min:1'],
-            'almacenDestinoId' => ['required', 'integer', 'different:almacenOrigenId'],
-            'productoId' => ['required', 'integer', 'min:1'],
+            'almacenOrigenId' => ['required', 'integer', Rule::exists('almacenes', 'id')->where('tenant_id', $tenantId)->where('activo', true)],
+            'almacenDestinoId' => ['required', 'integer', 'different:almacenOrigenId', Rule::exists('almacenes', 'id')->where('tenant_id', $tenantId)->where('activo', true)],
+            'productoId' => ['required', 'integer', Rule::exists('productos', 'id')->where('tenant_id', $tenantId)->where('activo', true)],
             'cantidadSolicitada' => ['required', 'numeric', 'gt:0', 'decimal:0,4'],
             'motivo' => ['nullable', 'string', 'max:1000'],
         ]);
@@ -57,30 +66,34 @@ class Index extends Component
 
     public function autorizar(int $id, TransferenciaService $service): void
     {
-        $this->autorizarAdminOGerente();
-        $service->autorizar($this->transferenciaDelTenant($id)->getKey(), (int) auth()->id());
+        $transferencia = $this->transferenciaDelTenant($id);
+        Gate::authorize('authorizeTransfer', $transferencia);
+        $service->autorizar($transferencia->getKey(), (int) auth()->id());
         Flux::toast(variant: 'success', text: 'Transferencia autorizada.');
     }
 
     public function rechazar(int $id, TransferenciaService $service): void
     {
-        $this->autorizarAdminOGerente();
+        $transferencia = $this->transferenciaDelTenant($id);
+        Gate::authorize('reject', $transferencia);
         $datos = $this->validate(['motivoRechazo' => ['required', 'string', 'max:1000']]);
-        $service->rechazar($this->transferenciaDelTenant($id)->getKey(), (int) auth()->id(), $datos['motivoRechazo']);
+        $service->rechazar($transferencia->getKey(), (int) auth()->id(), $datos['motivoRechazo']);
         $this->reset('motivoRechazo');
         Flux::toast(variant: 'success', text: 'Transferencia rechazada.');
     }
 
     public function despachar(int $id, TransferenciaService $service): void
     {
-        $this->autorizarOperaciones();
-        $service->despachar($this->transferenciaDelTenant($id)->getKey(), (int) auth()->id());
+        $transferencia = $this->transferenciaDelTenant($id);
+        Gate::authorize('dispatch', $transferencia);
+        $service->despachar($transferencia->getKey(), (int) auth()->id());
         Flux::toast(variant: 'success', text: 'Salida registrada; transferencia en tránsito.');
     }
 
     public function recibir(int $id, TransferenciaService $service): void
     {
-        $this->autorizarOperaciones();
+        $transferencia = $this->transferenciaDelTenant($id);
+        Gate::authorize('receive', $transferencia);
         $datos = $this->validate(['recepciones' => ['required', 'array', 'min:1'], 'recepciones.*' => ['nullable', 'numeric', 'gte:0', 'decimal:0,4']]);
         $cantidades = array_filter($datos['recepciones'], fn ($value) => is_numeric($value) && (float) $value > 0);
         if ($cantidades === []) {
@@ -88,35 +101,25 @@ class Index extends Component
 
             return;
         }
-        $service->recibir($this->transferenciaDelTenant($id)->getKey(), (int) auth()->id(), $cantidades);
+        $service->recibir($transferencia->getKey(), (int) auth()->id(), $cantidades);
         $this->reset('recepciones');
         Flux::toast(variant: 'success', text: 'Recepción registrada.');
     }
 
     public function cancelar(int $id, TransferenciaService $service): void
     {
-        $this->autorizarAdminOGerente();
-        $service->cancelar($this->transferenciaDelTenant($id)->getKey(), (int) auth()->id());
+        $transferencia = $this->transferenciaDelTenant($id);
+        Gate::authorize('cancel', $transferencia);
+        $service->cancelar($transferencia->getKey(), (int) auth()->id());
         Flux::toast(variant: 'success', text: 'Transferencia cancelada.');
     }
 
     private function transferenciaDelTenant(int $id): Transferencia
     {
         $transferencia = Transferencia::query()->where('tenant_id', auth()->user()->tenant_id)->findOrFail($id);
-        abort_unless($this->tieneAccesoAlmacen((int) $transferencia->almacen_origen_id)
-            || $this->tieneAccesoAlmacen((int) $transferencia->almacen_destino_id), 404);
+        abort_unless(auth()->user()->can('view', $transferencia), 404);
 
         return $transferencia;
-    }
-
-    private function autorizarAdminOGerente(): void
-    {
-        abort_unless(auth()->user()->roles()->whereIn('roles.slug', ['admin', 'gerente'])->wherePivot('tenant_id', auth()->user()->tenant_id)->exists(), 403);
-    }
-
-    private function autorizarOperaciones(): void
-    {
-        abort_unless(auth()->user()->roles()->whereIn('roles.slug', ['admin', 'gerente', 'almacen'])->wherePivot('tenant_id', auth()->user()->tenant_id)->exists(), 403);
     }
 
     private function tieneAccesoAlmacen(int $almacenId): bool
@@ -129,6 +132,9 @@ class Index extends Component
         if ($user->roles()->where('roles.slug', 'almacen')->wherePivot('tenant_id', $tenantId)->exists()) {
             return DB::table('usuario_almacen')->where('tenant_id', $tenantId)->where('usuario_id', $user->getKey())->where('almacen_id', $almacenId)->exists();
         }
+        if ($user->roles()->where('roles.slug', 'gerente')->wherePivot('tenant_id', $tenantId)->exists() && ! $user->puede_ver_almacen) {
+            return false;
+        }
 
         return DB::table('usuario_establecimiento')->where('tenant_id', $tenantId)->where('usuario_id', $user->getKey())->where('establecimiento_id', $almacen->establecimiento_id)->exists();
     }
@@ -140,6 +146,7 @@ class Index extends Component
 
     public function render()
     {
+        Gate::authorize('viewAny', Transferencia::class);
         $tenantId = (int) auth()->user()->tenant_id;
         $admin = auth()->user()->roles()->where('roles.slug', 'admin')->wherePivot('tenant_id', $tenantId)->exists();
         $query = Transferencia::query()->where('tenant_id', $tenantId)

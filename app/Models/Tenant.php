@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -19,7 +18,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property \Illuminate\Support\Carbon|null $updated_at
  * @property \Illuminate\Support\Carbon|null $deleted_at
  */
-class Tenant extends Model
+class Tenant extends CentralModel
 {
     use SoftDeletes;
 
@@ -32,6 +31,19 @@ class Tenant extends Model
         'estado',
         'tipo_inventario_id',
     ];
+
+    /** Keep connection secrets out of JSON, logs, and Livewire serialization. */
+    protected $hidden = [
+        'database_password',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'database_password' => 'encrypted',
+            'provisioned_at' => 'datetime',
+        ];
+    }
 
     // ─── Relaciones ───────────────────────────────────────────────────────────
 

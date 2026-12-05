@@ -2,9 +2,21 @@
 
 namespace App\Providers;
 
+use App\Auth\TenantAwareUserProvider;
 use App\Models\ConfiguracionPlataforma;
+use App\Models\Compra;
+use App\Models\Producto;
+use App\Models\Transferencia;
+use App\Models\Venta;
+use App\Policies\CompraPolicy;
+use App\Policies\ProductoPolicy;
+use App\Policies\TransferenciaPolicy;
+use App\Policies\VentaPolicy;
+use App\Services\TenantConnectionLifecycle;
+use App\Services\TenantConnectionContext;
 use App\Http\Middleware\CheckRole;
 use App\Http\Middleware\EnsureActiveUser;
+use App\Http\Middleware\EnsureAuthenticatedTenantDatabase;
 use App\Http\Middleware\EnsureEstablishmentAccess;
 use App\Http\Middleware\EnsureModuleEnabled;
 use App\Http\Middleware\EnsurePlanLimit;
@@ -15,7 +27,10 @@ use App\Http\Middleware\EnsureWarehouseAccess;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Middleware\EnsureEmailIsVerified;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 use Throwable;
@@ -29,7 +44,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->scoped(TenantConnectionContext::class, fn () => new TenantConnectionContext);
     }
 
     /**
@@ -38,8 +53,22 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        Auth::provider('tenant-aware', fn ($app, array $config) => new TenantAwareUserProvider(
+            $app['hash'],
+            $config['model'],
+            $app->make(\App\Services\TenantDatabaseService::class),
+        ));
         $this->loadPlatformSettings();
+        $tenantConnections = app(TenantConnectionLifecycle::class);
+        Queue::before(static fn () => $tenantConnections->reset());
+        Queue::after(static fn () => $tenantConnections->reset());
+        Queue::exceptionOccurred(static fn () => $tenantConnections->reset());
+        Gate::policy(Compra::class, CompraPolicy::class);
+        Gate::policy(Producto::class, ProductoPolicy::class);
+        Gate::policy(Transferencia::class, TransferenciaPolicy::class);
+        Gate::policy(Venta::class, VentaPolicy::class);
         Livewire::addPersistentMiddleware([
+            EnsureAuthenticatedTenantDatabase::class,
             EnsureActiveUser::class,
             EnsureEmailIsVerified::class,
             EnsureTenant::class,

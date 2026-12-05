@@ -2,10 +2,9 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-class TransferenciaDetalle extends Model
+class TransferenciaDetalle extends TenantModel
 {
     protected $table = 'transferencia_detalles';
 

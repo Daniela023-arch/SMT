@@ -66,7 +66,7 @@ class Reportes extends Component
         $desde = $this->desde.' 00:00:00';
         $hasta = $this->hasta.' 23:59:59';
         $tenantsNuevos = Tenant::query()->whereBetween('created_at', [$desde, $hasta])->count();
-        $pagos = PagoSuscripcion::query()->where('estado', 'pagado')->whereBetween('pagado_at', [$desde, $hasta]);
+        $pagos = PagoSuscripcion::query()->where('estado', 'pagado')->where('origen', '!=', 'simulado')->whereBetween('pagado_at', [$desde, $hasta]);
 
         return view('livewire.superadministrador.reportes', [
             'tenantsNuevos' => $tenantsNuevos,

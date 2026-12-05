@@ -64,6 +64,7 @@ class ProvisionamientoTenantService
             $suscripcion = SuscripcionTenant::query()->create([
                 'tenant_id' => $tenant->getKey(),
                 'plan_id' => $plan->getKey(),
+                'creada_por' => $actorId,
                 'estado' => 'personalizacion_pendiente',
                 'proveedor' => 'paypal',
                 'inicio_at' => now(),

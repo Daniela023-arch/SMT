@@ -44,15 +44,16 @@ class Index extends Component
 
     public function abrirFormulario(): void
     {
-        $this->autorizarGestion();
+        $this->autorizarGestion('create');
         $this->resetFormulario();
         $this->mostrarFormulario = true;
     }
 
     public function editar(int $productoId): void
     {
-        $tenantId = $this->autorizarGestion();
+        $tenantId = (int) auth()->user()->tenant_id;
         $producto = Producto::query()->where('tenant_id', $tenantId)->findOrFail($productoId);
+        auth()->user()->can('update', $producto) || abort(403);
 
         $this->productoEditandoId = $producto->getKey();
         $this->sku = $producto->sku;
@@ -70,7 +71,8 @@ class Index extends Component
 
     public function guardar(ProductoService $service): void
     {
-        $tenantId = $this->autorizarGestion();
+        $ability = $this->productoEditandoId === null ? 'create' : 'update';
+        $tenantId = $this->autorizarGestion($ability, $this->productoEditandoId);
 
         $datos = $this->validate([
             'sku' => ['required', 'string', 'max:255', Rule::unique('productos', 'sku')->where('tenant_id', $tenantId)->ignore($this->productoEditandoId ?? 0)],
@@ -110,13 +112,15 @@ class Index extends Component
 
     public function desactivar(int $productoId, ProductoService $service): void
     {
-        $service->desactivar($this->autorizarGestion(), $productoId);
+        $tenantId = $this->autorizarGestion('delete', $productoId);
+        $service->desactivar($tenantId, $productoId);
         Flux::toast(variant: 'success', text: 'Producto desactivado; se conserva su historial.');
     }
 
     public function activar(int $productoId, ProductoService $service): void
     {
-        $service->activar($this->autorizarGestion(), $productoId);
+        $tenantId = $this->autorizarGestion('restore', $productoId);
+        $service->activar($tenantId, $productoId);
         Flux::toast(variant: 'success', text: 'Producto activado.');
     }
 
@@ -126,15 +130,15 @@ class Index extends Component
         $this->resetFormulario();
     }
 
-    private function autorizarGestion(): int
+    private function autorizarGestion(string $ability, ?int $productoId = null): int
     {
-        $tenantId = (int) auth()->user()->tenant_id;
-        $puedeGestionar = auth()->user()->roles()
-            ->whereIn('roles.slug', ['admin', 'gerente'])
-            ->wherePivot('tenant_id', $tenantId)
-            ->exists();
+        $user = auth()->user();
+        $tenantId = (int) $user->tenant_id;
+        $producto = $productoId === null
+            ? Producto::class
+            : Producto::query()->where('tenant_id', $tenantId)->findOrFail($productoId);
 
-        abort_unless($puedeGestionar, 403);
+        $user->can($ability, $producto) || abort(403);
 
         return $tenantId;
     }
@@ -161,8 +165,7 @@ class Index extends Component
             ->paginate(25);
         $categorias = Categoria::query()->where('tenant_id', auth()->user()->tenant_id)->orderBy('nombre')->get(['id', 'nombre']);
 
-        $puedeGestionar = auth()->user()->roles()->whereIn('roles.slug', ['admin', 'gerente'])
-            ->wherePivot('tenant_id', auth()->user()->tenant_id)->exists();
+        $puedeGestionar = auth()->user()->can('create', Producto::class);
 
         return view('livewire.productos.index', compact('productos', 'categorias', 'puedeGestionar'))->layout('layouts.app');
     }

@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use App\Http\Middleware\CheckPermission;
 use App\Http\Middleware\CheckRole;
 use App\Http\Middleware\EnsureActiveUser;
+use App\Http\Middleware\EnsureAuthenticatedTenantDatabase;
 use App\Http\Middleware\EnsureEstablishmentAccess;
 use App\Http\Middleware\EnsureModuleEnabled;
 use App\Http\Middleware\EnsurePasswordChanged;
@@ -17,6 +18,7 @@ use App\Http\Middleware\EnsureTenantActive;
 use App\Http\Middleware\EnsureTenantOnboardingComplete;
 use App\Http\Middleware\EnsureTenantResource;
 use App\Http\Middleware\EnsureWarehouseAccess;
+use App\Http\Middleware\ResetTenantConnectionState;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -25,8 +27,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->append(ResetTenantConnectionState::class);
         $middleware->alias([
             'active' => EnsureActiveUser::class,
+            'tenant.context' => EnsureAuthenticatedTenantDatabase::class,
             'password.changed' => EnsurePasswordChanged::class,
             'tenant' => EnsureTenant::class,
             'tenant.active' => EnsureTenantActive::class,

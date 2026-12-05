@@ -21,6 +21,9 @@ pest()->extend(TestCase::class)
 pest()->use(Tests\Support\CreatesServiceFixtures::class)
     ->in('Feature/Services');
 
+pest()->use(Tests\Support\CreatesServiceFixtures::class)
+    ->in('Feature/Access');
+
 /*
 |--------------------------------------------------------------------------
 | Expectations

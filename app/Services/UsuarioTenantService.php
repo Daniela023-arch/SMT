@@ -7,6 +7,7 @@ use App\Models\Establecimiento;
 use App\Models\Rol;
 use App\Models\SuscripcionTenant;
 use App\Models\Tenant;
+use App\Models\TenantUserDirectory;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
@@ -55,6 +56,8 @@ class UsuarioTenantService
     {
         abort_unless($this->puedeAdministrarPersonal($actor), 403);
         $tenantId = (int) $actor->tenant_id;
+        $isolated = app(TenantConnectionContext::class)->active()
+            && app(TenantConnectionContext::class)->tenantId() === $tenantId;
         $roleSlug = (string) $datos['rol'];
         $puedeVerPuntoVenta = $roleSlug === 'gerente' ? (bool) ($datos['puede_ver_punto_venta'] ?? true) : true;
         $puedeVerAlmacen = $roleSlug === 'gerente' ? (bool) ($datos['puede_ver_almacen'] ?? true) : true;
@@ -140,10 +143,22 @@ class UsuarioTenantService
             throw ValidationException::withMessages(['rol' => 'El rol seleccionado aún no está configurado para este tenant. Ejecuta los seeders de roles y vuelve a intentarlo.']);
         }
 
-        return DB::transaction(function () use ($actor, $datos, $usuarioId, $tenantId, $role, $roleSlug, $branches, $warehouseIds, $puedeVerPuntoVenta, $puedeVerAlmacen): array {
+        $email = Str::lower($datos['email']);
+        if ($isolated && TenantUserDirectory::on($this->centralConnection())
+            ->where('email', $email)
+            ->when($usuarioId !== null, fn ($query) => $query->where('tenant_user_id', '!=', $usuarioId))
+            ->exists()) {
+            throw ValidationException::withMessages(['email' => 'Ese correo ya está asociado a una cuenta de la plataforma.']);
+        }
+
+        $result = DB::transaction(function () use ($actor, $datos, $usuarioId, $tenantId, $role, $roleSlug, $branches, $warehouseIds, $puedeVerPuntoVenta, $puedeVerAlmacen, $isolated): array {
             $target = $usuarioId === null
                 ? new User
                 : User::query()->where('tenant_id', $tenantId)->lockForUpdate()->findOrFail($usuarioId);
+
+            if ($isolated) {
+                $target->setConnection('tenant');
+            }
 
             if ($target->exists) {
                 $this->autorizarObjetivo($actor, $target);
@@ -162,9 +177,16 @@ class UsuarioTenantService
                 'puede_ver_almacen' => $puedeVerAlmacen,
             ]);
             if (! $target->exists) {
-                $target->forceFill(['password' => $datos['password'], 'email_verified_at' => now()]);
+                $target->forceFill([
+                    'password' => Str::random(48),
+                    'email_verified_at' => now(),
+                    ...($isolated ? ['id' => app(TenantUserIdService::class)->reserve()] : []),
+                ]);
             }
             $target->save();
+            if ($isolated && $usuarioId === null) {
+                app(TenantUserIdService::class)->advanceTenantSequence((int) $target->getKey());
+            }
 
             DB::table('usuario_rol')->where('usuario_id', $target->getKey())->where('tenant_id', $tenantId)->delete();
             DB::table('usuario_rol')->insert([
@@ -199,8 +221,27 @@ class UsuarioTenantService
                 $despues,
             );
 
-            return ['usuario' => $target->fresh(['roles', 'establecimientos', 'almacenesAsignados'])];
+            $resetUrl = null;
+            if ($usuarioId === null) {
+                $token = Password::broker()->createToken($target);
+                $resetUrl = URL::route('password.reset', ['token' => $token, 'email' => $target->email]);
+            }
+
+            return ['usuario' => $target->fresh(['roles', 'establecimientos', 'almacenesAsignados']), 'enlaceInicial' => $resetUrl];
         });
+
+        if ($isolated) {
+            TenantUserDirectory::on($this->centralConnection())->updateOrCreate(
+                ['tenant_user_id' => (int) $result['usuario']->getKey()],
+                [
+                    'tenant_id' => $tenantId,
+                    'email' => mb_strtolower((string) $result['usuario']->email),
+                    'activo' => (bool) $result['usuario']->activo,
+                ],
+            );
+        }
+
+        return $result;
     }
 
     public function cambiarActivo(User $actor, int $usuarioId): bool
@@ -214,6 +255,12 @@ class UsuarioTenantService
 
         $antes = (bool) $target->activo;
         $target->forceFill(['activo' => ! $antes])->save();
+        if (app(TenantConnectionContext::class)->active()) {
+            TenantUserDirectory::on($this->centralConnection())
+                ->where('tenant_id', $actor->tenant_id)
+                ->where('tenant_user_id', $target->getKey())
+                ->update(['activo' => ! $antes]);
+        }
         app(AuditoriaService::class)->registrar(
             (int) $actor->getKey(), $antes ? 'usuario_tenant_desactivado' : 'usuario_tenant_activado',
             'User', (int) $target->getKey(), (int) $actor->tenant_id,
@@ -272,6 +319,13 @@ class UsuarioTenantService
     {
         return $user->roles()->where('roles.slug', 'admin')->where('roles.tenant_id', $user->tenant_id)
             ->wherePivot('tenant_id', $user->tenant_id)->exists();
+    }
+
+    private function centralConnection(): string
+    {
+        return app()->environment('testing')
+            ? (string) config('database.testing_central_connection', config('database.default'))
+            : 'central';
     }
 
     private function esGerente(User $user): bool

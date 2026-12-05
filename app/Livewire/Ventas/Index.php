@@ -15,10 +15,12 @@ use App\Services\VentaService;
 use App\Services\AuditoriaService;
 use Flux\Flux;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -268,9 +270,10 @@ class Index extends Component
     public function registrarVenta(): void
     {
         $this->autorizarVentas();
+        $tenantId = (int) auth()->user()->tenant_id;
         $datos = $this->validate([
             'lineas' => ['required', 'array', 'min:1'],
-            'lineas.*.producto_id' => ['required', 'integer', 'min:1'],
+            'lineas.*.producto_id' => ['required', 'integer', Rule::exists('productos', 'id')->where('tenant_id', $tenantId)->where('activo', true)],
             'lineas.*.cantidad' => ['required', 'numeric', 'gt:0', 'decimal:0,3'],
             'lineas.*.lote_id' => ['nullable', 'integer'],
             'lineas.*.unidad_inventario_id' => ['nullable', 'integer'],
@@ -288,9 +291,10 @@ class Index extends Component
     public function cobrarVenta(VentaService $ventaService, PagoVentaService $pagoService): void
     {
         $this->autorizarVentas();
+        $tenantId = (int) auth()->user()->tenant_id;
         $datos = $this->validate([
             'lineas' => ['required', 'array', 'min:1'],
-            'lineas.*.producto_id' => ['required', 'integer', 'min:1'],
+            'lineas.*.producto_id' => ['required', 'integer', Rule::exists('productos', 'id')->where('tenant_id', $tenantId)->where('activo', true)],
             'lineas.*.cantidad' => ['required', 'numeric', 'gt:0', 'decimal:0,3'],
             'lineas.*.lote_id' => ['nullable', 'integer'],
             'lineas.*.unidad_inventario_id' => ['nullable', 'integer'],
@@ -443,39 +447,22 @@ class Index extends Component
     private function autorizarGestionVentas(): void
     {
         $this->autorizarVentas();
-
-        $puedeGestionar = auth()->user()->roles()
-            ->whereIn('roles.slug', ['admin', 'gerente'])
-            ->wherePivot('tenant_id', auth()->user()->tenant_id)
-            ->exists();
-
-        abort_unless($puedeGestionar, 403);
+        Gate::authorize('manageInWarehouse', [Venta::class, $this->almacenActual()]);
     }
 
     private function autorizarVentas(): void
     {
-        $user = auth()->user();
-        $tenantId = (int) $user->tenant_id;
-        $hasRole = $user->roles()
-            ->whereIn('roles.slug', ['admin', 'gerente', 'ventas'])
-            ->wherePivot('tenant_id', $tenantId)
-            ->exists();
-        $warehouse = Almacen::query()->where('tenant_id', $tenantId)->where('establecimiento_id', $this->establecimiento)
-            ->where('activo', true)->whereHas('establecimiento', fn ($query) => $query->where('activo', true))->find($this->almacen);
-        $admin = $user->roles()->where('roles.slug', 'admin')->wherePivot('tenant_id', $tenantId)->exists();
-        $manager = ! $admin && $user->roles()->where('roles.slug', 'gerente')->wherePivot('tenant_id', $tenantId)->exists();
-        $assigned = DB::table('usuario_establecimiento')->where('tenant_id', $tenantId)->where('usuario_id', $user->getKey())
-            ->where('establecimiento_id', $this->establecimiento)->exists();
-        $assignedWarehouse = DB::table('usuario_almacen')->where('tenant_id', $tenantId)->where('usuario_id', $user->getKey())
-            ->where('almacen_id', $this->almacen)->exists();
+        Gate::authorize('operateInWarehouse', [Venta::class, $this->almacenActual()]);
+    }
 
-        abort_unless(
-            $hasRole
-                && $warehouse !== null
-                && ($admin || ! $manager || $user->puede_ver_punto_venta)
-                && ($admin || ($manager ? $assigned : $assignedWarehouse)),
-            403,
-        );
+    private function almacenActual(): Almacen
+    {
+        return Almacen::query()
+            ->where('tenant_id', auth()->user()->tenant_id)
+            ->where('establecimiento_id', $this->establecimiento)
+            ->where('activo', true)
+            ->whereHas('establecimiento', fn ($query) => $query->where('activo', true))
+            ->findOrFail($this->almacen);
     }
 
     public function render()

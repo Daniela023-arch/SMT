@@ -15,9 +15,17 @@ class EnsureSubscriptionActive
 
         $hasSubscription = $tenantId !== null && SuscripcionTenant::query()
             ->where('tenant_id', $tenantId)
-            ->whereIn('estado', ['activa', 'activo', 'prueba'])
+            ->where(function ($query): void {
+                $query->where(function ($active): void {
+                    $active->whereIn('estado', ['activa', 'activo', 'prueba'])
+                        ->where(fn ($dates) => $dates->whereNull('fin_at')->orWhere('fin_at', '>=', now()));
+                })->orWhere(function ($cancelled): void {
+                    $cancelled->where('estado', 'cancelada')
+                        ->whereNotNull('fin_at')
+                        ->where('fin_at', '>=', now());
+                });
+            })
             ->where('inicio_at', '<=', now())
-            ->where(fn ($query) => $query->whereNull('fin_at')->orWhere('fin_at', '>=', now()))
             ->whereHas('plan', fn ($query) => $query->where('activo', true))
             ->exists();
 

@@ -8,9 +8,11 @@ use App\Models\PagoSuscripcion;
 use App\Models\SolicitudInventario;
 use App\Models\SuscripcionTenant;
 use App\Models\Tenant;
+use App\Models\TenantUserDirectory;
 use App\Models\User;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Illuminate\Support\Facades\Schema;
 
 #[Title('Superadministración | MULTIVERSE')]
 class Dashboard extends Component
@@ -52,16 +54,26 @@ class Dashboard extends Component
             ->orderByDesc('total')
             ->get();
 
-        $actividad = Auditoria::query()->with(['usuario:id,name', 'tenant:id,nombre'])->latest()->limit(5)->get();
+        $superadministradores = User::query()
+            ->whereNull('tenant_id')
+            ->whereHas('roles', fn ($roles) => $roles
+                ->where('roles.slug', 'superadmin')
+                ->whereNull('roles.tenant_id')
+                ->whereNull('usuario_rol.tenant_id'))
+            ->select('users.id');
+        $actividad = Auditoria::query()
+            ->whereIn('usuario_id', $superadministradores)
+            ->with(['usuario:id,name', 'tenant:id,nombre'])
+            ->latest()->limit(5)->get();
         $ingresosPorMes = collect(range(5, 0))->map(function (int $mesesAtras): array {
             $mes = now()->startOfMonth()->subMonths($mesesAtras);
             return [
                 'mes' => ucfirst($mes->translatedFormat('M')),
-                'total' => (float) PagoSuscripcion::query()->where('estado', 'pagado')
+                'total' => (float) PagoSuscripcion::query()->where('estado', 'pagado')->where('origen', '!=', 'simulado')
                     ->whereBetween('pagado_at', [$mes, $mes->copy()->endOfMonth()])->sum('monto'),
             ];
         });
-        $pagosMes = PagoSuscripcion::query()->where('estado', 'pagado')->whereBetween('pagado_at', [now()->startOfMonth(), now()->endOfMonth()]);
+        $pagosMes = PagoSuscripcion::query()->where('estado', 'pagado')->where('origen', '!=', 'simulado')->whereBetween('pagado_at', [now()->startOfMonth(), now()->endOfMonth()]);
         $suscripcionesPorVencer = SuscripcionTenant::query()->with('tenant:id,nombre')
             ->whereIn('estado', ['activa', 'activo', 'prueba'])
             ->whereBetween('fin_at', [now(), now()->addDays(15)])
@@ -78,7 +90,8 @@ class Dashboard extends Component
                 ->whereHas('plan', fn ($query) => $query->where('activo', true))
                 ->count(),
             'planesActivos' => PlanSuscripcion::query()->where('activo', true)->count(),
-            'usuariosRegistrados' => User::query()->count(),
+            'usuariosRegistrados' => User::query()->whereNull('tenant_id')->count()
+                + (Schema::connection('central')->hasTable('tenant_user_directory') ? TenantUserDirectory::query()->count() : 0),
             'porVencer' => SuscripcionTenant::query()->whereIn('estado', ['activa', 'activo', 'prueba'])
                 ->whereBetween('fin_at', [now(), now()->addDays(15)])->count(),
             'ingresosMes' => (float) (clone $pagosMes)->sum('monto'),

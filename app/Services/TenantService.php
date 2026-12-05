@@ -1,16 +1,18 @@
 <?php
 namespace App\Services;
 
-use App\Models\{Categoria, ConfiguracionInventario, SolicitudInventario, Tenant, TipoInventario};
+use App\Models\{SolicitudInventario,Tenant,TipoInventario};
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class TenantService
 {
     public function crear(string $nombre, int $tipoInventarioId, ?string $email = null): Tenant
     {
-        return DB::transaction(function () use ($nombre, $tipoInventarioId, $email) {
+        $tenant = DB::transaction(function () use ($nombre, $tipoInventarioId, $email) {
             $tipo = TipoInventario::query()->findOrFail($tipoInventarioId);
             $base = Str::slug($nombre) ?: 'tenant';
             // El sufijo UUID evita colisiones sin depender de un contador de solicitudes.
@@ -20,47 +22,31 @@ class TenantService
                 'email' => $email,
                 'tipo_inventario_id' => $tipo->getKey(),
                 'estado' => 'pendiente',
+                'provisioning_status' => 'provisioning',
             ]);
-            ConfiguracionInventario::query()->create([
-                'tenant_id' => $tenant->getKey(),
-                'controlar_lotes' => false,
-                'controlar_caducidad' => false,
-                'controlar_series' => false,
-                'permitir_stock_negativo' => false,
-            ]);
-
-            // Cada tenant ferretero inicia con categorías propias para que el
-            // formulario de alta de productos tenga opciones desde el primer acceso.
-            $categoriasFerreteria = [
-                'Adhesivos y selladores',
-                'Brocas y accesorios',
-                'Cables y extensiones',
-                'Cerrajería y seguridad',
-                'Discos abrasivos',
-                'Herramientas eléctricas',
-                'Herramientas manuales',
-                'Material eléctrico',
-                'Materiales de construcción',
-                'Medición y trazado',
-                'Niveles y medición',
-                'Pinturas',
-                'Plomería y llaves',
-                'Seguridad industrial',
-                'Sujeción y corte',
-                'Tornillería',
-            ];
-
-            if (Str::lower($tipo->nombre) === 'ferretería') {
-                foreach ($categoriasFerreteria as $nombreCategoria) {
-                    Categoria::query()->firstOrCreate([
-                        'tenant_id' => $tenant->getKey(),
-                        'nombre' => $nombreCategoria,
-                    ], ['categoria_padre_id' => null]);
+            $tenantId = (int) $tenant->getKey();
+            DB::afterCommit(function () use ($tenantId): void {
+                $freshTenant = Tenant::on('central')->find($tenantId);
+                if ($freshTenant === null) {
+                    return;
                 }
-            }
+
+                try {
+                    app(TenantDatabaseProvisioningService::class)->prepareSchema($freshTenant);
+                } catch (Throwable $exception) {
+                    // The provisioning service records a sanitized failure and
+                    // keeps the central tenant available for an explicit retry.
+                    Log::warning('El tenant quedó registrado, pero su base aislada requiere reintento.', [
+                        'tenant_id' => $tenantId,
+                        'exception_class' => $exception::class,
+                    ]);
+                }
+            });
 
             return $tenant;
         });
+
+        return $tenant->fresh() ?? $tenant;
     }
 
     public function aprobarSolicitud(int $solicitudId): Tenant

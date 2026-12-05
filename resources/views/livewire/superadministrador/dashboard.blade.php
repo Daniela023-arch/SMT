@@ -16,7 +16,7 @@
             ['Solicitudes pendientes', number_format($solicitudesPendientes), 'requieren revisión', '◷', 'bg-amber-50 text-amber-700'],
             ['Suscripciones activas', number_format($suscripcionesActivas), $planesActivos.' planes disponibles', '✓', 'bg-emerald-50 text-emerald-700'],
             ['Próximas a vencer', number_format($porVencer), 'en los siguientes 15 días', '!', 'bg-rose-50 text-rose-700'],
-            ['Usuarios registrados', number_format($usuariosRegistrados), 'en todos los tenants', '♙', 'bg-sky-50 text-sky-700'],
+            ['Cuentas de acceso', number_format($usuariosRegistrados), 'superadmins y directorio central', '♙', 'bg-sky-50 text-sky-700'],
             ['Ingresos (mes)', '$'.number_format($ingresosMes, 0).' MXN', 'pagos confirmados', '$', 'bg-emerald-50 text-emerald-700'],
         ] as [$label, $value, $hint, $icon, $tone])
             <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md">
@@ -36,7 +36,7 @@
                 $areaCrecimiento = 'M 20 160 L '.str_replace(' ', ' L ', $puntosCrecimiento).' L 580 160 Z';
             @endphp
             <div class="h-64 w-full">
-                <svg viewBox="0 0 600 200" class="h-full w-full overflow-visible" role="img" aria-label="Gráfica de crecimiento mensual de tenants">
+                <svg data-tenant-growth-chart viewBox="0 0 600 200" class="h-full w-full overflow-visible" role="img" aria-label="Gráfica de crecimiento mensual de tenants">
                     <defs><linearGradient id="growthFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#334fba" stop-opacity=".20"/><stop offset="100%" stop-color="#334fba" stop-opacity=".01"/></linearGradient></defs>
                     @foreach([35, 75, 115, 155] as $gridY)<line x1="20" y1="{{ $gridY }}" x2="580" y2="{{ $gridY }}" stroke="#e8ebf1" stroke-dasharray="4 5"/>@endforeach
                     <path data-tenant-growth-area d="{{ $areaCrecimiento }}" fill="url(#growthFill)" opacity="0"/>
@@ -69,8 +69,8 @@
                     }
                     $fondoDonut = 'conic-gradient('.implode(', ', $tramosDonut).')';
                 @endphp
-                <div class="mt-6 flex flex-col items-center gap-5 sm:flex-row sm:justify-around">
-                    <div class="relative size-36 shrink-0 rounded-full" style="background: {{ $fondoDonut }}"><div class="absolute inset-[22px] grid place-items-center rounded-full bg-white text-center"><span><strong class="block text-2xl text-slate-900">{{ number_format($totalTipos) }}</strong><span class="text-[10px] text-slate-500">tenants</span></span></div></div>
+                <div data-chart-root class="mt-6 flex flex-col items-center gap-5 sm:flex-row sm:justify-around">
+                    <div data-chart-donut class="relative size-36 shrink-0 rounded-full" style="background: {{ $fondoDonut }}"><div class="absolute inset-[22px] grid place-items-center rounded-full bg-white text-center"><span><strong class="block text-2xl text-slate-900">{{ number_format($totalTipos) }}</strong><span class="text-[10px] text-slate-500">tenants</span></span></div></div>
                     <div class="grid w-full gap-x-3 gap-y-2 sm:w-auto">
                         @foreach($tenantsPorTipo as $indiceTipo => $tipo)
                             <div class="flex items-center gap-2 text-xs"><span class="size-2 shrink-0 rounded-full" style="background: {{ $coloresTipos[$indiceTipo % count($coloresTipos)] }}"></span><span class="min-w-0 flex-1 truncate text-slate-600">{{ $tipo->nombre }}</span><strong class="text-slate-800">{{ $tipo->total }}</strong></div>
@@ -87,12 +87,12 @@
             @php
                 $maxIngreso = max(1, (float) $ingresosPorMes->max('total'));
             @endphp
-            <div class="mt-5 grid h-52 grid-cols-6 items-end gap-4 sm:gap-7">
+            <div data-chart-root class="mt-5 grid h-52 grid-cols-6 items-end gap-4 sm:gap-7">
                 @foreach($ingresosPorMes as $mes)
                     @php
                         $alto = $mes['total'] > 0 ? max(6, (int) round(($mes['total'] / $maxIngreso) * 100)) : 2;
                     @endphp
-                    <div class="flex h-full flex-col items-center justify-end gap-2"><span class="text-[10px] font-medium text-slate-500">{{ $mes['total'] > 0 ? '$'.number_format($mes['total'], 0) : '—' }}</span><div class="flex h-[72%] w-full items-end justify-center"><div class="w-full max-w-12 rounded-t-md bg-sky-500 transition-all" style="height: {{ $alto }}%"></div></div><span class="text-[11px] text-slate-500">{{ $mes['mes'] }}</span></div>
+                    <div class="flex h-full flex-col items-center justify-end gap-2"><span class="text-[10px] font-medium text-slate-500">{{ $mes['total'] > 0 ? '$'.number_format($mes['total'], 0) : '—' }}</span><div class="flex h-[72%] w-full items-end justify-center"><div data-chart-bar class="w-full max-w-12 origin-bottom rounded-t-md bg-sky-500 transition-all" style="height: {{ $alto }}%"></div></div><span class="text-[11px] text-slate-500">{{ $mes['mes'] }}</span></div>
                 @endforeach
             </div>
         </article>

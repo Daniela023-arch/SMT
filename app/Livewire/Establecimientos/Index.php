@@ -70,7 +70,7 @@ class Index extends Component
     {
         $tenantId = (int) auth()->user()->tenant_id;
         $datos = $this->validate([
-            'establecimientoSeleccionado' => ['required', 'integer', 'min:1'],
+            'establecimientoSeleccionado' => ['required', 'integer', Rule::exists('establecimientos', 'id')->where('tenant_id', $tenantId)->where('activo', true)],
             'codigoAlmacen' => ['required', 'string', 'max:40', Rule::unique('almacenes', 'codigo')->where('establecimiento_id', $this->establecimientoSeleccionado)],
             'nombreAlmacen' => ['required', 'string', 'max:255'],
         ]);
@@ -85,9 +85,10 @@ class Index extends Component
     public function asignarUsuario(EstablecimientoService $service): void
     {
         $this->autorizarAdmin();
+        $tenantId = (int) auth()->user()->tenant_id;
         $datos = $this->validate([
-            'establecimientoSeleccionado' => ['required', 'integer', 'min:1'],
-            'usuarioId' => ['required', 'integer', 'exists:users,id'],
+            'establecimientoSeleccionado' => ['required', 'integer', Rule::exists('establecimientos', 'id')->where('tenant_id', $tenantId)->where('activo', true)],
+            'usuarioId' => ['required', 'integer', Rule::exists('users', 'id')->where('tenant_id', $tenantId)->where('activo', true)],
         ]);
 
         $service->asignarUsuario(

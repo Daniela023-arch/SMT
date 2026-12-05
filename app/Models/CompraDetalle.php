@@ -2,10 +2,9 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-class CompraDetalle extends Model
+class CompraDetalle extends TenantModel
 {
     protected $table = 'compra_detalles';
     protected $fillable = ['tenant_id', 'compra_id', 'producto_id', 'cantidad', 'costo_unitario', 'total'];

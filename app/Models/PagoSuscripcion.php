@@ -2,11 +2,10 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-class PagoSuscripcion extends Model
+class PagoSuscripcion extends CentralModel
 {
     protected $table = 'pagos_suscripcion';
 
@@ -15,6 +14,8 @@ class PagoSuscripcion extends Model
         'monto',
         'moneda',
         'estado',
+        'origen',
+        'registrado_por',
         'referencia_externa',
         'pagado_at'
     ];
@@ -30,5 +31,10 @@ class PagoSuscripcion extends Model
     public function suscripcion(): BelongsTo
     {
         return $this->belongsTo(SuscripcionTenant::class, 'suscripcion_id');
+    }
+
+    public function registradoPor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'registrado_por');
     }
 }

@@ -2,9 +2,10 @@
 
 namespace App\Http\Controllers\Inventario;
 
+use App\Http\Requests\Inventario\BuscarProductoPorCodigoRequest;
 use App\Models\Producto;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 
 class ProductoPorCodigoController
@@ -13,14 +14,12 @@ class ProductoPorCodigoController
      * Busca un producto por SKU o código de barras dentro del almacén autorizado.
      * Respuesta: datos mínimos del producto y su existencia en ese almacén.
      */
-    public function __invoke(Request $request, int $establecimiento, int $almacen): JsonResponse
+    public function __invoke(BuscarProductoPorCodigoRequest $request, int $establecimiento, int $almacen): JsonResponse
     {
-        $datos = $request->validate([
-            'codigo' => ['required', 'string', 'max:255'],
-        ]);
+        $datos = $request->validated();
 
         $tenantId = (int) $request->user()->tenant_id;
-        $codigo = trim($datos['codigo']);
+        $codigo = $datos['codigo'];
 
         $producto = Producto::query()
             ->where('productos.tenant_id', $tenantId)
@@ -49,6 +48,8 @@ class ProductoPorCodigoController
         if ($producto === null) {
             return response()->json(['message' => 'No encontramos ese código en este almacén.'], 404);
         }
+
+        Gate::authorize('view', $producto);
 
         $existencia = (float) ($producto->existencia_almacen ?? 0);
 

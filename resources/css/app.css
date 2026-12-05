@@ -433,3 +433,24 @@ body.inventra-public .card {
 @media (prefers-reduced-motion: reduce) {
     .page-loader, .page-loader__circle { transition: none; animation: none; }
 }
+
+/* Modales propios: aparición breve del fondo y del panel, respetando accesibilidad. */
+@keyframes multiverse-dialog-backdrop-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+@keyframes multiverse-dialog-panel-in {
+    from { opacity: 0; transform: translateY(14px) scale(.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.fixed.inset-0[role="dialog"] {
+    animation: multiverse-dialog-backdrop-in .18s ease-out both;
+}
+.fixed.inset-0[role="dialog"] > :is(form, section, article, div) {
+    animation: multiverse-dialog-panel-in .24s cubic-bezier(.2,.75,.25,1) both;
+    transform-origin: center;
+}
+@media (prefers-reduced-motion: reduce) {
+    .fixed.inset-0[role="dialog"],
+    .fixed.inset-0[role="dialog"] > :is(form, section, article, div) { animation: none; }
+}

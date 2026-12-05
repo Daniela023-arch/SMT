@@ -40,6 +40,94 @@
         concealPageLoader();
     }
 
+    function animatePageEntrance() {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+        const main = document.querySelector('main');
+        if (!main) return;
+
+        main.animate(
+            [
+                { opacity: 0, transform: 'translateY(8px)' },
+                { opacity: 1, transform: 'translateY(0)' },
+            ],
+            { duration: 360, easing: 'cubic-bezier(.2,.75,.25,1)' },
+        );
+
+        const cards = [...main.querySelectorAll('article, [data-page-animate]')]
+            .filter((element, index, items) => items.indexOf(element) === index)
+            .slice(0, 10);
+
+        cards.forEach((card, index) => {
+            card.animate(
+                [
+                    { opacity: 0, transform: 'translateY(12px) scale(.99)' },
+                    { opacity: 1, transform: 'translateY(0) scale(1)' },
+                ],
+                {
+                    duration: 420,
+                    delay: Math.min(index * 55, 385),
+                    easing: 'cubic-bezier(.2,.75,.25,1)',
+                },
+            );
+        });
+    }
+
+    function schedulePageEntrance() {
+        requestAnimationFrame(() => requestAnimationFrame(animatePageEntrance));
+    }
+
+    const observedChartAreas = new WeakSet();
+
+    function whenChartEntersView(element, animate) {
+        if (!element || observedChartAreas.has(element)) return;
+        observedChartAreas.add(element);
+
+        const play = () => {
+            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            animate();
+        };
+
+        if (!('IntersectionObserver' in window)) {
+            play();
+            return;
+        }
+
+        const observer = new IntersectionObserver((entries) => {
+            if (!entries.some((entry) => entry.isIntersecting)) return;
+            observer.disconnect();
+            play();
+        }, { threshold: .2 });
+        observer.observe(element);
+    }
+
+    function animateDashboardCharts() {
+        document.querySelectorAll('[data-chart-root]').forEach((chart) => {
+            whenChartEntersView(chart, () => {
+                chart.querySelectorAll('[data-chart-bar]').forEach((bar, index) => {
+                    bar.animate(
+                        [{ transform: 'scaleY(0)', opacity: .35 }, { transform: 'scaleY(1)', opacity: 1 }],
+                        { duration: 1250, delay: Math.min(index * 100, 900), easing: 'cubic-bezier(.2,.75,.25,1)' },
+                    );
+                });
+
+                chart.querySelectorAll('[data-chart-donut]').forEach((donut) => {
+                    donut.animate(
+                        [
+                            { opacity: .35, transform: 'scale(.72) rotate(-45deg)' },
+                            { opacity: 1, transform: 'scale(1) rotate(0)' },
+                        ],
+                        { duration: 1150, easing: 'cubic-bezier(.2,.75,.25,1)' },
+                    );
+                });
+            });
+        });
+    }
+
+    function scheduleDashboardCharts() {
+        requestAnimationFrame(() => requestAnimationFrame(animateDashboardCharts));
+    }
+
     function installLivewireLoaderHook() {
         if (!window.Livewire || window.__multiverseLoaderHookInstalled) return;
         window.__multiverseLoaderHookInstalled = true;
@@ -57,11 +145,54 @@
         });
     }
 
+    function installInventoryMotionHook() {
+        if (!window.Livewire || window.__multiverseInventoryMotionHookInstalled) return;
+        window.__multiverseInventoryMotionHookInstalled = true;
+
+        const changedStockValues = new WeakSet();
+
+        window.Livewire.hook('morph.updating', ({ el, toEl }) => {
+            if (!(el instanceof Element) || !(toEl instanceof Element) || !el.matches('[data-stock-value]')) return;
+            if (el.textContent.trim() !== toEl.textContent.trim()) changedStockValues.add(el);
+        });
+
+        window.Livewire.hook('morph.updated', ({ el }) => {
+            if (!(el instanceof Element) || !changedStockValues.has(el)) return;
+            changedStockValues.delete(el);
+            if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || typeof el.animate !== 'function') return;
+
+            const row = el.closest('[data-stock-row]');
+            row?.animate(
+                [{ backgroundColor: 'rgba(16, 185, 129, .16)' }, { backgroundColor: 'rgba(16, 185, 129, 0)' }],
+                { duration: 850, easing: 'ease-out' },
+            );
+            el.animate(
+                [
+                    { color: '#047857', transform: 'scale(1.12)' },
+                    { color: getComputedStyle(el).color, transform: 'scale(1)' },
+                ],
+                { duration: 650, easing: 'cubic-bezier(.2,.75,.25,1)' },
+            );
+        });
+    }
+
     document.addEventListener('livewire:init', installLivewireLoaderHook);
+    document.addEventListener('livewire:init', installInventoryMotionHook);
     installLivewireLoaderHook();
+    installInventoryMotionHook();
     document.addEventListener('livewire:navigate', beginPageWait);
-    document.addEventListener('livewire:navigated', finishPageWait);
+    document.addEventListener('livewire:navigated', () => {
+        finishPageWait();
+        schedulePageEntrance();
+        scheduleDashboardCharts();
+    });
     window.addEventListener('pageshow', resetPageWaits);
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', schedulePageEntrance, { once: true });
+    } else {
+        schedulePageEntrance();
+    }
 
     for (const eventName of ['livewire-upload-start']) {
         document.addEventListener(eventName, beginPageWait, true);
@@ -108,46 +239,49 @@
         const line = document.querySelector('[data-tenant-growth-line]');
         const area = document.querySelector('[data-tenant-growth-area]');
         const points = [...document.querySelectorAll('[data-tenant-growth-point]')];
-        if (!line || !area || !points.length) return;
+        const chart = line?.closest('[data-tenant-growth-chart]');
+        if (!line || !area || !points.length || !chart) return;
 
         if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
             line.style.strokeDasharray = 'none';
+            line.style.strokeDashoffset = '0';
+            line.style.opacity = '1';
             area.style.opacity = '1';
             points.forEach((point) => { point.style.opacity = '1'; });
             return;
         }
 
-        // Mantiene el trazo, el relleno y cada punto dentro del mismo recorrido visual.
-        const length = line.getTotalLength();
-        const duration = 1500;
-        line.style.strokeDasharray = `${length}`;
-        line.style.strokeDashoffset = `${length}`;
-        line.animate(
-            [{ opacity: 0, strokeDashoffset: length }, { opacity: 1, strokeDashoffset: 0 }],
-            { duration, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'forwards' },
-        );
-        area.animate(
-            [{ opacity: 0 }, { opacity: 1 }],
-            { duration, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'forwards' },
-        );
-        points.forEach((point, index) => {
-            const progress = points.length > 1 ? index / (points.length - 1) : 0.5;
-            point.animate(
-                [
-                    { opacity: 0, transform: 'translateY(5px) scale(.55)' },
-                    { opacity: 1, transform: 'translateY(0) scale(1)' },
-                ],
-                { duration: 360, delay: progress * (duration - 300), easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' },
+        whenChartEntersView(chart, () => {
+            // Se dibuja al entrar en pantalla, para que no termine antes de que el usuario la vea.
+            const length = line.getTotalLength();
+            const duration = 1800;
+            line.style.strokeDasharray = `${length}`;
+            line.style.strokeDashoffset = `${length}`;
+            line.animate(
+                [{ opacity: 0, strokeDashoffset: length }, { opacity: 1, strokeDashoffset: 0 }],
+                { duration, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'forwards' },
             );
+            area.animate([{ opacity: 0 }, { opacity: 1 }], { duration, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'forwards' });
+            points.forEach((point, index) => {
+                const progress = points.length > 1 ? index / (points.length - 1) : 0.5;
+                point.animate(
+                    [{ opacity: 0, transform: 'translateY(5px) scale(.55)' }, { opacity: 1, transform: 'translateY(0) scale(1)' }],
+                    { duration: 420, delay: progress * (duration - 350), easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' },
+                );
+            });
         });
     }
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', animateTenantGrowth, { once: true });
+        document.addEventListener('DOMContentLoaded', scheduleDashboardCharts, { once: true });
     } else {
         requestAnimationFrame(animateTenantGrowth);
+        scheduleDashboardCharts();
     }
-    document.addEventListener('livewire:navigated', () => requestAnimationFrame(animateTenantGrowth));
+    document.addEventListener('livewire:navigated', () => {
+        requestAnimationFrame(animateTenantGrowth);
+    });
 
     const activeScanners = new WeakMap();
     const formats = ['qr_code', 'ean_13', 'ean_8', 'code_128', 'code_39', 'upc_a', 'upc_e', 'itf', 'data_matrix', 'pdf417', 'aztec'];

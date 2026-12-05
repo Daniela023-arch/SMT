@@ -11,6 +11,10 @@ services:
     environment:
       DB_HOST: db
       DB_PORT: 5432
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_PROVISIONER_USERNAME: ${DB_PROVISIONER_USERNAME:-}
+      DB_PROVISIONER_PASSWORD: ${DB_PROVISIONER_PASSWORD:-}
       APP_URL: http://localhost:8080
     depends_on:
       db:
@@ -58,12 +62,17 @@ services:
     image: postgres:17-alpine
     environment:
       POSTGRES_DB: ${DB_DATABASE}
-      POSTGRES_USER: ${DB_USERNAME}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_USER: ${DB_BOOTSTRAP_USERNAME:-${DB_USERNAME}}
+      POSTGRES_PASSWORD: ${DB_BOOTSTRAP_PASSWORD:-${DB_PASSWORD}}
+      DB_RUNTIME_USERNAME: ${DB_USERNAME}
+      DB_RUNTIME_PASSWORD: ${DB_PASSWORD}
+      DB_PROVISIONER_USERNAME: ${DB_PROVISIONER_USERNAME:-}
+      DB_PROVISIONER_PASSWORD: ${DB_PROVISIONER_PASSWORD:-}
     ports:
       - "127.0.0.1:5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test:
         - CMD-SHELL

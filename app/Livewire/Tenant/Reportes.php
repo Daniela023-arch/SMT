@@ -107,6 +107,15 @@ class Reportes extends Component
         abort_unless($this->almacenesPermitidos()->whereKey($this->almacenId)->exists(), 403);
     }
 
+    private function periodoSql(string $columna): string
+    {
+        return match (DB::connection()->getDriverName()) {
+            'sqlite' => "strftime('%Y-%m', {$columna})",
+            'mysql', 'mariadb' => "DATE_FORMAT({$columna}, '%Y-%m')",
+            default => "to_char({$columna}, 'YYYY-MM')",
+        };
+    }
+
     public function guardarCierreCaja(AuditoriaService $auditoria): void
     {
         $this->autorizar();
@@ -249,13 +258,16 @@ class Reportes extends Component
         $ingresoConCosto = (float) $detallesConCosto->sum('total');
         $utilidadBruta = $ingresoConCosto - $costoVendido;
 
+        $ventasPeriodoSql = $this->periodoSql('created_at');
+        $comprasPeriodoSql = $this->periodoSql('fecha_compra');
+        $utilidadPeriodoSql = $this->periodoSql('v.created_at');
         $ventasPorMes = $verVentas
-            ? (clone $ventasQuery)->selectRaw("to_char(created_at, 'YYYY-MM') as periodo, SUM(total) as importe")
-                ->groupByRaw("to_char(created_at, 'YYYY-MM')")->orderBy('periodo')->get()->keyBy('periodo')
+            ? (clone $ventasQuery)->selectRaw("{$ventasPeriodoSql} as periodo, SUM(total) as importe")
+                ->groupByRaw($ventasPeriodoSql)->orderBy('periodo')->get()->keyBy('periodo')
             : collect();
         $comprasPorMes = $verAlmacen
-            ? (clone $comprasQuery)->selectRaw("to_char(fecha_compra, 'YYYY-MM') as periodo, SUM(subtotal) as importe")
-                ->groupByRaw("to_char(fecha_compra, 'YYYY-MM')")->orderBy('periodo')->get()->keyBy('periodo')
+            ? (clone $comprasQuery)->selectRaw("{$comprasPeriodoSql} as periodo, SUM(subtotal) as importe")
+                ->groupByRaw($comprasPeriodoSql)->orderBy('periodo')->get()->keyBy('periodo')
             : collect();
         $utilidadPorMes = collect();
         if ($verVentas) {
@@ -270,8 +282,8 @@ class Reportes extends Component
             }
             if ($this->almacenId !== '') $utilidadPorMesQuery->where('v.almacen_id', $this->almacenId);
             $utilidadPorMes = $utilidadPorMesQuery
-                ->selectRaw("to_char(v.created_at, 'YYYY-MM') as periodo, COALESCE(SUM(CASE WHEN dv.costo_unitario IS NOT NULL THEN dv.total - (dv.costo_unitario * dv.cantidad) ELSE 0 END), 0) as importe")
-                ->groupByRaw("to_char(v.created_at, 'YYYY-MM')")->orderBy('periodo')->get()->keyBy('periodo');
+                ->selectRaw("{$utilidadPeriodoSql} as periodo, COALESCE(SUM(CASE WHEN dv.costo_unitario IS NOT NULL THEN dv.total - (dv.costo_unitario * dv.cantidad) ELSE 0 END), 0) as importe")
+                ->groupByRaw($utilidadPeriodoSql)->orderBy('periodo')->get()->keyBy('periodo');
         }
         $periodosGrafica = $ventasPorMes->keys()->merge($comprasPorMes->keys())->merge($utilidadPorMes->keys())->unique()->sort()->values()->take(-12);
         $grafica = $periodosGrafica->map(function (string $periodo) use ($ventasPorMes, $comprasPorMes, $utilidadPorMes): array {

@@ -36,7 +36,7 @@ Route::post('/webhooks/paypal', PayPalWebhookController::class)
     ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class])
     ->name('paypal.webhook');
 
-Route::middleware(['auth', 'active', 'verified', 'tenant.onboarding'])->group(function (): void {
+Route::middleware(['auth', 'tenant.context', 'active', 'verified', 'tenant.onboarding'])->group(function (): void {
     Route::livewire('/configuracion-inicial', Onboarding::class)->name('onboarding.show');
     Route::get('dashboard', TenantDashboardController::class)->middleware('password.changed')->name('dashboard');
 

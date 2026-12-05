@@ -87,6 +87,9 @@ class TenantDemoSeeder extends Seeder
 
             $roles = $this->crearRoles($tenant);
             [$usuarios, $password, $usuariosNuevos] = $this->crearUsuarios($tenant, $roles);
+            if ($suscripcion->creada_por === null) {
+                $suscripcion->update(['creada_por' => $usuarios['admin']->getKey()]);
+            }
 
             $centro = Establecimiento::query()->firstOrCreate(
                 ['tenant_id' => $tenant->getKey(), 'codigo' => 'CENTRO'],

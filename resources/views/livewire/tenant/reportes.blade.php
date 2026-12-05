@@ -153,12 +153,12 @@
                     @if($graficaCompras)<span class="flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-emerald-600"></span>Compras</span>@endif
                 </div>
             </div>
-            <div class="report-chart-plot flex h-56 items-end gap-3 bg-[linear-gradient(to_top,#e9eef5_1px,transparent_1px)] bg-[length:100%_25%] px-5 pt-4 sm:gap-5" role="img" aria-label="Gráfica de barras mensual que compara ventas y compras">
+            <div data-chart-root class="report-chart-plot flex h-56 items-end gap-3 bg-[linear-gradient(to_top,#e9eef5_1px,transparent_1px)] bg-[length:100%_25%] px-5 pt-4 sm:gap-5" role="img" aria-label="Gráfica de barras mensual que compara ventas y compras">
                 @foreach($grafica as $fila)
                     <div class="report-chart-group flex h-full min-w-0 flex-1 flex-col items-center justify-end" wire:key="report-chart-{{ $fila['periodo'] }}">
                         <div class="report-chart-bars flex h-full w-full items-end justify-center gap-1.5">
-                            @if($graficaVentas)<div class="report-chart-bar w-1/3 max-w-8 rounded-t-md bg-blue-600 transition-[height] duration-500" style="height: {{ $fila['ventas_altura'] }}%" title="Ventas {{ $fila['periodo'] }}: ${{ number_format($fila['ventas'], 2) }} MXN"></div>@endif
-                            @if($graficaCompras)<div class="report-chart-bar w-1/3 max-w-8 rounded-t-md bg-emerald-600 transition-[height] duration-500" style="height: {{ $fila['compras_altura'] }}%" title="Compras {{ $fila['periodo'] }}: ${{ number_format($fila['compras'], 2) }} MXN"></div>@endif
+                            @if($graficaVentas)<div data-chart-bar class="report-chart-bar origin-bottom w-1/3 max-w-8 rounded-t-md bg-blue-600 transition-[height] duration-500" style="height: {{ $fila['ventas_altura'] }}%" title="Ventas {{ $fila['periodo'] }}: ${{ number_format($fila['ventas'], 2) }} MXN"></div>@endif
+                            @if($graficaCompras)<div data-chart-bar class="report-chart-bar origin-bottom w-1/3 max-w-8 rounded-t-md bg-emerald-600 transition-[height] duration-500" style="height: {{ $fila['compras_altura'] }}%" title="Compras {{ $fila['periodo'] }}: ${{ number_format($fila['compras'], 2) }} MXN"></div>@endif
                         </div>
                         <span class="report-chart-label mt-2 text-xs font-medium text-slate-500 dark:text-slate-400">{{ $fila['periodo'] }}</span>
                     </div>

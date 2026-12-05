@@ -2,10 +2,9 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-class CierreCaja extends Model
+class CierreCaja extends TenantModel
 {
     protected $table = 'cierres_caja';
 
@@ -27,5 +26,5 @@ class CierreCaja extends Model
 
     public function almacen(): BelongsTo { return $this->belongsTo(Almacen::class); }
     public function establecimiento(): BelongsTo { return $this->belongsTo(Establecimiento::class); }
-    public function usuario(): BelongsTo { return $this->belongsTo(User::class, 'usuario_id'); }
+    public function usuario(): BelongsTo { return $this->belongsTo(app(\App\Services\TenantConnectionContext::class)->userModelClass(), 'usuario_id'); }
 }

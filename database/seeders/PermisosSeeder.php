@@ -34,6 +34,12 @@ class PermisosSeeder extends Seeder
         'tenant.usuarios.gestionar' => 'Administrar usuarios y roles del negocio.',
     ];
 
+    /** @return array<string, string> */
+    public static function definitions(): array
+    {
+        return self::PERMISOS;
+    }
+
     public function run(): void
     {
         foreach (self::PERMISOS as $clave => $descripcion) {

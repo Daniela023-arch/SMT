@@ -2,9 +2,7 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
-
-class PromocionPublica extends Model
+class PromocionPublica extends CentralModel
 {
     protected $table = 'promociones_publicas';
 

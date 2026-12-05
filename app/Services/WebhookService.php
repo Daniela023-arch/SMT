@@ -27,7 +27,11 @@ class WebhookService
         return DB::transaction(function () use ($evento): bool {
             $evento = EventoWebhook::query()->whereKey($evento->getKey())->lockForUpdate()->firstOrFail();
 
-            if (in_array($evento->estado, ['procesado', 'procesando'], true)) {
+            if ($evento->estado === 'procesado') {
+                return false;
+            }
+
+            if ($evento->estado === 'procesando' && $evento->updated_at?->gt(now()->subMinutes(10))) {
                 return false;
             }
 

@@ -2,9 +2,7 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
-
-class ConfiguracionPlataforma extends Model
+class ConfiguracionPlataforma extends CentralModel
 {
     protected $table = 'configuraciones_plataforma';
 

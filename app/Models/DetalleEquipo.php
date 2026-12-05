@@ -2,11 +2,10 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-class DetalleEquipo extends Model
+class DetalleEquipo extends TenantModel
 {
     protected $table = 'detalles_equipos';
 

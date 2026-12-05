@@ -2,11 +2,10 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-class RolPermiso extends Model
+class RolPermiso extends TenantModel
 {
     protected $table = 'rol_permiso';
 
@@ -21,6 +20,10 @@ class RolPermiso extends Model
     }
     public function permiso(): BelongsTo
     {
-        return $this->belongsTo(Permiso::class, 'permiso_id');
+        $permissionModel = app(\App\Services\TenantConnectionContext::class)->active()
+            ? TenantPermiso::class
+            : Permiso::class;
+
+        return $this->belongsTo($permissionModel, 'permiso_id');
     }
 }

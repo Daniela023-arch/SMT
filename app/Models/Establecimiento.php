@@ -2,13 +2,12 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-class Establecimiento extends Model
+class Establecimiento extends TenantModel
 {
     use SoftDeletes;
 
@@ -42,7 +41,7 @@ class Establecimiento extends Model
 
     public function usuarios(): BelongsToMany
     {
-        return $this->belongsToMany(User::class, 'usuario_establecimiento', 'establecimiento_id', 'usuario_id')
+        return $this->belongsToMany(app(\App\Services\TenantConnectionContext::class)->userModelClass(), 'usuario_establecimiento', 'establecimiento_id', 'usuario_id')
             ->withPivot(['tenant_id', 'asignado_por'])
             ->withTimestamps();
     }

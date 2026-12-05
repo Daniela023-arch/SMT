@@ -2,12 +2,11 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
-class Almacen extends Model
+class Almacen extends TenantModel
 {
     protected $table = 'almacenes';
 
@@ -46,7 +45,7 @@ class Almacen extends Model
 
     public function usuarios(): BelongsToMany
     {
-        return $this->belongsToMany(User::class, 'usuario_almacen', 'almacen_id', 'usuario_id')
+        return $this->belongsToMany(app(\App\Services\TenantConnectionContext::class)->userModelClass(), 'usuario_almacen', 'almacen_id', 'usuario_id')
             ->withPivot(['tenant_id', 'asignado_por'])
             ->withTimestamps();
     }

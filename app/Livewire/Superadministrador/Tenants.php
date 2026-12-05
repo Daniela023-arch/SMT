@@ -37,7 +37,6 @@ class Tenants extends Component
     {
         $tenants = Tenant::query()
             ->with(['tipoInventario:id,nombre', 'suscripciones.plan'])
-            ->withCount(['usuarios', 'establecimientos', 'productos'])
             ->when($this->estadoFiltro !== 'todos', fn ($query) => $query->where('estado', $this->estadoFiltro))
             ->when($this->buscar !== '', fn ($query) => $query->where(fn ($tenants) => $tenants
                 ->where('nombre', 'like', '%'.$this->buscar.'%')

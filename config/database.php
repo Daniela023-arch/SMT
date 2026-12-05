@@ -19,6 +19,9 @@ return [
 
     'default' => env('DB_CONNECTION', 'pgsql'),
 
+    'tenant_database_prefix' => env('DB_TENANT_DATABASE_PREFIX', 'tenant'),
+    'tenant_role_prefix' => env('DB_TENANT_ROLE_PREFIX', 'tn_app'),
+
     /*
     |--------------------------------------------------------------------------
     | Database Connections
@@ -31,6 +34,55 @@ return [
     */
 
     'connections' => [
+
+        // Metadata de plataforma (tenants, planes y suscripciones). Se conserva
+        // el mismo destino actual para que esta etapa no cambie conexiones.
+        'central' => [
+            'driver' => 'pgsql',
+            'url' => env('DB_URL'),
+            'host' => env('DB_HOST', '127.0.0.1'),
+            'port' => env('DB_PORT', '5432'),
+            'database' => env('DB_DATABASE', 'multiverse'),
+            'username' => env('DB_USERNAME', 'multiverse'),
+            'password' => env('DB_PASSWORD', ''),
+            'charset' => env('DB_CHARSET', 'utf8'),
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'search_path' => 'public',
+            'sslmode' => env('DB_SSLMODE', 'prefer'),
+        ],
+
+        // Solo se usará para CREATE DATABASE/ROLE durante el aprovisionamiento.
+        // Debe ser una credencial distinta de la conexión de operación normal.
+        'tenant_provisioner' => [
+            'driver' => 'pgsql',
+            'host' => env('DB_HOST', '127.0.0.1'),
+            'port' => env('DB_PORT', '5432'),
+            'database' => env('DB_DATABASE', 'multiverse'),
+            'username' => env('DB_PROVISIONER_USERNAME', ''),
+            'password' => env('DB_PROVISIONER_PASSWORD', ''),
+            'charset' => env('DB_CHARSET', 'utf8'),
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'search_path' => 'public',
+            'sslmode' => env('DB_SSLMODE', 'prefer'),
+        ],
+
+        // TenantDatabaseService reemplaza database/username/password al abrir
+        // una conexión autorizada. No usar este alias sin pasar por el servicio.
+        'tenant' => [
+            'driver' => 'pgsql',
+            'host' => env('DB_HOST', '127.0.0.1'),
+            'port' => env('DB_PORT', '5432'),
+            'database' => '',
+            'username' => '',
+            'password' => '',
+            'charset' => env('DB_CHARSET', 'utf8'),
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'search_path' => 'public',
+            'sslmode' => env('DB_SSLMODE', 'prefer'),
+        ],
 
         'sqlite' => [
             'driver' => 'sqlite',

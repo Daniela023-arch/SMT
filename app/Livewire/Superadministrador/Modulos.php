@@ -66,12 +66,24 @@ class Modulos extends Component
 
     public function render()
     {
-        $modulos = Modulo::query()->withCount('tenants')->orderBy('nombre')->get();
+        $modulos = Modulo::query()
+            ->withCount(['tenants as tenants_count' => fn ($query) => $query->where('modulos_tenant.habilitado', true)])
+            ->orderBy('nombre')
+            ->get();
         $tenants = Tenant::query()->where('estado', 'activo')->orderBy('nombre')->get(['id', 'nombre']);
         $autorizados = $this->tenantId
-            ? ModuloTenant::query()->where('tenant_id', $this->tenantId)->where('habilitado', true)->pluck('modulo_id')->all()
+            ? ModuloTenant::query()->where('tenant_id', $this->tenantId)->where('habilitado', true)->pluck('modulo_id')->map(fn ($id) => (int) $id)->all()
             : [];
+        $tenantSeleccionado = $tenants->firstWhere('id', $this->tenantId);
 
-        return view('livewire.superadministrador.modulos', compact('modulos', 'tenants', 'autorizados'))->layout('layouts.superadministrador');
+        return view('livewire.superadministrador.modulos', [
+            'modulos' => $modulos,
+            'tenants' => $tenants,
+            'autorizados' => $autorizados,
+            'tenantSeleccionado' => $tenantSeleccionado,
+            'modulosActivos' => $modulos->where('activo', true)->count(),
+            'modulosInactivos' => $modulos->where('activo', false)->count(),
+            'autorizacionesTotales' => $modulos->sum('tenants_count'),
+        ])->layout('layouts.superadministrador');
     }
 }

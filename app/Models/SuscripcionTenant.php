@@ -2,17 +2,17 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-class SuscripcionTenant extends Model
+class SuscripcionTenant extends CentralModel
 {
     protected $table = 'suscripciones_tenant';
 
     protected $fillable = [
         'tenant_id',
         'plan_id',
+        'creada_por',
         'estado',
         'proveedor',
         'suscripcion_externa_id',
@@ -33,6 +33,10 @@ class SuscripcionTenant extends Model
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Tenant::class, 'tenant_id');
+    }
+    public function creador(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'creada_por');
     }
     public function plan(): BelongsTo
     {

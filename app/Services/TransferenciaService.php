@@ -262,6 +262,11 @@ class TransferenciaService
             ->where('usuario_rol.tenant_id', $tenantId)->pluck('roles.slug')->all();
         if (in_array('admin', $roles, true)) return;
 
+        $usuario = User::query()->findOrFail($usuarioId);
+        if (in_array('gerente', $roles, true) && ! $usuario->puede_ver_almacen) {
+            throw ValidationException::withMessages(['almacen' => 'El gerente no tiene permiso para operar almacenes.']);
+        }
+
         $acceso = in_array('almacen', $roles, true)
             ? DB::table('usuario_almacen')->where('tenant_id', $tenantId)->where('usuario_id', $usuarioId)->where('almacen_id', $almacen->getKey())->exists()
             : DB::table('usuario_establecimiento')->where('tenant_id', $tenantId)->where('usuario_id', $usuarioId)->where('establecimiento_id', $almacen->establecimiento_id)->exists();
@@ -276,6 +281,11 @@ class TransferenciaService
         $roles = User::query()->whereKey($usuarioId)->firstOrFail()->roles()
             ->where('usuario_rol.tenant_id', $tenantId)->pluck('roles.slug')->all();
         if (in_array('admin', $roles, true)) return;
+
+        $usuario = User::query()->findOrFail($usuarioId);
+        if (in_array('gerente', $roles, true) && ! $usuario->puede_ver_almacen) {
+            throw ValidationException::withMessages(['transferencia' => 'El gerente no tiene permiso para operar almacenes.']);
+        }
 
         $tocaSucursalAsignada = DB::table('usuario_establecimiento')->where('tenant_id', $tenantId)
             ->where('usuario_id', $usuarioId)

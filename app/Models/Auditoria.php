@@ -2,10 +2,9 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-class Auditoria extends Model
+class Auditoria extends TenantModel
 {
     public $timestamps = false;
 
@@ -14,6 +13,7 @@ class Auditoria extends Model
     protected $fillable = [
         'tenant_id',
         'usuario_id',
+        'usuario_nombre_snapshot',
         'establecimiento_id',
         'accion',
         'entidad',
@@ -40,6 +40,6 @@ class Auditoria extends Model
 
     public function usuario(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'usuario_id');
+        return $this->belongsTo(app(\App\Services\TenantConnectionContext::class)->userModelClass(), 'usuario_id');
     }
 }

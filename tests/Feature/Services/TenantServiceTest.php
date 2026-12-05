@@ -3,19 +3,35 @@
 use App\Models\SolicitudInventario;
 use App\Models\TipoInventario;
 use App\Services\TenantService;
+use App\Services\TenantDatabaseProvisioningService;
+use App\Models\Tenant;
 use Illuminate\Validation\ValidationException;
 
-it('crea un tenant con configuración inicial', function () {
+function stubTenantProvisioningAfterCreate(): void
+{
+    $provisioning = Mockery::mock(TenantDatabaseProvisioningService::class);
+    $provisioning->shouldReceive('prepareSchema')->once()->andReturnUsing(function (Tenant $tenant): Tenant {
+        $tenant->provisioning_status = 'ready';
+        $tenant->save();
+
+        return $tenant;
+    });
+    app()->instance(TenantDatabaseProvisioningService::class, $provisioning);
+}
+
+it('registra el tenant en central y deja su configuración operativa en la base aislada', function () {
+    stubTenantProvisioningAfterCreate();
     $type = TipoInventario::query()->create(['nombre' => 'Biblioteca']);
 
     $tenant = app(TenantService::class)->crear('Biblioteca Central', $type->id, 'contacto@example.com');
 
     expect($tenant->estado)->toBe('pendiente')
-        ->and($tenant->configuracionInventario)->not->toBeNull()
-        ->and($tenant->configuracionInventario->permitir_stock_negativo)->toBeFalse();
+        ->and($tenant->provisioning_status)->toBe('ready')
+        ->and($tenant->configuracionInventario)->toBeNull();
 });
 
 it('aprueba una solicitud una sola vez y valida cambios de estado', function () {
+    stubTenantProvisioningAfterCreate();
     $type = TipoInventario::query()->create(['nombre' => 'Farmacia']);
     $request = SolicitudInventario::query()->create([
         'tipo_inventario_id' => $type->id,

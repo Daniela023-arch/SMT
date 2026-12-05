@@ -12,7 +12,9 @@ use App\Services\AuditoriaService;
 use App\Services\InventarioService;
 use Flux\Flux;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -60,15 +62,16 @@ class Index extends Component
     public function registrar(InventarioService $inventario, AuditoriaService $auditoria): void
     {
         $this->autorizar();
+        $tenantId = (int) auth()->user()->tenant_id;
         $datos = $this->validate([
-            'almacenId' => ['required', 'integer', 'min:1'],
-            'proveedorId' => ['nullable', 'integer', 'min:1'],
+            'almacenId' => ['required', 'integer', Rule::exists('almacenes', 'id')->where('tenant_id', $tenantId)->where('activo', true)],
+            'proveedorId' => ['nullable', 'integer', Rule::exists('proveedores', 'id')->where('tenant_id', $tenantId)],
             'nuevoProveedor' => ['nullable', 'string', 'max:255'],
             'folio' => ['nullable', 'string', 'max:80'],
             'fechaCompra' => ['required', 'date', 'before_or_equal:today'],
             'notas' => ['nullable', 'string', 'max:2000'],
             'lineas' => ['required', 'array', 'min:1'],
-            'lineas.*.producto_id' => ['required', 'integer', 'min:1'],
+            'lineas.*.producto_id' => ['required', 'integer', Rule::exists('productos', 'id')->where('tenant_id', $tenantId)->where('activo', true)],
             'lineas.*.cantidad' => ['required', 'numeric', 'gt:0', 'decimal:0,4'],
             'lineas.*.costo_unitario' => ['required', 'numeric', 'gte:0', 'decimal:0,2'],
         ]);
@@ -153,27 +156,20 @@ class Index extends Component
 
     private function autorizar(): void
     {
-        $user = auth()->user();
-        abort_unless($user && $user->roles()->whereIn('roles.slug', ['admin', 'gerente'])->wherePivot('tenant_id', $user->tenant_id)->exists(), 403);
-        $esAdmin = $user->roles()->where('roles.slug', 'admin')->wherePivot('tenant_id', $user->tenant_id)->exists();
-        abort_if(! $esAdmin && ! $user->puede_ver_almacen, 403);
+        Gate::authorize('viewAny', Compra::class);
     }
 
     private function almacenAutorizado(int $id): Almacen
     {
-        $user = auth()->user();
-        $tenantId = (int) $user->tenant_id;
-        $query = Almacen::query()->where('tenant_id', $tenantId)->where('activo', true);
-        $admin = $user->roles()->where('roles.slug', 'admin')->wherePivot('tenant_id', $tenantId)->exists();
-        if (! $admin) {
-            abort_unless($user->puede_ver_almacen, 403);
-            $query->whereIn('establecimiento_id', DB::table('usuario_establecimiento')->where('tenant_id', $tenantId)->where('usuario_id', $user->id)->select('establecimiento_id'));
-        }
-        return $query->findOrFail($id);
+        $almacen = Almacen::query()->where('tenant_id', auth()->user()->tenant_id)->where('activo', true)->findOrFail($id);
+        Gate::authorize('createInWarehouse', [Compra::class, $almacen]);
+
+        return $almacen;
     }
 
     public function render()
     {
+        $this->autorizar();
         $user = auth()->user();
         $tenantId = (int) $user->tenant_id;
         $admin = $user->roles()->where('roles.slug', 'admin')->wherePivot('tenant_id', $tenantId)->exists();

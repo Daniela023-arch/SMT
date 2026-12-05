@@ -2,11 +2,10 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-class Transferencia extends Model
+class Transferencia extends TenantModel
 {
     public const ESTADOS = [
         'solicitada', 'aprobada', 'rechazada', 'en_transito',
@@ -62,12 +61,12 @@ class Transferencia extends Model
 
     public function solicitante(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'solicitante_id');
+        return $this->belongsTo(app(\App\Services\TenantConnectionContext::class)->userModelClass(), 'solicitante_id');
     }
 
     public function autorizador(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'autorizador_id');
+        return $this->belongsTo(app(\App\Services\TenantConnectionContext::class)->userModelClass(), 'autorizador_id');
     }
 
     public function detalles(): HasMany
