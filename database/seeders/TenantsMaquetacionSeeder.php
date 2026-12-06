@@ -106,8 +106,9 @@ class TenantsMaquetacionSeeder extends Seeder
                     ['nombre' => 'Administrador', 'es_sistema' => false],
                 );
                 app(AccesoTenantService::class)->asignarRol((int) $usuario->getKey(), (int) $rol->getKey(), (int) $tenant->getKey());
-                if ($suscripcion->creada_por === null) {
-                    $suscripcion->update(['creada_por' => $usuario->getKey()]);
+                $superadminId = User::on('central')->whereNull('tenant_id')->value('id');
+                if ($suscripcion->creada_por === null && $superadminId !== null) {
+                    $suscripcion->update(['creada_por' => $superadminId]);
                 }
                 DB::table('usuario_establecimiento')->updateOrInsert(
                     ['usuario_id' => $usuario->getKey(), 'establecimiento_id' => $establecimiento->getKey()],
