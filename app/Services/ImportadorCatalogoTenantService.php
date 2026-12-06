@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Models\Categoria;
 use App\Models\ImportacionCsv;
 use App\Models\Producto;
 use App\Models\User;
+use App\Support\CategoriasFerreteria;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -14,8 +16,9 @@ use Throwable;
 class ImportadorCatalogoTenantService
 {
     /**
-     * Importa SKU, nombre, unidad_medida, especificacion_medida, presentacion y precios.
+     * Importa SKU, nombre, categoria, unidad_medida, especificacion_medida, presentacion y precios.
      * Las filas con SKU existente actualizan ese producto dentro del mismo tenant.
+     * Solo acepta categorías oficiales; crea en el tenant las que aún no existan.
      */
     public function importar(int $tenantId, User $usuario, UploadedFile $archivo): ImportacionCsv
     {
@@ -69,8 +72,18 @@ class ImportadorCatalogoTenantService
             $price = $row['precio_venta'] ?? '';
             $minimum = $row['stock_minimo'] ?? '';
             $packageQuantity = $row['cantidad_por_empaque'] ?? '';
+            $category = $row['categoria'] ?? '';
             if ($sku === '' || mb_strlen($sku) > 255 || $nombre === '' || mb_strlen($nombre) > 255) {
                 $errores[] = ['fila' => $linea, 'mensaje' => 'SKU y nombre son obligatorios y deben tener máximo 255 caracteres.'];
+                continue;
+            }
+            if (mb_strlen($category) > 255) {
+                $errores[] = ['fila' => $linea, 'sku' => $sku, 'mensaje' => 'La categoría no puede superar 255 caracteres.'];
+                continue;
+            }
+            $categoriaCanonica = $category === '' ? null : CategoriasFerreteria::canonica($category);
+            if ($category !== '' && $categoriaCanonica === null) {
+                $errores[] = ['fila' => $linea, 'sku' => $sku, 'mensaje' => 'La categoría no pertenece al catálogo oficial. Usa uno de los nombres indicados en la plantilla.'];
                 continue;
             }
             if (($price !== '' && (! is_numeric($price) || (float) $price < 0)) || ($minimum !== '' && (! is_numeric($minimum) || (float) $minimum < 0)) || ($packageQuantity !== '' && (! is_numeric($packageQuantity) || (float) $packageQuantity <= 0))) {
@@ -79,9 +92,24 @@ class ImportadorCatalogoTenantService
             }
 
             try {
-                DB::transaction(function () use ($tenantId, $row, $sku, $nombre, $price, $minimum, $packageQuantity): void {
+                DB::transaction(function () use ($tenantId, $row, $sku, $nombre, $price, $minimum, $packageQuantity, $categoriaCanonica): void {
+                    $categoriaId = null;
+                    $nombreCategoria = $categoriaCanonica;
+                    if ($nombreCategoria !== null) {
+                        $categoria = Categoria::query()
+                            ->where('tenant_id', $tenantId)
+                            ->whereRaw('LOWER(nombre) = ?', [mb_strtolower($nombreCategoria)])
+                            ->first();
+
+                        $categoria ??= Categoria::query()->create([
+                            'tenant_id' => $tenantId,
+                            'nombre' => $nombreCategoria,
+                        ]);
+                        $categoriaId = $categoria->getKey();
+                    }
+
                     $producto = Producto::query()->withTrashed()->firstOrNew(['tenant_id' => $tenantId, 'sku' => $sku]);
-                    $producto->forceFill([
+                    $datosProducto = [
                         'nombre' => $nombre,
                         'unidad_medida' => ($row['unidad_medida'] ?? '') ?: 'pieza',
                         'especificacion_medida' => ($row['especificacion_medida'] ?? '') ?: null,
@@ -91,7 +119,11 @@ class ImportadorCatalogoTenantService
                         'stock_minimo' => $minimum === '' ? 0 : $minimum,
                         'descripcion' => ($row['descripcion'] ?? '') ?: null,
                         'activo' => true,
-                    ]);
+                    ];
+                    if ($categoriaCanonica !== null) {
+                        $datosProducto['categoria_id'] = $categoriaId;
+                    }
+                    $producto->forceFill($datosProducto);
                     if ($producto->trashed()) {
                         $producto->restore();
                     } else {
