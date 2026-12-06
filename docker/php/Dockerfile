@@ -15,6 +15,8 @@ COPY --from=composer:2 \
 COPY docker/php/entrypoint.sh /usr/local/bin/multiverse-entrypoint
 RUN chmod +x /usr/local/bin/multiverse-entrypoint
 
+COPY docker/php/uploads.ini /usr/local/etc/php/conf.d/99-uploads.ini
+
 RUN groupadd -g 1000 laravel \
     && useradd -u 1000 -g laravel \
     -m -s /bin/bash laravel
