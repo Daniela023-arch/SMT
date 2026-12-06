@@ -54,7 +54,10 @@ class Show extends Component
     public bool $modalMovimiento = false;
     public bool $modalDetalle = false;
     public bool $modalSuspender = false;
+    public bool $modalCargaMasiva = false;
     public bool $editandoProducto = false;
+    public $archivoCargaMasiva = null;
+    public ?array $resultadoCargaMasiva = null;
     public string $tipoMovimiento = 'entrada';
     public int $productoSeleccionado = 0;
     public ?int $productoEscaneadoId = null;
@@ -374,6 +377,179 @@ class Show extends Component
         $this->ubicacionNombre = 'Principal';
         $this->editandoProducto = false;
         $this->resetValidation();
+    }
+
+    public function abrirCargaMasiva(): void
+    {
+        $this->autorizarAltaProducto();
+        $this->reset('archivoCargaMasiva', 'resultadoCargaMasiva');
+        $this->resetValidation();
+        $this->modalCargaMasiva = true;
+    }
+
+    public function descargarPlantillaCargaMasiva()
+    {
+        $this->autorizarAltaProducto();
+
+        return response()->streamDownload(function (): void {
+            echo "sku;nombre;categoria;unidad_medida;stock_inicial;stock_minimo;costo_unitario;precio_venta;ubicacion;codigo_barras\n";
+            echo "TOR-001;Tornillo 1/4;Tornillería;pieza;100;10;2.50;4.00;A-01;750000000001\n";
+        }, 'plantilla-inventario.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function importarCargaMasiva(ProductoService $productos, InventarioService $inventario): void
+    {
+        $this->autorizarAltaProducto();
+        $this->validate([
+            'archivoCargaMasiva' => ['required', 'file', 'mimes:csv,txt', 'max:10240'],
+        ], [
+            'archivoCargaMasiva.required' => 'Selecciona un archivo CSV para importar.',
+            'archivoCargaMasiva.mimes' => 'El archivo debe estar en formato CSV o TXT.',
+            'archivoCargaMasiva.max' => 'El archivo no puede superar 10 MB.',
+        ]);
+
+        $stream = fopen($this->archivoCargaMasiva->getRealPath(), 'rb');
+        if (! is_resource($stream)) {
+            $this->addError('archivoCargaMasiva', 'No se pudo leer el archivo. Intenta guardarlo nuevamente como CSV.');
+            return;
+        }
+
+        $firstLine = fgets($stream);
+        $delimiter = is_string($firstLine) && substr_count($firstLine, ';') > substr_count($firstLine, ',') ? ';' : ',';
+        rewind($stream);
+        $headers = fgetcsv($stream, null, $delimiter, '"', '\\');
+        if (! is_array($headers)) {
+            fclose($stream);
+            $this->addError('archivoCargaMasiva', 'El CSV está vacío.');
+            return;
+        }
+        $headers[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string) $headers[0]) ?? $headers[0];
+        $headers = array_map(fn ($header) => mb_strtolower(trim((string) $header)), $headers);
+        if (array_diff(['sku', 'nombre'], $headers) !== []) {
+            fclose($stream);
+            $this->addError('archivoCargaMasiva', 'El archivo debe incluir las columnas sku y nombre. Descarga la plantilla para ver el formato.');
+            return;
+        }
+
+        $tenantId = (int) auth()->user()->tenant_id;
+        $usuarioId = (int) auth()->id();
+        $creados = 0;
+        $omitidos = 0;
+        $errores = [];
+        $filas = 0;
+
+        while (($values = fgetcsv($stream, null, $delimiter, '"', '\\')) !== false) {
+            if ($values === [null] || $values === []) {
+                continue;
+            }
+            $filas++;
+            $numeroFila = $filas + 1;
+            if ($filas > 5000) {
+                $errores[] = ['fila' => $numeroFila, 'mensaje' => 'Se detuvo la importación: el límite es 5,000 filas.'];
+                break;
+            }
+
+            $row = [];
+            foreach ($headers as $index => $header) {
+                $row[$header] = trim((string) ($values[$index] ?? ''));
+            }
+
+            $sku = $row['sku'] ?? '';
+            $nombre = $row['nombre'] ?? '';
+            $cantidad = $row['stock_inicial'] ?? '0';
+            $stockMinimo = $row['stock_minimo'] ?? '0';
+            $costo = $row['costo_unitario'] ?? '0';
+            $precio = $row['precio_venta'] ?? '0';
+            $decimalValido = fn (string $value, int $precision = 4): bool => preg_match('/^\d+(?:\.\d{1,'.$precision.'})?$/D', $value) === 1;
+
+            if ($sku === '' || mb_strlen($sku) > 255 || $nombre === '' || mb_strlen($nombre) > 255) {
+                $errores[] = ['fila' => $numeroFila, 'mensaje' => 'SKU y nombre son obligatorios y deben tener máximo 255 caracteres.'];
+                $omitidos++;
+                continue;
+            }
+            if (! $decimalValido($cantidad) || ! $decimalValido($stockMinimo) || ! $decimalValido($costo, 2) || ! $decimalValido($precio, 2)) {
+                $errores[] = ['fila' => $numeroFila, 'sku' => $sku, 'mensaje' => 'Revisa stock, stock mínimo, costo y precio. Usa números no negativos y punto para los decimales.'];
+                $omitidos++;
+                continue;
+            }
+
+            try {
+                DB::transaction(function () use ($row, $sku, $nombre, $cantidad, $stockMinimo, $costo, $precio, $tenantId, $usuarioId, $productos, $inventario): void {
+                    $productoExistente = Producto::withTrashed()->where('tenant_id', $tenantId)->where('sku', $sku)->first();
+                    if ($productoExistente?->trashed()) {
+                        throw new \RuntimeException('El SKU corresponde a un producto suspendido o eliminado del catálogo.');
+                    }
+
+                    if ($productoExistente && DB::table('producto_almacen')->where('tenant_id', $tenantId)->where('almacen_id', $this->almacen)->where('producto_id', $productoExistente->id)->exists()) {
+                        throw new \RuntimeException('El producto ya está asignado a este almacén; no se modificó su existencia.');
+                    }
+
+                    $producto = $productoExistente;
+                    if ($producto === null) {
+                        $categoria = null;
+                        if (filled($row['categoria'] ?? null)) {
+                            $categoria = Categoria::query()->where('tenant_id', $tenantId)
+                                ->whereRaw('LOWER(nombre) = ?', [mb_strtolower($row['categoria'])])->first();
+                            if ($categoria === null) {
+                                throw new \RuntimeException('La categoría indicada no existe en este tenant.');
+                            }
+                        }
+
+                        $producto = $productos->crear($tenantId, [
+                            'sku' => $sku,
+                            'nombre' => $nombre,
+                            'categoria_id' => $categoria?->getKey(),
+                            'unidad_medida' => ($row['unidad_medida'] ?? '') ?: 'pieza',
+                            'stock_minimo' => $stockMinimo,
+                            'costo_unitario' => $costo,
+                            'precio_venta' => $precio,
+                            'activo' => true,
+                        ]);
+                    }
+
+                    $ubicacion = $this->obtenerOCrearUbicacion($tenantId, ($row['ubicacion'] ?? '') ?: 'Principal');
+                    DB::table('producto_almacen')->updateOrInsert(
+                        ['tenant_id' => $tenantId, 'almacen_id' => $this->almacen, 'producto_id' => $producto->id],
+                        ['activo' => true, 'updated_at' => now(), 'created_at' => now()],
+                    );
+
+                    if (filled($row['codigo_barras'] ?? null)) {
+                        $barcode = trim($row['codigo_barras']);
+                        $barcodeProducto = CodigoIdentificacion::query()->where('tenant_id', $tenantId)->where('codigo', $barcode)->first();
+                        if ($barcodeProducto && (int) $barcodeProducto->producto_id !== (int) $producto->id) {
+                            throw new \RuntimeException('El código de barras ya pertenece a otro producto.');
+                        }
+                        if (! $barcodeProducto) {
+                            CodigoIdentificacion::query()->create(['tenant_id' => $tenantId, 'producto_id' => $producto->id, 'tipo' => 'barcode', 'codigo' => $barcode]);
+                        }
+                    }
+
+                    if ((float) $cantidad > 0) {
+                        $inventario->registrarEntradaEnAlmacen($tenantId, (int) $producto->id, $this->almacen, (float) $cantidad, (int) $ubicacion->id, usuarioId: $usuarioId, motivo: 'Carga masiva de inventario', tipo: 'entrada_inicial');
+                    } else {
+                        Existencia::query()->firstOrCreate([
+                            'tenant_id' => $tenantId,
+                            'almacen_id' => $this->almacen,
+                            'producto_id' => $producto->id,
+                            'ubicacion_id' => $ubicacion->id,
+                            'lote_id' => null,
+                        ], ['cantidad' => 0]);
+                    }
+                });
+                $creados++;
+            } catch (\Throwable $exception) {
+                report($exception);
+                $omitidos++;
+                $message = $exception instanceof \RuntimeException ? $exception->getMessage() : 'No se pudo importar la fila. Revisa SKU, categoría y código de barras.';
+                $errores[] = ['fila' => $numeroFila, 'sku' => $sku, 'mensaje' => $message];
+            }
+        }
+        fclose($stream);
+
+        $this->resultadoCargaMasiva = ['filas' => min($filas, 5000), 'importados' => $creados, 'omitidos' => $omitidos, 'errores' => array_slice($errores, 0, 20)];
+        $this->reset('archivoCargaMasiva');
+        $this->resetPage();
+        Flux::toast(variant: $omitidos === 0 ? 'success' : 'warning', text: $creados.' productos agregados; '.$omitidos.' filas omitidas.');
     }
 
     public function registrarSalida(InventarioService $service): void

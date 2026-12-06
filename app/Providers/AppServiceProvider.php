@@ -31,6 +31,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 use Throwable;
@@ -80,6 +81,8 @@ class AppServiceProvider extends ServiceProvider
             EnsureWarehouseAccess::class,
             CheckRole::class,
         ]);
+        Livewire::setUpdateRoute(static fn ($handle, $path) => Route::post($path, $handle)
+            ->middleware(['web', EnsureAuthenticatedTenantDatabase::class]));
     }
 
     protected function loadPlatformSettings(): void
