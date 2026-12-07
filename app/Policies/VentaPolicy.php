@@ -28,7 +28,8 @@ class VentaPolicy
                     ->where('usuario_id', $user->getKey())->where('establecimiento_id', $almacen->establecimiento_id)->exists();
         }
 
-        return $this->hasRole($user, 'ventas')
+        return $user->puede_ver_punto_venta
+            && $this->hasRole($user, 'ventas')
             && DB::table('usuario_almacen')->where('tenant_id', $user->tenant_id)
                 ->where('usuario_id', $user->getKey())->where('almacen_id', $almacen->getKey())->exists();
     }

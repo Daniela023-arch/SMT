@@ -27,6 +27,7 @@ class DatabaseSeeder extends Seeder
                 TenantDemoSeeder::class,
                 DatosOperativosDemoSeeder::class,
                 TenantsMaquetacionSeeder::class,
+                GraficasSuperadminDemoSeeder::class,
                 PagosSuscripcionDemoSeeder::class,
                 SolicitudesDemoSeeder::class,
                 PromocionesDemoSeeder::class,

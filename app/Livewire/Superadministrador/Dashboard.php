@@ -69,11 +69,24 @@ class Dashboard extends Component
             $mes = now()->startOfMonth()->subMonths($mesesAtras);
             return [
                 'mes' => ucfirst($mes->translatedFormat('M')),
-                'total' => (float) PagoSuscripcion::query()->where('estado', 'pagado')->where('origen', '!=', 'simulado')
-                    ->whereBetween('pagado_at', [$mes, $mes->copy()->endOfMonth()])->sum('monto'),
+                'total' => (float) PagoSuscripcion::query()
+                    ->where('estado', 'pagado')
+                    ->when(app()->environment('local'), fn ($query) => $query->where('origen', 'simulado'), fn ($query) => $query->where('origen', '!=', 'simulado'))
+                    ->whereBetween('pagado_at', [$mes, $mes->copy()->endOfMonth()])
+                    ->sum('monto'),
             ];
         });
-        $pagosMes = PagoSuscripcion::query()->where('estado', 'pagado')->where('origen', '!=', 'simulado')->whereBetween('pagado_at', [now()->startOfMonth(), now()->endOfMonth()]);
+        $suscripcionesPorMes = collect(range(5, 0))->map(function (int $mesesAtras): array {
+            $mes = now()->startOfMonth()->subMonths($mesesAtras);
+
+            return [
+                'mes' => ucfirst($mes->translatedFormat('M')),
+                'total' => SuscripcionTenant::query()->whereBetween('inicio_at', [$mes, $mes->copy()->endOfMonth()])->count(),
+            ];
+        });
+        $pagosMes = PagoSuscripcion::query()->where('estado', 'pagado')
+            ->when(app()->environment('local'), fn ($query) => $query->where('origen', 'simulado'), fn ($query) => $query->where('origen', '!=', 'simulado'))
+            ->whereBetween('pagado_at', [now()->startOfMonth(), now()->endOfMonth()]);
         $suscripcionesPorVencer = SuscripcionTenant::query()->with('tenant:id,nombre')
             ->whereIn('estado', ['activa', 'activo', 'prueba'])
             ->whereBetween('fin_at', [now(), now()->addDays(15)])
@@ -98,6 +111,7 @@ class Dashboard extends Component
             'pagosRechazados' => PagoSuscripcion::query()->where('estado', 'rechazado')->count(),
             'crecimiento' => $crecimiento,
             'ingresosPorMes' => $ingresosPorMes,
+            'suscripcionesPorMes' => $suscripcionesPorMes,
             'suscripcionesPorVencer' => $suscripcionesPorVencer,
             'tenantsPorTipo' => $tenantsPorTipo,
             'actividad' => $actividad,

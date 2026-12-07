@@ -60,14 +60,12 @@ class EnsureWarehouseAccess
             ->pluck('r.slug');
 
         $user = $request->user();
-        if (! $roles->contains('admin') && $roles->contains('gerente')) {
-            if ($request->routeIs('ventas.index') && ! $user->puede_ver_punto_venta) {
-                abort(Response::HTTP_NOT_FOUND);
-            }
+        if ($request->routeIs('ventas.index') && ! $user->puede_ver_punto_venta) {
+            abort(Response::HTTP_NOT_FOUND);
+        }
 
-            if ($request->routeIs('inventario.show', 'api.inventario.producto') && ! $user->puede_ver_almacen) {
-                abort(Response::HTTP_NOT_FOUND);
-            }
+        if ($request->routeIs('inventario.show', 'api.inventario.producto') && ! $user->puede_ver_almacen) {
+            abort(Response::HTTP_NOT_FOUND);
         }
 
         $isAssignedToBranch = DB::table('usuario_establecimiento')

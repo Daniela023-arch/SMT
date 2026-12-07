@@ -17,6 +17,7 @@ class PagosSuscripcionDemoSeeder extends Seeder
         }
 
         $suscripciones = SuscripcionTenant::query()
+            ->whereIn('estado', ['activa', 'activo', 'prueba'])
             ->whereHas('tenant', fn ($query) => $query->whereIn('slug', [
                 'ferreteria-alfa',
                 'ferreteria-beta',
@@ -26,8 +27,8 @@ class PagosSuscripcionDemoSeeder extends Seeder
             ->get();
 
         foreach ($suscripciones as $suscripcion) {
-            for ($mesesAtras = 2; $mesesAtras >= 0; $mesesAtras--) {
-                $fecha = Carbon::now()->subMonths($mesesAtras)->startOfDay();
+            for ($mesesAtras = 5; $mesesAtras >= 0; $mesesAtras--) {
+                $fecha = Carbon::now()->startOfMonth()->subMonths($mesesAtras);
                 $referencia = sprintf('SIMULADO-%s-SUS%d-%s', mb_strtoupper($suscripcion->tenant->slug), $suscripcion->getKey(), $fecha->format('Ym'));
 
                 PagoSuscripcion::query()->updateOrCreate(

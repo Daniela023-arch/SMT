@@ -672,7 +672,7 @@ class Show extends Component
         abort_unless(
             $hasRole
                 && $warehouse !== null
-                && ($admin || ! $manager || $user->puede_ver_almacen)
+                && ($admin || $user->puede_ver_almacen)
                 && ($admin || ($manager ? $assigned : ($isWarehouseOperator ? $warehouseAssigned : $assigned))),
             403,
         );

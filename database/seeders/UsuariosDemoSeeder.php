@@ -99,10 +99,17 @@ class UsuariosDemoSeeder extends Seeder
                             'tenant_id' => $tenant->getKey(),
                             'activo' => true,
                             'email_verified_at' => now(),
+                            'puede_ver_punto_venta' => $slugRol === 'admin',
+                            'puede_ver_almacen' => $slugRol === 'admin',
                         ])->save();
                         $creadas[] = $email;
                     } else {
-                        $usuario->forceFill(['activo' => true, 'email_verified_at' => $usuario->email_verified_at ?? now()])->save();
+                        $usuario->forceFill([
+                            'activo' => true,
+                            'email_verified_at' => $usuario->email_verified_at ?? now(),
+                            'puede_ver_punto_venta' => $slugRol === 'admin',
+                            'puede_ver_almacen' => $slugRol === 'admin',
+                        ])->save();
                     }
 
                     DB::table('usuario_rol')->where('usuario_id', $usuario->getKey())->where('tenant_id', $tenant->getKey())->delete();

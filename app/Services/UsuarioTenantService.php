@@ -59,8 +59,8 @@ class UsuarioTenantService
         $isolated = app(TenantConnectionContext::class)->active()
             && app(TenantConnectionContext::class)->tenantId() === $tenantId;
         $roleSlug = (string) $datos['rol'];
-        $puedeVerPuntoVenta = $roleSlug === 'gerente' ? (bool) ($datos['puede_ver_punto_venta'] ?? true) : true;
-        $puedeVerAlmacen = $roleSlug === 'gerente' ? (bool) ($datos['puede_ver_almacen'] ?? true) : true;
+        $puedeVerPuntoVenta = (bool) ($datos['puede_ver_punto_venta'] ?? true);
+        $puedeVerAlmacen = (bool) ($datos['puede_ver_almacen'] ?? true);
         $branches = array_values(array_unique(array_map('intval', $datos['establecimientos'] ?? [])));
         $warehouseIds = array_values(array_unique(array_map('intval', $datos['almacenes'] ?? [])));
 

@@ -17,7 +17,7 @@
             ['Suscripciones activas', number_format($suscripcionesActivas), $planesActivos.' planes disponibles', '✓', 'bg-emerald-50 text-emerald-700'],
             ['Próximas a vencer', number_format($porVencer), 'en los siguientes 15 días', '!', 'bg-rose-50 text-rose-700'],
             ['Cuentas de acceso', number_format($usuariosRegistrados), 'superadmins y directorio central', '♙', 'bg-sky-50 text-sky-700'],
-            ['Ingresos (mes)', '$'.number_format($ingresosMes, 0).' MXN', 'pagos confirmados', '$', 'bg-emerald-50 text-emerald-700'],
+            ['Ingresos (mes)', '$'.number_format($ingresosMes, 0).' MXN', (app()->environment('local') ? 'pagos simulados de demostración' : 'pagos confirmados'), '$', 'bg-emerald-50 text-emerald-700'],
         ] as [$label, $value, $hint, $icon, $tone])
             <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md">
                 <div class="flex items-center justify-between gap-2"><span class="text-sm text-slate-500">{{ $label }}</span><span class="grid size-9 shrink-0 place-items-center rounded-xl text-lg font-bold {{ $tone }}">{{ $icon }}</span></div>
@@ -39,14 +39,14 @@
                 <svg data-tenant-growth-chart viewBox="0 0 600 200" class="h-full w-full overflow-visible" role="img" aria-label="Gráfica de crecimiento mensual de tenants">
                     <defs><linearGradient id="growthFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#334fba" stop-opacity=".20"/><stop offset="100%" stop-color="#334fba" stop-opacity=".01"/></linearGradient></defs>
                     @foreach([35, 75, 115, 155] as $gridY)<line x1="20" y1="{{ $gridY }}" x2="580" y2="{{ $gridY }}" stroke="#e8ebf1" stroke-dasharray="4 5"/>@endforeach
-                    <path data-tenant-growth-area d="{{ $areaCrecimiento }}" fill="url(#growthFill)" opacity="0"/>
-                    <polyline data-tenant-growth-line points="{{ $puntosCrecimiento }}" fill="none" stroke="#334fba" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0"/>
+                    <path data-tenant-growth-area d="{{ $areaCrecimiento }}" fill="url(#growthFill)" opacity="1"/>
+                    <polyline data-tenant-growth-line points="{{ $puntosCrecimiento }}" fill="none" stroke="#334fba" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
                     @foreach($crecimiento->values() as $indice => $mes)
                         @php
                             $x = 20 + ($indice * 560 / max(1, $crecimiento->count() - 1));
                             $y = 160 - (($mes['total'] / $maxCrecimiento) * 125);
                         @endphp
-                        <rect data-tenant-growth-point x="{{ $x - 4 }}" y="{{ $y - 4 }}" width="8" height="8" rx="1.5" fill="white" stroke="#334fba" stroke-width="2.5" opacity="0"><title>{{ $mes['mes'] }}: {{ $mes['total'] }} tenants</title></rect>
+                        <rect data-tenant-growth-point x="{{ $x - 4 }}" y="{{ $y - 4 }}" width="8" height="8" rx="1.5" fill="white" stroke="#334fba" stroke-width="2.5" opacity="1"><title>{{ $mes['mes'] }}: {{ $mes['total'] }} tenants</title></rect>
                         <text x="{{ $x }}" y="190" text-anchor="middle" font-size="11" fill="#737b8c">{{ $mes['mes'] }}</text>
                     @endforeach
                 </svg>
@@ -83,7 +83,7 @@
         </article>
 
         <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2 sm:p-6">
-            <div class="mb-3 flex items-start justify-between gap-3"><div><h2 class="font-semibold text-slate-900">Ingresos por suscripciones</h2><p class="mt-1 text-xs text-slate-500">Pagos confirmados · MXN</p></div><span class="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">Este mes: ${{ number_format($ingresosMes, 2) }}</span></div>
+            <div class="mb-3 flex items-start justify-between gap-3"><div><h2 class="font-semibold text-slate-900">Ingresos por suscripciones</h2><p class="mt-1 text-xs text-slate-500">{{ app()->environment('local') ? 'Pagos simulados de demostración · no son cobros reales' : 'Pagos confirmados · MXN' }}</p></div><span class="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">Este mes: ${{ number_format($ingresosMes, 2) }}</span></div>
             @php
                 $maxIngreso = max(1, (float) $ingresosPorMes->max('total'));
             @endphp
@@ -97,6 +97,16 @@
             </div>
         </article>
 
+        <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2 sm:p-6">
+            <div class="mb-3"><h2 class="font-semibold text-slate-900">Nuevas suscripciones</h2><p class="mt-1 text-xs text-slate-500">Altas registradas por mes · últimos seis meses</p></div>
+            @php($maxSuscripciones = max(1, (int) $suscripcionesPorMes->max('total')))
+            <div data-chart-root class="mt-5 grid h-52 grid-cols-6 items-end gap-4 sm:gap-7">
+                @foreach($suscripcionesPorMes as $mes)
+                    @php($altoSuscripciones = $mes['total'] > 0 ? max(6, (int) round(($mes['total'] / $maxSuscripciones) * 100)) : 2)
+                    <div class="flex h-full flex-col items-center justify-end gap-2"><span class="text-[10px] font-medium text-slate-500">{{ $mes['total'] ?: '—' }}</span><div class="flex h-[72%] w-full items-end justify-center"><div data-chart-bar class="w-full max-w-12 origin-bottom rounded-t-md bg-indigo-500 transition-all" style="height: {{ $altoSuscripciones }}%"></div></div><span class="text-[11px] text-slate-500">{{ $mes['mes'] }}</span></div>
+                @endforeach
+            </div>
+        </article>
         <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
             <div><h2 class="font-semibold text-slate-900">Alertas administrativas</h2><p class="mt-1 text-xs text-slate-500">Elementos que requieren seguimiento</p></div>
             <ul class="mt-4 space-y-3 text-sm">
