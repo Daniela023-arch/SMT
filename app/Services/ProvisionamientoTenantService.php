@@ -23,19 +23,23 @@ class ProvisionamientoTenantService
 {
     public function aprobarSolicitud(
         int $solicitudId,
-        int $planId,
         string $adminNombre,
         array $modulos,
         int $actorId,
     ): array {
-        $resultado = DB::transaction(function () use ($solicitudId, $planId, $adminNombre, $modulos, $actorId): array {
+        $resultado = DB::transaction(function () use ($solicitudId, $adminNombre, $modulos, $actorId): array {
             $solicitud = SolicitudInventario::query()->lockForUpdate()->findOrFail($solicitudId);
 
             if ($solicitud->estado !== 'pendiente' || $solicitud->tenant_id !== null) {
                 throw ValidationException::withMessages(['solicitud' => 'Esta solicitud ya fue atendida.']);
             }
 
-            $plan = PlanSuscripcion::query()->where('activo', true)->findOrFail($planId);
+            $plan = PlanSuscripcion::query()->find($solicitud->plan_suscripcion_id);
+            if ($plan === null) {
+                throw ValidationException::withMessages([
+                    'solicitud' => 'No se encontró el plan que eligió el solicitante. Pídele que envíe una nueva solicitud con un plan vigente.',
+                ]);
+            }
             $tipoFerreteria = $solicitud->tipoInventario;
 
             if ($tipoFerreteria === null || Str::lower($tipoFerreteria->nombre) !== 'ferretería') {

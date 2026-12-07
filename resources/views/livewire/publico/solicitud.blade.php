@@ -7,9 +7,10 @@
                     <span class="mx-auto grid size-16 place-items-center rounded-2xl bg-emerald-50 text-3xl font-bold text-emerald-700 ring-8 ring-emerald-50/60" aria-hidden="true">✓</span>
                     <p class="mt-7 text-xs font-bold uppercase tracking-[.18em] text-emerald-700">Solicitud recibida</p>
                     <h1 class="mt-2 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">Gracias por elegir MULTIVERSE</h1>
-                    <p class="mx-auto mt-4 max-w-lg leading-7 text-slate-600">Nuestro equipo revisará los datos de tu ferretería y se pondrá en contacto para definir el plan y la configuración que necesitas.</p>
+                    <p class="mx-auto mt-4 max-w-lg leading-7 text-slate-600">Nuestro equipo revisará los datos de tu ferretería y se pondrá en contacto para preparar el espacio con el plan que elegiste.</p>
                     <div class="mx-auto mt-8 max-w-md divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-slate-50 px-5 text-left">
                         <div class="flex items-center justify-between gap-4 py-4"><span class="text-sm text-slate-500">Folio de seguimiento</span><strong class="font-mono text-sm font-bold text-slate-900">{{ $folio }}</strong></div>
+                        @if($planSeleccionado)<div class="flex items-center justify-between gap-4 py-4"><span class="text-sm text-slate-500">Plan solicitado</span><strong class="text-right text-sm text-slate-900">{{ $planSeleccionado->nombre }} · {{ ucfirst($planSeleccionado->periodicidad) }}</strong></div>@endif
                         <div class="flex items-center justify-between gap-4 py-4"><span class="text-sm text-slate-500">Estado</span><span class="inline-flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800"><span class="size-1.5 rounded-full bg-amber-500"></span>Pendiente de revisión</span></div>
                     </div>
                     <p class="mt-5 text-xs leading-5 text-slate-500">Enviar la solicitud no genera un cargo ni activa una cuenta automáticamente.</p>
@@ -22,10 +23,10 @@
                     <a href="{{ route('home') }}" wire:navigate class="inline-flex items-center gap-2 text-sm font-semibold text-slate-500 transition hover:text-indigo-700"><span aria-hidden="true">←</span> Volver al inicio</a>
                     <p class="mt-8 inline-flex items-center gap-2 rounded-full border border-indigo-100 bg-white px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-indigo-800"><span class="size-2 rounded-full bg-emerald-500"></span>Hablemos de tu operación</p>
                     <h1 class="mt-5 max-w-xl text-4xl font-extrabold leading-tight tracking-tight text-slate-950 sm:text-5xl">Solicita MULTIVERSE para tu ferretería</h1>
-                    <p class="mt-5 max-w-xl text-base leading-7 text-slate-600">Cuéntanos cómo trabaja tu negocio. Revisaremos tu solicitud y te ayudaremos a definir el plan, las sucursales y los módulos adecuados.</p>
+                    <p class="mt-5 max-w-xl text-base leading-7 text-slate-600">Cuéntanos cómo trabaja tu negocio. Revisaremos tu solicitud y el plan que elegiste. Al aprobarla, configuraremos el acceso y los módulos de tu negocio.</p>
 
                     <div class="mt-8 space-y-4">
-                        @foreach ([['01', 'Comparte tus datos', 'Déjanos un medio de contacto y conoce tu negocio.'], ['02', 'Revisamos tu operación', 'Tomamos en cuenta sucursales, almacenes y necesidades.'], ['03', 'Definimos la configuración', 'Acordamos contigo el plan antes de activar tu espacio.']] as [$paso, $titulo, $detalle])
+                        @foreach ([['01', 'Comparte tus datos', 'Déjanos un medio de contacto y conoce tu negocio.'], ['02', 'Revisamos tu operación', 'Tomamos en cuenta sucursales, almacenes y necesidades.'], ['03', 'Preparamos tu espacio', 'Usaremos el plan que elegiste y revisaremos la configuración contigo.']] as [$paso, $titulo, $detalle])
                             <div class="flex gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
                                 <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-indigo-50 text-xs font-extrabold text-indigo-800">{{ $paso }}</span>
                                 <div><h2 class="text-sm font-bold text-slate-900">{{ $titulo }}</h2><p class="mt-1 text-sm leading-5 text-slate-500">{{ $detalle }}</p></div>
@@ -56,14 +57,22 @@
                         <section aria-labelledby="configuracion-negocio" class="border-t border-slate-100 pt-6">
                             <div class="mb-4 flex items-center gap-3"><span class="grid size-8 place-items-center rounded-lg bg-slate-100 text-xs font-extrabold text-slate-600">2</span><h3 id="configuracion-negocio" class="font-bold text-slate-900">Lo que necesitas</h3></div>
                             <fieldset>
-                                <legend class="text-sm font-semibold text-slate-700">Periodicidad que te interesa</legend>
-                                <p class="mt-1 text-xs text-slate-500">Es una referencia para la propuesta; no se realizará ningún cobro ahora.</p>
-                                <div class="mt-3 grid grid-cols-3 gap-2">
-                                    @foreach (['Mensual','Trimestral','Anual'] as $opcion)
-                                        <label class="cursor-pointer"><input class="peer sr-only" type="radio" wire:model="plan" value="{{ $opcion }}"><span class="flex min-h-11 items-center justify-center rounded-xl border border-slate-200 px-2 text-sm font-semibold text-slate-600 transition hover:border-indigo-300 peer-checked:border-indigo-600 peer-checked:bg-indigo-50 peer-checked:text-indigo-800 peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-600">{{ $opcion }}</span></label>
-                                    @endforeach
+                                <legend class="text-sm font-semibold text-slate-700">Plan que estás solicitando</legend>
+                                <p class="mt-1 text-xs text-slate-500">El plan elegido se asignará al aprobar la solicitud. No se realizará ningún cobro ahora.</p>
+                                <div class="mt-3 grid gap-2 sm:grid-cols-2">
+                                    @forelse($planes as $planDisponible)
+                                        <label class="cursor-pointer">
+                                            <input class="peer sr-only" type="radio" wire:model="planSuscripcionId" value="{{ $planDisponible->id }}">
+                                            <span class="flex min-h-20 flex-col justify-center rounded-xl border border-slate-200 px-4 py-3 transition hover:border-indigo-300 peer-checked:border-indigo-600 peer-checked:bg-indigo-50 peer-checked:text-indigo-900 peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-600">
+                                                <strong class="text-sm">{{ $planDisponible->nombre }}</strong>
+                                                <span class="mt-1 text-xs text-slate-500">{{ '$'.number_format((float) $planDisponible->precio, 2) }} {{ $planDisponible->moneda }} · {{ ucfirst($planDisponible->periodicidad) }}</span>
+                                            </span>
+                                        </label>
+                                    @empty
+                                        <p class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 sm:col-span-2">No hay planes disponibles para solicitar en este momento.</p>
+                                    @endforelse
                                 </div>
-                                @error('plan')<p class="mt-1.5 text-xs font-medium text-red-600">{{ $message }}</p>@enderror
+                                @error('planSuscripcionId')<p class="mt-1.5 text-xs font-medium text-red-600">{{ $message }}</p>@enderror
                             </fieldset>
                             <label class="mt-5 grid gap-1.5 text-sm font-semibold text-slate-700">Describe brevemente tu operación<textarea wire:model="descripcion" rows="4" required aria-invalid="@error('descripcion') true @else false @enderror" class="rounded-xl border-slate-300 bg-white px-3.5 py-3 text-sm font-normal leading-6 text-slate-900 placeholder:text-slate-400 focus:border-indigo-600 focus:ring-indigo-600 @error('descripcion') border-red-400 @enderror" placeholder="Por ejemplo: número de sucursales, almacenes y qué necesitas controlar."></textarea><span class="text-xs font-normal text-slate-500">Incluye cualquier detalle que nos ayude a entender tu negocio.</span>@error('descripcion')<span class="text-xs font-medium text-red-600">{{ $message }}</span>@enderror</label>
                             <label class="mt-4 grid gap-1.5 text-sm font-semibold text-slate-700">Comentarios adicionales <span class="font-normal text-slate-500">(opcional)</span><textarea wire:model="comentarios" rows="3" class="rounded-xl border-slate-300 bg-white px-3.5 py-3 text-sm font-normal leading-6 text-slate-900 placeholder:text-slate-400 focus:border-indigo-600 focus:ring-indigo-600 @error('comentarios') border-red-400 @enderror" placeholder="¿Hay algo más que debamos saber?"></textarea>@error('comentarios')<span class="text-xs font-medium text-red-600">{{ $message }}</span>@enderror</label>

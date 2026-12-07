@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int|null    $tenant_id
  * @property int|null    $usuario_solicitante_id
  * @property int         $tipo_inventario_id
+ * @property int|null    $plan_suscripcion_id
  * @property string      $nombre_negocio
  * @property string      $email_contacto
  * @property string      $estado
@@ -24,6 +25,7 @@ class SolicitudInventario extends CentralModel
         'tenant_id',
         'usuario_solicitante_id',
         'tipo_inventario_id',
+        'plan_suscripcion_id',
         'nombre_negocio',
         'email_contacto',
         'estado',
@@ -45,5 +47,10 @@ class SolicitudInventario extends CentralModel
     public function tipoInventario(): BelongsTo
     {
         return $this->belongsTo(TipoInventario::class, 'tipo_inventario_id');
+    }
+
+    public function planSuscripcion(): BelongsTo
+    {
+        return $this->belongsTo(PlanSuscripcion::class, 'plan_suscripcion_id');
     }
 }

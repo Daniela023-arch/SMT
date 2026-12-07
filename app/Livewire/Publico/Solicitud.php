@@ -3,6 +3,7 @@
 namespace App\Livewire\Publico;
 
 use App\Models\SolicitudInventario;
+use App\Models\PlanSuscripcion;
 use App\Models\TipoInventario;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -14,7 +15,7 @@ class Solicitud extends Component
     public string $responsable = '';
     public string $email = '';
     public string $telefono = '';
-    public string $plan = '';
+    public ?int $planSuscripcionId = null;
     public string $descripcion = '';
     public string $comentarios = '';
     public bool $privacidad = false;
@@ -22,8 +23,21 @@ class Solicitud extends Component
 
     public function mount(): void
     {
-        $plan = request()->query('plan');
-        $this->plan = in_array($plan, ['Mensual', 'Trimestral', 'Anual'], true) ? $plan : '';
+        $planId = request()->integer('plan_id');
+        $plan = $planId > 0
+            ? PlanSuscripcion::query()->where('activo', true)->find($planId)
+            : null;
+
+        if ($plan === null && in_array(request()->query('plan'), ['Mensual', 'Trimestral', 'Anual'], true)) {
+            $periodicidad = mb_strtolower((string) request()->query('plan'));
+            $plan = PlanSuscripcion::query()
+                ->where('activo', true)
+                ->whereRaw('lower(periodicidad) = ?', [$periodicidad])
+                ->orderBy('precio')
+                ->first();
+        }
+
+        $this->planSuscripcionId = $plan?->getKey();
     }
 
     public function enviar(): void
@@ -33,7 +47,7 @@ class Solicitud extends Component
             'responsable' => ['required', 'string', 'min:2', 'max:100'],
             'email' => ['required', 'email', 'max:255'],
             'telefono' => ['required', 'regex:/^[0-9 +()\-]{8,20}$/'],
-            'plan' => ['required', 'in:Mensual,Trimestral,Anual'],
+            'planSuscripcionId' => ['required', 'integer', 'exists:planes_suscripcion,id'],
             'descripcion' => ['required', 'string', 'min:10', 'max:1000'],
             'comentarios' => ['nullable', 'string', 'max:1000'],
             'privacidad' => ['accepted'],
@@ -42,6 +56,16 @@ class Solicitud extends Component
             'privacidad.accepted' => 'Debes aceptar el aviso para enviar la solicitud.',
         ]);
 
+        $plan = PlanSuscripcion::query()
+            ->where('activo', true)
+            ->find($datos['planSuscripcionId']);
+
+        if ($plan === null) {
+            $this->addError('planSuscripcionId', 'El plan elegido ya no está disponible. Selecciona otro plan activo.');
+
+            return;
+        }
+
         $tipo = TipoInventario::firstOrCreate(
             ['nombre' => 'Ferretería'],
             ['descripcion' => 'Operación ferretera con inventario multisucursal.'],
@@ -49,13 +73,14 @@ class Solicitud extends Component
 
         $solicitud = SolicitudInventario::create([
             'tipo_inventario_id' => $tipo->id,
+            'plan_suscripcion_id' => $plan->getKey(),
             'nombre_negocio' => $datos['negocio'],
             'email_contacto' => $datos['email'],
             'estado' => 'pendiente',
             'observaciones' => implode("\n", array_filter([
                 'Responsable: '.$datos['responsable'],
                 'Teléfono: '.$datos['telefono'],
-                'Periodicidad solicitada: '.$datos['plan'],
+                'Plan solicitado: '.$plan->nombre.' ('.$plan->periodicidad.')',
                 'Descripción: '.$datos['descripcion'],
                 filled($datos['comentarios']) ? 'Comentarios: '.$datos['comentarios'] : null,
                 'Aviso de privacidad aceptado: '.now()->toDateTimeString(),
@@ -67,6 +92,11 @@ class Solicitud extends Component
 
     public function render()
     {
-        return view('livewire.publico.solicitud')->layout('layouts.public.site');
+        return view('livewire.publico.solicitud', [
+            'planes' => PlanSuscripcion::query()->where('activo', true)->orderBy('precio')->get(),
+            'planSeleccionado' => $this->planSuscripcionId
+                ? PlanSuscripcion::query()->where('activo', true)->find($this->planSuscripcionId)
+                : null,
+        ])->layout('layouts.public.site');
     }
 }
