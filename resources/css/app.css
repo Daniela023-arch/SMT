@@ -454,3 +454,71 @@ body.inventra-public .card {
     .fixed.inset-0[role="dialog"],
     .fixed.inset-0[role="dialog"] > :is(form, section, article, div) { animation: none; }
 }
+
+/* Ajustes transversales para teléfonos y tabletas. */
+html,
+body {
+    max-width: 100%;
+}
+
+body {
+    overflow-x: clip;
+}
+
+main,
+main > *,
+main :is(section, article, form, fieldset, div) {
+    min-width: 0;
+}
+
+main img,
+main video,
+main canvas,
+main svg {
+    max-width: 100%;
+}
+
+main .overflow-x-auto {
+    max-width: 100%;
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+}
+
+main :is(input, select, textarea) {
+    max-width: 100%;
+}
+
+@media (max-width: 640px) {
+    body.superadmin-shell > main {
+        padding: 1rem .75rem;
+    }
+
+    body.tenant-shell main,
+    body.inventra-portal main {
+        padding-inline: .75rem;
+    }
+
+    body:is(.superadmin-shell, .tenant-shell, .inventra-portal) main form .grid.grid-cols-2 {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    body:is(.superadmin-shell, .tenant-shell, .inventra-portal) main dl.grid.grid-cols-3 {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .fixed.inset-0[role="dialog"] {
+        padding: .5rem;
+        align-items: center;
+    }
+
+    .fixed.inset-0[role="dialog"] > :is(form, section, article, div:not(.fixed)) {
+        width: min(100%, 40rem);
+        max-height: calc(100dvh - 1rem);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    body:is(.superadmin-shell, .tenant-shell, .inventra-portal) main :is(button, a[role="button"]) {
+        max-width: 100%;
+    }
+}
