@@ -62,7 +62,35 @@
         @empty
             <p class="mt-10 rounded-2xl border border-dashed border-slate-300 p-8 text-center text-slate-600 md:col-span-3">Los planes están en actualización. <a href="{{ route('public.solicitar') }}" class="font-semibold text-indigo-700 underline">Solicita información</a>.</p>
         @endforelse
-    </div><p class="mt-5 text-center text-xs text-slate-500">El envío de una solicitud no genera un cargo ni activa automáticamente una cuenta.</p></section>
+    </div>
+        <section aria-labelledby="condiciones-servicio" class="mt-8 grid gap-4 md:grid-cols-2">
+            <h3 id="condiciones-servicio" class="sr-only">Información importante del servicio</h3>
+            <article class="rounded-2xl border border-slate-200 bg-slate-50 p-5 sm:p-6">
+                <div class="flex items-start gap-3">
+                    <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-indigo-100 text-indigo-800" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5.5h16v13H4z"/><path d="m4.5 7 7.5 6 7.5-6"/></svg>
+                    </span>
+                    <div>
+                        <h3 class="font-bold text-slate-900">¿Necesitas cambiar tu suscripción?</h3>
+                        <p class="mt-2 text-sm leading-6 text-slate-600">Solicita el cambio de plan o periodicidad por correo y te ayudaremos a gestionarlo.</p>
+                        <a href="mailto:multiversgpt@gmail.com?subject=Solicitud%20de%20cambio%20de%20suscripci%C3%B3n" class="mt-3 inline-flex break-all font-semibold text-indigo-700 underline underline-offset-4">multiversgpt@gmail.com</a>
+                    </div>
+                </div>
+            </article>
+            <article class="rounded-2xl border border-slate-200 bg-slate-50 p-5 sm:p-6">
+                <div class="flex items-start gap-3">
+                    <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-800" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 10.5a10.5 10.5 0 0 1 14 0M8 13.5a6 6 0 0 1 8 0m-5 3a2.2 2.2 0 0 1 2 0"/><circle cx="12" cy="19" r=".7" fill="currentColor" stroke="none"/></svg>
+                    </span>
+                    <div>
+                        <h3 class="font-bold text-slate-900">Requiere conexión a internet</h3>
+                        <p class="mt-2 text-sm leading-6 text-slate-600">MULTIVERSE funciona en línea. Necesitas una conexión activa a internet para iniciar sesión y usar el sistema.</p>
+                    </div>
+                </div>
+            </article>
+        </section>
+        <p class="mt-5 text-center text-xs text-slate-500">El envío de una solicitud no genera un cargo ni activa automáticamente una cuenta.</p>
+    </section>
 
     <section class="border-y border-slate-200 bg-[#F1F5F9] px-4 py-14 text-slate-950"><div class="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 md:flex-row md:items-center md:px-8"><div><h2 class="text-2xl font-extrabold">¿Listo para ordenar tu operación?</h2><p class="mt-2 text-slate-600">Platícanos cuántas sucursales y almacenes necesitas administrar.</p></div><a href="{{ route('public.solicitar') }}" wire:navigate class="rounded-full bg-indigo-700 px-6 py-3 font-bold text-white shadow-sm transition hover:bg-indigo-800">Solicitar información →</a></div></section>
 </main>

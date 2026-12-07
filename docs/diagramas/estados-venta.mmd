@@ -1,0 +1,7 @@
+stateDiagram-v2
+    [*] --> borrador: iniciar venta
+    borrador --> borrador: agregar o quitar detalle
+    borrador --> confirmada: validar stock y confirmar transacción
+    borrador --> cancelada: cancelar sin afectar stock
+    confirmada --> [*]
+    cancelada --> [*]

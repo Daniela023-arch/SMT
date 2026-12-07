@@ -26,7 +26,7 @@
             @endif
         </header>
 
-        @if ($esAdmin && $personalActivo === 0)
+        @if ($esAdmin && $personalActivo === 0 && ($puedeVerAlmacen || $puedeVerPuntoVenta))
             <section class="flex flex-col justify-between gap-4 rounded-2xl border border-blue-200 bg-blue-50 p-5 dark:border-blue-900 dark:bg-blue-950/40 sm:flex-row sm:items-center">
                 <div><h2 class="font-bold text-blue-950 dark:text-blue-100">El administrador está a cargo de la operación</h2><p class="mt-1 text-sm text-blue-900 dark:text-blue-200">Abre el inventario para registrar existencias o entra al punto de venta para atender una compra. Puedes agregar gerente o encargados cuando lo necesites.</p></div>
                 <a href="{{ route('establecimientos.index') }}" wire:navigate class="shrink-0 rounded-lg bg-blue-700 px-4 py-2.5 text-center text-sm font-semibold text-white transition hover:bg-blue-800">Ver almacenes</a>
@@ -40,7 +40,7 @@
             </section>
         @endif
 
-        <section aria-label="Indicadores principales" class="grid gap-4 md:grid-cols-2">
+        @if($puedeVerAlmacen)<section aria-label="Indicadores principales" class="grid gap-4 md:grid-cols-2">
             @foreach ([
                 ['Registros en catálogo', number_format($totalProductos), 'Productos activos', '▦'],
                 ['Movimientos registrados', number_format($movimientos->count()), 'Actividad reciente de inventario', '↗'],
@@ -56,16 +56,16 @@
                     </div>
                 </article>
             @endforeach
-        </section>
+        </section>@endif
 
-        <section class="grid gap-5 lg:grid-cols-2">
+        @if($puedeVerAlmacen)<section class="grid gap-5 lg:grid-cols-2">
             <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
                 <div class="mb-4 flex items-start justify-between gap-3">
                     <div>
                         <h2 class="font-semibold text-slate-900 dark:text-white">Artículos que requieren atención</h2>
                         <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Productos en el mínimo o por debajo de su existencia mínima.</p>
                     </div>
-                    <a href="{{ route('establecimientos.index') }}" wire:navigate class="shrink-0 text-sm font-semibold hover:underline" style="color: var(--tenant-primary)">Ver inventarios</a>
+                    @if($puedeVerAlmacen)<a href="{{ route('establecimientos.index') }}" wire:navigate class="shrink-0 text-sm font-semibold hover:underline" style="color: var(--tenant-primary)">Ver inventarios</a>@endif
                 </div>
                 @forelse ($productosBajoStock as $producto)
                     <div class="flex items-center justify-between gap-4 border-t border-slate-100 py-3 dark:border-slate-800">
@@ -89,9 +89,9 @@
                     <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center dark:border-slate-700 dark:bg-slate-950"><p class="text-sm font-medium text-slate-700 dark:text-slate-200">Aún no hay operaciones.</p><p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Los movimientos aparecerán aquí cuando se registren.</p></div>
                 @endforelse
             </article>
-        </section>
+        </section>@endif
 
-        @if ($esAdmin || $esGerente || $esAlmacen)
+        @if (($esAdmin || $esGerente || $esAlmacen) && ($puedeVerAlmacen || $puedeVerPuntoVenta))
             <section class="space-y-4">
                 <div class="flex flex-wrap items-end justify-between gap-3">
                     <div><h2 class="text-lg font-bold text-slate-950 dark:text-white">{{ $esGerente ? 'Operación de tus sucursales' : ($esAlmacen ? 'Mis almacenes asignados' : 'Ventas e inventario por almacén') }}</h2><p class="mt-1 text-sm text-slate-600 dark:text-slate-300">{{ $esAlmacen ? 'Elige el almacén en el que vas a trabajar.' : 'Entra directamente a la caja o al inventario de una ubicación.' }}</p></div>
@@ -101,8 +101,8 @@
                     <article class="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center">
                         <div><p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{{ $almacen->establecimiento?->nombre }}</p><h3 class="mt-1 font-bold text-slate-950 dark:text-white">{{ $almacen->nombre }}</h3><p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Código {{ $almacen->codigo }}</p></div>
                         <div class="flex flex-wrap gap-2">
-                            <a href="{{ route('inventario.show', [$almacen->establecimiento_id, $almacen->id]) }}" wire:navigate class="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">Abrir inventario</a>
-                            @if ($esAdmin || $esGerente)
+                            @if($puedeVerAlmacen)<a href="{{ route('inventario.show', [$almacen->establecimiento_id, $almacen->id]) }}" wire:navigate class="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">Abrir inventario</a>@endif
+                            @if ($puedeVerPuntoVenta && ($esAdmin || $esGerente))
                                 <a href="{{ route('ventas.index', [$almacen->establecimiento_id, $almacen->id]) }}" wire:navigate class="inline-flex items-center justify-center rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800">Abrir punto de venta</a>
                             @endif
                         </div>
@@ -113,13 +113,13 @@
             </section>
         @endif
 
-        @unless ($esAlmacen)
+        @if ($puedeVerPuntoVenta && ! $esAlmacen)
             <section aria-label="Resumen de ventas">
                 <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
                     <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Ventas confirmadas hoy</p>
                     <p class="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{{ number_format($ventasHoyCantidad) }} <span class="text-base font-medium">· ${{ number_format($ventasHoyTotal, 2) }} MXN</span></p>
                 </article>
             </section>
-        @endunless
+        @endif
     </div>
 </x-layouts::app>

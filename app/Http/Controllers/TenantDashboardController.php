@@ -34,9 +34,9 @@ class TenantDashboardController
         $esAdmin = in_array('admin', $rolesTenant, true);
         $esGerente = in_array('gerente', $rolesTenant, true);
         $esAlmacen = in_array('almacen', $rolesTenant, true);
-        $puedeVerPuntoVenta = ! $esGerente || (bool) $usuario->puede_ver_punto_venta;
-        $puedeVerAlmacen = ! $esGerente || (bool) $usuario->puede_ver_almacen;
-        if (in_array('ventas', $rolesTenant, true)) {
+        $puedeVerPuntoVenta = $esAdmin || (bool) $usuario->puede_ver_punto_venta;
+        $puedeVerAlmacen = $esAdmin || (bool) $usuario->puede_ver_almacen;
+        if (in_array('ventas', $rolesTenant, true) && $puedeVerPuntoVenta) {
             $puntoVenta = DB::table('usuario_almacen')->join('almacenes', 'almacenes.id', '=', 'usuario_almacen.almacen_id')
                 ->join('establecimientos', 'establecimientos.id', '=', 'almacenes.establecimiento_id')
                 ->where('usuario_almacen.tenant_id', $usuario->tenant_id)->where('usuario_almacen.usuario_id', $usuario->getKey())
@@ -55,6 +55,7 @@ class TenantDashboardController
             ->whereHas('establecimiento', fn ($query) => $query->where('activo', true))
             ->when($esGerente, fn ($query) => $query->whereIn('establecimiento_id', $establecimientoIds))
             ->when($esAlmacen && ! $esAdmin, fn ($query) => $query->whereIn('id', $almacenIds))
+            ->when(! $puedeVerAlmacen, fn ($query) => $query->whereRaw('1 = 0'))
             ->orderBy('establecimiento_id')->orderBy('nombre')->get();
         $sucursalesEnAlcance = $esAdmin
             ? Establecimiento::query()->where('tenant_id', $tenantId)->where('activo', true)->count()

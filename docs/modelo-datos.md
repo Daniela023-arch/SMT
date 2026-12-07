@@ -1,81 +1,34 @@
 # Modelo de datos de MULTIVERSE
 
-> Documento generado con base en el esquema PostgreSQL consultado el 2 de diciembre de 2026 y contrastado con `database/migrations`. Describe la aplicación Laravel de la raíz, no la maqueta separada de `docs/multiverse-ferreterias`.
+> Versión actualizada para la arquitectura Database per Tenant. Describe la aplicación Laravel de la raíz, no la maqueta separada de `docs/multiverse-ferreterias`. El esquema tenant parte de las migraciones históricas seleccionadas en `TenantLegacyMigrationManifest`; el esquema central y el tenant se migran por comandos distintos.
 
 ## Alcance y criterios
 
-- El esquema contiene entidades de plataforma y de operación. Las tablas de negocio llevan `tenant_id` para separar los datos por empresa cuando corresponde.
+- El sistema tiene una base `central` y una base PostgreSQL independiente por negocio. Central conserva identidad/plataforma, tenants, planes, suscripciones, pagos de plataforma y el directorio mínimo para resolver el acceso. Cada base tenant conserva sus propios usuarios, roles, catálogo, existencias, compras, ventas, pagos POS, movimientos, asignaciones y auditoría.
+- `tenant_id` dentro de la base tenant es un ancla local con el ID central del negocio, usada por el esquema legado y algunas claves foráneas locales. No es una relación entre bases ni permite consultar otro tenant. Central no guarda existencias ni movimientos operativos como fuente vigente.
+- La identidad tenant autorizada vive en la base tenant. `tenant_user_directory` en central contiene el correo, estado e ID local necesario para resolver el login, sin contraseña. La tabla central `users` conserva compatibilidad heredada mientras se rediseñan referencias antiguas; no debe usarse para validar la contraseña operativa tenant.
 - `id` es la llave primaria donde existe. Las columnas de fechas `created_at` y `updated_at` registran auditoría básica; algunas tablas añaden `deleted_at` para baja lógica.
-- `tenant_id` identifica al tenant dueño. Las relaciones de pivote resuelven asignaciones muchos a muchos. El aislamiento se refuerza con políticas/servicios y con claves foráneas compuestas en las relaciones que las definen.
+- Las relaciones operativas y sus claves foráneas permanecen dentro de una misma base tenant. Las relaciones de pivote resuelven asignaciones muchos a muchos. El acceso se refuerza con conexión dinámica autorizada, middleware, políticas y servicios.
 - Los tipos y nulabilidad del diccionario corresponden al PostgreSQL de Docker. Las reglas de estados y valores admitidos se validan en servicios, componentes o restricciones descritas en migraciones.
 
 ## Diagrama entidad-relación
 
-El archivo editable de origen Mermaid está en [`modelo-er.mmd`](./modelo-er.mmd). El diagrama muestra las relaciones centrales; el diccionario enumera también las entidades auxiliares.
+El modelo ahora se presenta en dos diagramas editables porque las relaciones no cruzan físicamente las bases de datos:
 
-```mermaid
-erDiagram
-    TIPOS_INVENTARIO ||--o{ TENANTS : clasifica
-    TIPOS_INVENTARIO ||--o{ SOLICITUDES_INVENTARIO : solicitado
-    TENANTS ||--o{ USERS : pertenece
-    TENANTS ||--o{ ROLES : define
-    TENANTS ||--o{ ESTABLECIMIENTOS : organiza
-    ESTABLECIMIENTOS ||--o{ ALMACENES : contiene
-    ALMACENES ||--o{ UBICACIONES : distribuye
-    UBICACIONES ||--o{ UBICACIONES : jerarquia
-    TENANTS ||--o{ CATEGORIAS : define
-    CATEGORIAS ||--o{ CATEGORIAS : jerarquia
-    TENANTS ||--o{ PRODUCTOS : cataloga
-    CATEGORIAS ||--o{ PRODUCTOS : clasifica
-    PRODUCTOS ||--o{ PRODUCTO_ALMACEN : habilita
-    ALMACENES ||--o{ PRODUCTO_ALMACEN : contiene
-    PRODUCTOS ||--o{ LOTES : identifica
-    PRODUCTOS ||--o{ UNIDADES_INVENTARIO : individualiza
-    UBICACIONES ||--o{ UNIDADES_INVENTARIO : ubica
-    PRODUCTOS ||--o{ EXISTENCIAS : cuantifica
-    ALMACENES ||--o{ EXISTENCIAS : contiene
-    UBICACIONES ||--o{ EXISTENCIAS : precisa
-    LOTES ||--o{ EXISTENCIAS : agrupa
-    PRODUCTOS ||--o{ STOCK_MOVIMIENTOS : mueve
-    ALMACENES ||--o{ STOCK_MOVIMIENTOS : origen_destino
-    TENANTS ||--o{ PROVEEDORES : registra
-    PRODUCTOS ||--o{ PRODUCTO_PROVEEDOR : relaciona
-    PROVEEDORES ||--o{ PRODUCTO_PROVEEDOR : relaciona
-    USERS ||--o{ USUARIO_ROL : tiene
-    ROLES ||--o{ USUARIO_ROL : asigna
-    USERS ||--o{ USUARIO_ESTABLECIMIENTO : asignado
-    ESTABLECIMIENTOS ||--o{ USUARIO_ESTABLECIMIENTO : recibe
-    USERS ||--o{ USUARIO_ALMACEN : asignado
-    ALMACENES ||--o{ USUARIO_ALMACEN : recibe
-    ROLES ||--o{ ROL_PERMISO : concede
-    PERMISOS ||--o{ ROL_PERMISO : define
-    TENANTS ||--o{ MODULOS_TENANT : habilita
-    MODULOS ||--o{ MODULOS_TENANT : instancia
-    ALMACENES ||--o{ COMPRAS : recibe
-    COMPRAS ||--|{ COMPRA_DETALLES : contiene
-    PRODUCTOS ||--o{ COMPRA_DETALLES : comprado
-    PROVEEDORES ||--o{ COMPRAS : suministra
-    ESTABLECIMIENTOS ||--o{ VENTAS : vende
-    ALMACENES ||--o{ VENTAS : descuenta
-    VENTAS ||--|{ DETALLES_VENTA : contiene
-    PRODUCTOS ||--o{ DETALLES_VENTA : vendido
-    VENTAS ||--o{ PAGOS : liquida
-    ALMACENES ||--o{ TRANSFERENCIAS : origen_destino
-    TRANSFERENCIAS ||--|{ TRANSFERENCIA_DETALLES : contiene
-    PRODUCTOS ||--o{ TRANSFERENCIA_DETALLES : transferido
-    TENANTS ||--o{ SUSCRIPCIONES_TENANT : contrata
-    PLANES_SUSCRIPCION ||--o{ SUSCRIPCIONES_TENANT : define
-    SUSCRIPCIONES_TENANT ||--o{ PAGOS_SUSCRIPCION : cobra
+- [ER de la base central](./modelo-er-central.mmd): administración de tenants, directorio de acceso, solicitudes y suscripciones.
+- [ER de una base tenant](./modelo-er-tenant.mmd): usuarios y operación de una sola empresa.
+- [Archivo editable en Draw.io](./modelo_entidad_relacion.drawio): contiene pestañas separadas para central y tenant.
+- [Vista general de arquitectura y flujos](./modelo-er.mmd).
 
-```
+Los diagramas de contexto, casos de uso, estados, arquitectura, despliegue local y actividades están en [`diagramas/`](./diagramas/README.md). El diccionario que sigue conserva el detalle de columnas, tipos y restricciones; la ubicación de cada grupo de tablas se indica en [tenant-table-classification.md](./tenant-table-classification.md).
 
 ## Diccionario de datos
 
 Los tipos son los del esquema PostgreSQL (`bigint`, `character varying`, `numeric`, `date`, `timestamp`, `boolean`, `json`, `text`). `requerido` significa `NOT NULL`; `nullable`, que la columna admite `NULL`. Las columnas FK se señalan con su tabla destino. Las claves repetidas como `tenant_id` son deliberadas para poder filtrar y validar propiedad del registro.
 
-## Plataforma, tenants y acceso
+## Registro central y referencias de acceso
 
-### `tipos_inventario`
+### `tipos_inventario` — central
 
 Catálogo de giros disponibles para clasificar tenants.
 
@@ -89,7 +42,7 @@ Catálogo de giros disponibles para clasificar tenants.
 
 **Unicidad:** `nombre`.
 
-### `tenants`
+### `tenants` — central
 
 Empresa cliente del sistema; delimita propiedad de los datos operativos.
 
@@ -104,10 +57,16 @@ Empresa cliente del sistema; delimita propiedad de los datos operativos.
 | `created_at` | `timestamp(0) without time zone`; nullable | Fecha y hora de creación. |
 | `updated_at` | `timestamp(0) without time zone`; nullable | Fecha y hora de última actualización. |
 | `deleted_at` | `timestamp(0) without time zone`; nullable | Fecha lógica de baja cuando la tabla usa soft delete. |
+| `database_name` | `character varying(63)`; único, nullable | Nombre normalizado de la base dedicada del tenant. |
+| `database_username` | `character varying(63)`; único, nullable | Rol PostgreSQL restringido asignado a la base del tenant. |
+| `database_password` | `text`; nullable, cifrado por Laravel | Secreto operativo del rol tenant; no serializar ni registrar. |
+| `provisioning_status` | `character varying(24)`; requerido | Estado del aprovisionamiento, por ejemplo `provisioning`, `ready`, `failed` o `legacy_shared`. |
+| `provisioning_error` | `text`; nullable | Mensaje sanitizado de fallo; no debe incluir credenciales. |
+| `provisioned_at` | `timestamp`; nullable | Momento en que terminó la preparación de la base tenant. |
 
 **Unicidad:** `slug`.
 
-### `solicitudes_inventario`
+### `solicitudes_inventario` — central
 
 Solicitud pública para crear un espacio de trabajo.
 
@@ -124,9 +83,9 @@ Solicitud pública para crear un espacio de trabajo.
 | `created_at` | `timestamp(0) without time zone`; nullable | Fecha y hora de creación. |
 | `updated_at` | `timestamp(0) without time zone`; nullable | Fecha y hora de última actualización. |
 
-### `users`
+### `users` — identidades separadas por base
 
-Cuentas de acceso. tenant_id puede estar vacío para cuentas de plataforma.
+Cuentas de acceso. La cuenta de superadministración vive en central; cada negocio conserva sus usuarios operativos en su propia base. La fila central que pueda existir por compatibilidad heredada no es la fuente para validar la contraseña tenant.
 
 | Campo | Tipo / regla | Descripción |
 |---|---|---|
@@ -146,7 +105,22 @@ Cuentas de acceso. tenant_id puede estar vacío para cuentas de plataforma.
 
 **Unicidad:** `email`.
 
-### `roles`
+### `tenant_user_directory` — central
+
+Directorio mínimo que resuelve el correo global del usuario tenant a su negocio y a su ID local. No guarda contraseña ni tiene una FK cruzada hacia la base del negocio.
+
+| Campo | Tipo / regla | Descripción |
+|---|---|---|
+| `id` | `bigint`; PK, requerido | Identificador del registro central. |
+| `tenant_id` | `bigint`; FK → tenants, requerido | Tenant autorizado para esa cuenta. |
+| `tenant_user_id` | `bigint`; requerido | ID de usuario dentro de la base tenant. No es FK entre bases. |
+| `email` | `character varying(255)`; único global, requerido | Correo para localizar la cuenta y el tenant durante el inicio de sesión. |
+| `activo` | `boolean`; requerido | Estado de acceso publicado al directorio. |
+| `created_at`, `updated_at` | `timestamp`; nullable | Fechas de creación y actualización. |
+
+**Unicidad:** `email` global y `tenant_user_id` global (IDs locales se reservan de manera única en el sistema). La clave foránea de `tenant_id` apunta a central; no hay FK cruzada al usuario tenant.
+
+### `roles` — central global y tenant local
 
 Roles de plataforma o tenant.
 
@@ -162,7 +136,7 @@ Roles de plataforma o tenant.
 
 **Unicidad:** `tenant_id + slug`.
 
-### `permisos`
+### `permisos` — referencia central replicada por tenant
 
 Permisos identificados por clave.
 
@@ -176,7 +150,7 @@ Permisos identificados por clave.
 
 **Unicidad:** `clave`.
 
-### `usuario_rol`
+### `usuario_rol` — tenant y roles globales heredados
 
 Asignación de roles a usuarios dentro de un tenant.
 
@@ -189,7 +163,7 @@ Asignación de roles a usuarios dentro de un tenant.
 
 **Unicidad:** `usuario_id + rol_id`.
 
-### `rol_permiso`
+### `rol_permiso` — tenant y permisos globales heredados
 
 Relación muchos a muchos entre roles y permisos.
 
@@ -198,7 +172,7 @@ Relación muchos a muchos entre roles y permisos.
 | `rol_id` | `bigint`; FK → roles, requerido | Identificador relacionado con roles. |
 | `permiso_id` | `bigint`; FK → permisos, requerido | Identificador relacionado con permisos. |
 
-### `modulos`
+### `modulos` — central
 
 Catálogo de módulos de la plataforma.
 
@@ -213,7 +187,7 @@ Catálogo de módulos de la plataforma.
 
 **Unicidad:** `clave`.
 
-### `modulos_tenant`
+### `modulos_tenant` — central
 
 Módulos habilitados para cada tenant.
 
@@ -228,7 +202,7 @@ Módulos habilitados para cada tenant.
 
 **Unicidad:** `tenant_id + modulo_id`.
 
-### `configuracion_inventario`
+### `configuracion_inventario` — tenant
 
 Reglas de inventario por tenant, como lotes y stock negativo.
 
@@ -246,7 +220,7 @@ Reglas de inventario por tenant, como lotes y stock negativo.
 
 **Unicidad:** `tenant_id`.
 
-### `configuraciones_tenant`
+### `configuraciones_tenant` — tenant
 
 Identidad y preferencias visuales de un tenant.
 
@@ -263,7 +237,7 @@ Identidad y preferencias visuales de un tenant.
 
 **Unicidad:** `tenant_id`.
 
-### `configuraciones_plataforma`
+### `configuraciones_plataforma` — central
 
 Ajustes globales clave/valor.
 
@@ -278,7 +252,7 @@ Ajustes globales clave/valor.
 
 **Unicidad:** `clave`.
 
-### `usuario_establecimiento`
+### `usuario_establecimiento` — tenant
 
 Sucursales asignadas a usuarios.
 
@@ -294,7 +268,7 @@ Sucursales asignadas a usuarios.
 
 **Unicidad:** `usuario_id + establecimiento_id`.
 
-### `usuario_almacen`
+### `usuario_almacen` — tenant
 
 Almacenes asignados a usuarios.
 
@@ -310,7 +284,7 @@ Almacenes asignados a usuarios.
 
 **Unicidad:** `usuario_id + almacen_id`.
 
-## Organización e inventario
+## Organización e inventario — base tenant
 
 ### `establecimientos`
 
@@ -618,7 +592,7 @@ Eventos de mantenimiento de una unidad de inventario.
 | `created_at` | `timestamp(0) without time zone`; nullable | Fecha y hora de creación. |
 | `updated_at` | `timestamp(0) without time zone`; nullable | Fecha y hora de última actualización. |
 
-## Compras, ventas y movimientos
+## Compras, ventas y movimientos — base tenant
 
 ### `compras`
 
@@ -877,7 +851,7 @@ Unidades incluidas en cada préstamo y su devolución.
 | `created_at` | `timestamp(0) without time zone`; nullable | Fecha y hora de creación. |
 | `updated_at` | `timestamp(0) without time zone`; nullable | Fecha y hora de última actualización. |
 
-## Suscripciones y comunicación pública
+## Suscripciones y comunicación pública — central
 
 ### `planes_suscripcion`
 
@@ -995,7 +969,11 @@ Anuncios visibles en el sitio público.
 
 ## Auditoría e integración
 
-### `auditoria`
+## Auditoría e integración — central y tenant
+
+El ámbito depende de la operación: auditoría de negocio e importaciones son tenant; eventos de webhooks de facturación de plataforma permanecen en central.
+
+### `auditoria` — tenant
 
 Registro de acciones de usuarios y cambios relevantes.
 
@@ -1014,7 +992,7 @@ Registro de acciones de usuarios y cambios relevantes.
 | `agente_usuario` | `text`; nullable | Navegador o agente que originó la acción. |
 | `created_at` | `timestamp(0) without time zone`; requerido | Fecha y hora de creación. |
 
-### `importaciones_csv`
+### `importaciones_csv` — tenant
 
 Ejecuciones de importación y resumen de filas procesadas.
 
@@ -1032,7 +1010,7 @@ Ejecuciones de importación y resumen de filas procesadas.
 | `created_at` | `timestamp(0) without time zone`; nullable | Fecha y hora de creación. |
 | `updated_at` | `timestamp(0) without time zone`; nullable | Fecha y hora de última actualización. |
 
-### `idempotencias`
+### `idempotencias` — tenant
 
 Llaves para evitar duplicar operaciones reintentadas.
 
@@ -1050,7 +1028,7 @@ Llaves para evitar duplicar operaciones reintentadas.
 
 **Unicidad:** `clave`.
 
-### `eventos_webhook`
+### `eventos_webhook` — central
 
 Eventos externos, intentos, resultado y payload recibido.
 
@@ -1072,13 +1050,14 @@ Eventos externos, intentos, resultado y payload recibido.
 
 ## Reglas de integridad y relaciones
 
-- **Tenant:** `tenants` es la raíz de los datos empresariales. Un usuario puede pertenecer a un tenant; las cuentas superadministradoras pueden tener `tenant_id` nulo.
-- **Organización:** un tenant contiene establecimientos; cada establecimiento contiene almacenes; cada almacén puede tener ubicaciones jerárquicas.
+- **Central:** `tenants` es el registro maestro y contiene el nombre de base/rol cifrado, estado y estado de aprovisionamiento. `tenant_user_directory` resuelve correo a tenant e ID local, con unicidad global de correo e ID local único por tenant. No hay claves foráneas entre la base central y una base tenant.
+- **Identidad:** las cuentas de plataforma se autentican en central; las cuentas de negocio y sus roles se validan en su propia base. El directorio central no guarda contraseñas. El tenant se obtiene del directorio y de una asignación autorizada, no de un identificador confiado al navegador.
+- **Organización:** dentro de una base tenant, el negocio contiene establecimientos; cada establecimiento contiene almacenes; cada almacén puede tener ubicaciones jerárquicas.
 - **Catálogo e inventario:** el producto es parte del catálogo del tenant; las existencias lo relacionan con almacén, ubicación y lote. `stock_movimientos` conserva el historial en lugar de sobrescribirlo.
 - **Ventas y compras:** los encabezados guardan folio, estado y totales; sus tablas de detalle conservan una fila por producto. Los pagos se asocian a ventas. El costo unitario del detalle de venta conserva el costo histórico usado para estimar utilidad.
 - **Traspasos:** una transferencia tiene almacén de origen/destino y sus detalles conservan cantidades solicitadas, enviadas y recibidas, admitiendo recepción parcial.
-- **Acceso:** usuario/rol y rol/permiso son relaciones de muchos a muchos. Las asignaciones de establecimiento y almacén delimitan el alcance operativo.
-- **Unicidad:** el tenant tiene slug único; SKU único por tenant; folios de ventas, compras, bajas y transferencias únicos por tenant; códigos de almacén por establecimiento; claves globales de módulo y permiso únicas.
+- **Acceso:** usuario/rol y rol/permiso son relaciones de muchos a muchos dentro del tenant. Las asignaciones de establecimiento y almacén delimitan el alcance operativo. Los IDs de roles, usuarios y almacenes de una empresa no son claves de acceso a otra base.
+- **Unicidad:** el tenant tiene slug único; el directorio tiene correo único global e ID local único por tenant; SKU único por tenant; folios de ventas, compras, bajas y transferencias únicos dentro de la base tenant; códigos de almacén por establecimiento; claves globales de módulo y permiso únicas.
 - **Llave primaria compuesta:** `rol_permiso(rol_id, permiso_id)` evita repetir la asignación de un permiso al mismo rol. En las otras tablas funcionales, la llave primaria es `id`; las restricciones adicionales se indican en cada tabla del diccionario.
 
 ## Normalización hasta tercera forma normal
@@ -1101,8 +1080,8 @@ Algunos valores se conservan como **instantáneas transaccionales** (totales de 
 
 ## Tablas técnicas de Laravel
 
-Las tablas `cache`, `cache_locks`, `failed_jobs`, `job_batches`, `jobs`, `migrations`, `password_reset_tokens` y `sessions` son infraestructura del framework y no forman parte del modelo del negocio. Se excluyen del diagrama, pero pueden aparecer en la base.
+Las tablas `cache`, `cache_locks`, `failed_jobs`, `job_batches`, `jobs`, `migrations`, `password_reset_tokens` y `sessions` son infraestructura del framework y no forman parte del modelo del negocio. Se excluyen de los ER funcionales, pero pueden existir en central o en una base tenant según el proceso de autenticación y ejecución.
 
 ## Mantenimiento del documento
 
-Cuando se cambien migraciones, actualizar el diagrama y el diccionario en el mismo cambio. La fuente ejecutable del esquema está en `database/migrations`; este documento sirve como explicación para desarrollo y evaluación, no sustituye las migraciones.
+Cuando se cambien migraciones, actualizar los diagramas ER y el diccionario en el mismo cambio. Las fuentes Mermaid y el archivo Draw.io son editables. La fuente ejecutable está en `database/migrations`, `database/migrations/central` y `database/migrations/tenant`; este documento no sustituye las migraciones.

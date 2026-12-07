@@ -1,0 +1,14 @@
+flowchart TD
+    start([Inicio]) --> request[Registrar o aprobar solicitud]
+    request --> central[Crear registro pendiente en central]
+    central --> commit{Transacción central confirmada}
+    commit -->|No| error1[Revertir registro]
+    commit -->|Sí| name[Normalizar nombre y crear identificador único]
+    name --> db[Crear base y rol restringido del tenant]
+    db --> schema[Ejecutar migraciones tenant y seeders mínimos]
+    schema --> identity[Preparar usuario administrador y directorio de acceso]
+    identity --> valid{Validaciones de esquema e identidad pasan}
+    valid -->|No| failed[Registrar fallo sanitizado y permitir reintento]
+    valid -->|Sí| ready[Marcar aprovisionamiento listo]
+    ready --> activate[Activar solo después del pago/onboarding requerido]
+    activate --> finish([Fin])

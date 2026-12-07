@@ -29,18 +29,20 @@ Desde la raíz del proyecto, en PowerShell:
 Copy-Item .env.example .env
 ```
 
-Antes de iniciar, edita `.env.example` a `.env` y reemplaza las tres contraseñas de base de datos por secretos aleatorios distintos de al menos 32 caracteres: bootstrap (`DB_BOOTSTRAP_PASSWORD`), operación Laravel (`DB_PASSWORD`) y aprovisionamiento (`DB_PROVISIONER_PASSWORD`). `DB_USERNAME` es el usuario limitado de la app; solo el bootstrap administra el servidor PostgreSQL. Puedes dejar `APP_ENV=local` para que los datos de demostración estén disponibles. No compartas `.env` ni subas secretos al repositorio.
+Edita el archivo `.env` (no `.env.example`) y configura secretos aleatorios, distintos y de al menos 32 caracteres para `DB_BOOTSTRAP_PASSWORD`, `DB_PASSWORD` y `DB_PROVISIONER_PASSWORD`. Usa `DB_BOOTSTRAP_USERNAME=multiverse_bootstrap`, `DB_USERNAME=multiverse_runtime` y `DB_PROVISIONER_USERNAME=multiverse_provisioner`. El usuario runtime de Laravel no puede crear bases ni roles; el provisioner se reserva para aprovisionar tenants. Deja `APP_ENV=local` para habilitar los datos demo. No compartas `.env` ni subas secretos al repositorio.
 
 Después ejecuta:
 
 ```powershell
 docker compose up -d --build
 docker compose exec app php artisan key:generate
-docker compose exec app php artisan migrate --seed
+docker compose exec app php artisan migrate
 docker compose exec app php artisan platform:migrate-central
+docker compose exec app php artisan db:seed
+docker compose exec app php artisan tenants:migrate
 ```
 
-Abre [http://localhost:8080](http://localhost:8080). Docker Compose instala las dependencias PHP al iniciar el contenedor cuando hacen falta; el servicio `vite` atiende los recursos del frontend. La base de datos también queda accesible desde la computadora en `127.0.0.1:5433`.
+Abre el puerto publicado por el servicio `nginx` en `compose.yaml`. En el Compose base es [http://localhost:8080](http://localhost:8080) y PostgreSQL se publica en `127.0.0.1:5433`; si cambiaste los puertos por conflictos locales, usa los que aparezcan en tu archivo. En este clon, la configuración local actual usa `8081` para la aplicación y `5434` para PostgreSQL. Docker Compose instala las dependencias PHP al iniciar el contenedor cuando hacen falta; el servicio `vite` atiende los recursos del frontend.
 
 En un volumen nuevo, el script de PostgreSQL crea los roles separados automáticamente. En un volumen existente, aplica una vez el paso documentado en [database-per-tenant.md](docs/database-per-tenant.md) después de respaldar la base. Desde entonces, al aprobar un tenant nuevo, MULTIVERSE crea automáticamente su base y rol PostgreSQL dentro del mismo servicio Docker, aplica el esquema y prepara sus identidades. La cuenta de aprovisionamiento tiene `CREATEDB`/`CREATEROLE`, sin ser superusuario; el usuario normal de Laravel no tiene esos permisos. Si falla el aprovisionamiento, la ficha central se conserva y se puede reintentar con `docker compose exec app php artisan tenants:provision ID`. Los tenants demo o heredados no reciben bases vacías automáticamente.
 
@@ -56,14 +58,17 @@ docker compose down
 
 ## Ejecución directa en la computadora
 
-Requisitos: PHP 8.3 o superior, Composer, Node.js/npm y PostgreSQL. En este modo, configura `.env` para conectar Laravel a PostgreSQL en `127.0.0.1:5433` (el puerto publicado por Compose) o al puerto de tu instalación local.
+Requisitos: PHP 8.3 o superior, Composer, Node.js/npm y PostgreSQL. En este modo, configura `.env` para conectar Laravel a PostgreSQL en el puerto publicado por Compose (`5433` en el Compose base; `5434` en este clon) o al puerto de tu instalación local.
 
 ```powershell
 Copy-Item .env.example .env
 composer install
 npm install
 php artisan key:generate
-php artisan migrate --seed
+php artisan migrate
+php artisan platform:migrate-central
+php artisan db:seed
+php artisan tenants:migrate
 ```
 
 En una terminal inicia Laravel:
@@ -126,19 +131,23 @@ GET /api/establecimientos/{establecimiento}/almacenes/{almacen}/producto?codigo=
 
 La respuesta se limita al tenant y almacén permitidos por la sesión. Consulta el detalle de autorización, parámetros y respuestas en [docs/api-inventario.md](docs/api-inventario.md).
 
-## Configuración de Mercado Pago
+## Integración de suscripciones
 
-El archivo `.env.example` lista las variables de integración (`MERCADOPAGO_MODE`, `MERCADOPAGO_ACCESS_TOKEN`, `MERCADOPAGO_TEST_PAYER_EMAIL`, `MERCADOPAGO_WEBHOOK_SECRET` y `MERCADOPAGO_BACK_URL`). Los valores dependen de las credenciales de prueba y de la URL de retorno que use cada entorno. No guardes credenciales reales en Git. El flujo de pago requiere configurar Mercado Pago; mantener la aplicación local levantada por sí solo no completa una transacción.
+El checkout de suscripción usa PayPal. Configura en `.env` `PAYPAL_MODE=sandbox`, `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_WEBHOOK_ID` y `PAYPAL_BRAND_NAME`; Laravel los lee desde `config/services.php`. El `WEBHOOK_ID` se obtiene al registrar el webhook en PayPal y debe corresponder al webhook configurado para la URL pública del entorno. Para una demostración escolar usa credenciales Sandbox; no compartas secretos ni actives credenciales Live. Para enviar por correo accesos temporales al aprobar solicitudes, configura también SMTP con `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` y `MAIL_FROM_ADDRESS`. Sin SMTP configurado, la aprobación puede completarse sin que el correo se entregue.
 
-Consulta [preparar Mercado Pago para pruebas](docs/mercadopago-pruebas.md) para configurar vendedor/comprador de prueba, URL HTTPS del túnel, webhooks y diagnosticar errores comunes.
+## Operación de bases de datos por tenant
+
+Los tenants nuevos aprobados se aprovisionan automáticamente en una base PostgreSQL y un rol propios dentro del mismo servicio `db`; no se crea un contenedor por negocio. El tenant solo queda listo cuando la base, el esquema y la identidad inicial están preparados. Para actualizar migraciones de todos los tenants listos, ejecuta `docker compose exec app php artisan tenants:migrate`; el comando también acepta un ID para actualizar solo un tenant. Si falla el alta, corrige la configuración y reintenta con `docker compose exec app php artisan tenants:provision ID`.
+
+No ejecutes `migrate:fresh` ni migres datos heredados sin respaldo y sin revisar primero el plan. Los detalles de conexiones, roles, migraciones y traslado están en [docs/database-per-tenant.md](docs/database-per-tenant.md).
 
 ## Documentación del proyecto
 
 - [Modelo de datos, diccionario y normalización](docs/modelo-datos.md)
-- [Diagrama entidad-relación editable](docs/modelo-er.mmd)
+- Diagramas entidad-relación: [base central](docs/modelo-er-central.mmd), [base tenant](docs/modelo-er-tenant.mmd) y [archivo editable Draw.io](docs/modelo_entidad_relacion.drawio)
+- [Diagramas de contexto, casos de uso, estados, arquitectura y actividades](docs/diagramas/README.md)
 - [Contrato del endpoint del lector](docs/api-inventario.md)
 - [Plan de pruebas y evidencias de 6.º semestre](docs/plan-pruebas-y-evidencias-6to.md)
-- [Guía de pruebas de Mercado Pago](docs/mercadopago-pruebas.md)
 - [Cuentas de demostración](USUARIOS_DEMO_MULTIVERSE.md)
 - [Documentación adicional y prototipo de interfaz](docs/README.md)
 

@@ -34,6 +34,11 @@ class Index extends Component
         $user = auth()->user();
         $tenantId = (int) $user->tenant_id;
         $sales = $user->roles()->where('roles.slug', 'ventas')->wherePivot('tenant_id', $tenantId)->exists();
+        if ($sales && ! $user->puede_ver_punto_venta) {
+            $this->redirectRoute('dashboard', navigate: true);
+
+            return;
+        }
         if ($sales) {
             $point = DB::table('usuario_almacen')->join('almacenes', 'almacenes.id', '=', 'usuario_almacen.almacen_id')
                 ->join('establecimientos', 'establecimientos.id', '=', 'almacenes.establecimiento_id')
@@ -125,8 +130,8 @@ class Index extends Component
         $isAdmin = $user->roles()->where('roles.slug', 'admin')->wherePivot('tenant_id', $tenantId)->exists();
         $isManager = $user->roles()->where('roles.slug', 'gerente')->wherePivot('tenant_id', $tenantId)->exists();
         $isWarehouseOperator = $user->roles()->where('roles.slug', 'almacen')->wherePivot('tenant_id', $tenantId)->exists();
-        $puedeVerAlmacen = $isAdmin || ! $isManager || (bool) $user->puede_ver_almacen;
-        $puedeVerPuntoVenta = $isAdmin || ! $isManager || (bool) $user->puede_ver_punto_venta;
+        $puedeVerAlmacen = $isAdmin || (bool) $user->puede_ver_almacen;
+        $puedeVerPuntoVenta = $isAdmin || (bool) $user->puede_ver_punto_venta;
         $query = Establecimiento::query()->where('tenant_id', $tenantId)
             ->with(['almacenes' => function ($warehouses) use ($user, $tenantId, $isWarehouseOperator, $isAdmin): void {
                 $warehouses->with('ubicaciones');

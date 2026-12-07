@@ -1,0 +1,20 @@
+flowchart LR
+    visitante[Visitante] --> solicitud((Enviar solicitud de espacio))
+    visitante --> info((Consultar información pública))
+    super[Superadministrador] --> administrar((Administrar tenants, planes y módulos))
+    super --> suscripciones((Revisar suscripciones y pagos de plataforma))
+    super --> reportesGlobales((Consultar reportes globales autorizados))
+    admin[Administrador del tenant] --> personal((Administrar personal y asignaciones))
+    admin --> inventario((Administrar catálogo y existencias))
+    admin --> compras((Registrar compras y recepciones))
+    admin --> reportes((Consultar reportes y cerrar caja))
+    gerente[Gerente] --> reportes
+    gerente --> traspaso((Autorizar y supervisar traspasos))
+    ventas[Encargado de ventas] --> venta((Registrar venta y pago))
+    almacen[Encargado de almacén] --> inventario
+    almacen --> traspaso
+    almacen --> recibir((Despachar o recibir traspaso asignado))
+    inventario --> permiso{{Validar tenant, almacén, rol y módulo}}
+    venta --> permiso
+    traspaso --> permiso
+    reportes --> permiso

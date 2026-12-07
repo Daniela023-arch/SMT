@@ -1,0 +1,13 @@
+flowchart TD
+    start([Inicio]) --> scan[Escanear o buscar producto]
+    scan --> auth{Usuario autorizado para tenant y almacén}
+    auth -->|No| deny[Rechazar sin consultar datos ajenos]
+    auth -->|Sí| stock[Validar producto activo y existencia]
+    stock --> enough{Stock suficiente}
+    enough -->|No| reject[Mostrar validación; no guardar venta]
+    enough -->|Sí| draft[Preparar venta y detalles]
+    draft --> tx[Confirmar en transacción]
+    tx --> pay[Registrar método y pago]
+    pay --> deduct[Descontar existencia y registrar movimiento]
+    deduct --> audit[Guardar usuario, fecha y estado]
+    audit --> finish([Venta confirmada])

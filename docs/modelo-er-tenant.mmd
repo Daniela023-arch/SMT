@@ -1,0 +1,158 @@
+erDiagram
+    TENANT_ANCHOR ||--o{ USERS : contiene
+    TENANT_ANCHOR ||--o{ ROLES : define
+    TENANT_ANCHOR ||--o{ ESTABLECIMIENTOS : organiza
+    ESTABLECIMIENTOS ||--o{ ALMACENES : contiene
+    ALMACENES ||--o{ UBICACIONES : distribuye
+    USERS ||--o{ USUARIO_ROL : recibe
+    ROLES ||--o{ USUARIO_ROL : asigna
+    ROLES ||--o{ ROL_PERMISO : concede
+    PERMISOS ||--o{ ROL_PERMISO : define
+    USERS ||--o{ USUARIO_ESTABLECIMIENTO : asignado
+    ESTABLECIMIENTOS ||--o{ USUARIO_ESTABLECIMIENTO : asigna
+    USERS ||--o{ USUARIO_ALMACEN : asignado
+    ALMACENES ||--o{ USUARIO_ALMACEN : asigna
+    CATEGORIAS ||--o{ PRODUCTOS : clasifica
+    PRODUCTOS ||--o{ PRODUCTO_ALMACEN : habilita
+    ALMACENES ||--o{ PRODUCTO_ALMACEN : contiene
+    PRODUCTOS ||--o{ EXISTENCIAS : cuantifica
+    ALMACENES ||--o{ EXISTENCIAS : contiene
+    UBICACIONES ||--o{ EXISTENCIAS : ubica
+    PRODUCTOS ||--o{ LOTES : agrupa
+    PRODUCTOS ||--o{ STOCK_MOVIMIENTOS : registra
+    PROVEEDORES ||--o{ COMPRAS : suministra
+    ALMACENES ||--o{ COMPRAS : recibe
+    COMPRAS ||--|{ COMPRA_DETALLES : incluye
+    ESTABLECIMIENTOS ||--o{ VENTAS : realiza
+    ALMACENES ||--o{ VENTAS : descuenta
+    VENTAS ||--|{ DETALLES_VENTA : incluye
+    VENTAS ||--o{ PAGOS : liquida
+    ALMACENES ||--o{ TRANSFERENCIAS : participa
+    TRANSFERENCIAS ||--|{ TRANSFERENCIA_DETALLES : incluye
+    TENANT_ANCHOR {
+        bigint id PK
+    }
+    USERS {
+        bigint id PK
+        bigint tenant_id FK
+        string name
+        string email UK
+        string password_hash
+        boolean activo
+    }
+    ROLES {
+        bigint id PK
+        bigint tenant_id FK
+        string nombre
+        string slug
+    }
+    PERMISOS {
+        bigint id PK
+        string clave UK
+    }
+    ESTABLECIMIENTOS {
+        bigint id PK
+        bigint tenant_id FK
+        string nombre
+        boolean activo
+    }
+    ALMACENES {
+        bigint id PK
+        bigint establecimiento_id FK
+        string nombre
+        boolean activo
+    }
+    UBICACIONES {
+        bigint id PK
+        bigint almacen_id FK
+        string nombre
+    }
+    CATEGORIAS {
+        bigint id PK
+        bigint categoria_padre_id FK
+        string nombre
+    }
+    PRODUCTOS {
+        bigint id PK
+        bigint categoria_id FK
+        string nombre
+        string sku
+        decimal costo_unitario
+        decimal precio_venta
+    }
+    EXISTENCIAS {
+        bigint id PK
+        bigint producto_id FK
+        bigint almacen_id FK
+        bigint ubicacion_id FK
+        decimal cantidad
+    }
+    LOTES {
+        bigint id PK
+        bigint producto_id FK
+        string codigo
+        date caducidad
+    }
+    STOCK_MOVIMIENTOS {
+        bigint id PK
+        bigint producto_id FK
+        bigint almacen_id FK
+        string tipo
+        decimal cantidad
+        datetime created_at
+    }
+    PROVEEDORES {
+        bigint id PK
+        string nombre
+        string contacto
+    }
+    COMPRAS {
+        bigint id PK
+        bigint almacen_id FK
+        bigint proveedor_id FK
+        string estado
+        decimal total
+    }
+    COMPRA_DETALLES {
+        bigint id PK
+        bigint compra_id FK
+        bigint producto_id FK
+        decimal cantidad
+        decimal costo_unitario
+    }
+    VENTAS {
+        bigint id PK
+        bigint almacen_id FK
+        bigint usuario_id FK
+        string estado
+        decimal total
+    }
+    DETALLES_VENTA {
+        bigint id PK
+        bigint venta_id FK
+        bigint producto_id FK
+        decimal cantidad
+        decimal costo_unitario
+        decimal precio_unitario
+    }
+    PAGOS {
+        bigint id PK
+        bigint venta_id FK
+        string metodo
+        decimal monto
+        string estado
+    }
+    TRANSFERENCIAS {
+        bigint id PK
+        bigint almacen_origen_id FK
+        bigint almacen_destino_id FK
+        string estado
+    }
+    TRANSFERENCIA_DETALLES {
+        bigint id PK
+        bigint transferencia_id FK
+        bigint producto_id FK
+        decimal cantidad_solicitada
+        decimal cantidad_enviada
+        decimal cantidad_recibida
+    }

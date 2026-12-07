@@ -129,11 +129,9 @@ class Index extends Component
         $almacen = Almacen::query()->where('tenant_id', $tenantId)->find($almacenId);
         if (! $almacen) return false;
         if ($user->roles()->where('roles.slug', 'admin')->wherePivot('tenant_id', $tenantId)->exists()) return true;
+        if (! $user->puede_ver_almacen) return false;
         if ($user->roles()->where('roles.slug', 'almacen')->wherePivot('tenant_id', $tenantId)->exists()) {
             return DB::table('usuario_almacen')->where('tenant_id', $tenantId)->where('usuario_id', $user->getKey())->where('almacen_id', $almacenId)->exists();
-        }
-        if ($user->roles()->where('roles.slug', 'gerente')->wherePivot('tenant_id', $tenantId)->exists() && ! $user->puede_ver_almacen) {
-            return false;
         }
 
         return DB::table('usuario_establecimiento')->where('tenant_id', $tenantId)->where('usuario_id', $user->getKey())->where('establecimiento_id', $almacen->establecimiento_id)->exists();

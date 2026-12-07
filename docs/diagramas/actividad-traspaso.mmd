@@ -1,0 +1,17 @@
+flowchart TD
+    start([Inicio]) --> request[Solicitar productos entre almacenes]
+    request --> validate[Validar origen, destino, productos y cantidades]
+    validate --> requested[Guardar solicitud y detalles]
+    requested --> decision{¿Se autoriza?}
+    decision -->|No| rejected[Marcar rechazada y conservar historial]
+    decision -->|Sí| approved[Marcar aprobada]
+    approved --> dispatch[Despachar desde almacén origen]
+    dispatch --> deduct[Descontar origen y registrar movimiento]
+    deduct --> transit[Marcar en tránsito]
+    transit --> receive[Registrar recepción total o parcial]
+    receive --> add[Incrementar destino y registrar movimiento]
+    add --> complete{¿Se recibió todo?}
+    complete -->|No| transit
+    complete -->|Sí| done[Marcar completada]
+    rejected --> finish([Fin])
+    done --> finish

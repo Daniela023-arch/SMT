@@ -46,9 +46,9 @@ class UsuariosDemoSeeder extends Seeder
 
         $permisosPorRol = [
             'admin' => ['tenant.%'],
-            'gerente' => ['tenant.establecimientos.ver', 'tenant.establecimientos.gestionar', 'tenant.productos.ver', 'tenant.productos.gestionar', 'tenant.proveedores.gestionar', 'tenant.reportes.ver', 'tenant.usuarios.gestionar', 'tenant.inventario.%', 'tenant.ventas.%', 'tenant.transferencias.%'],
-            'ventas' => ['tenant.ventas.%'],
-            'almacen' => ['tenant.inventario.%', 'tenant.transferencias.%', 'tenant.productos.ver', 'tenant.establecimientos.ver'],
+            'gerente' => ['tenant.establecimientos.ver', 'tenant.establecimientos.gestionar', 'tenant.productos.ver', 'tenant.productos.gestionar', 'tenant.proveedores.gestionar', 'tenant.reportes.ver', 'tenant.usuarios.gestionar'],
+            'ventas' => [],
+            'almacen' => [],
         ];
         $nombresRoles = ['admin' => 'Administrador', 'gerente' => 'Gerente', 'ventas' => 'Ventas', 'almacen' => 'Almacén'];
         $creadas = [];
@@ -67,15 +67,17 @@ class UsuariosDemoSeeder extends Seeder
                         throw new RuntimeException('El rol '.$slugRol.' no debe ser un rol de sistema dentro de un tenant.');
                     }
 
-                    $idsPermisos = Permiso::query()->where(function ($consulta) use ($permisosPorRol, $slugRol): void {
-                        foreach ($permisosPorRol[$slugRol] as $patron) {
-                            if (str_contains($patron, '%')) {
-                                $consulta->orWhere('clave', 'like', $patron);
-                            } else {
-                                $consulta->orWhere('clave', $patron);
+                    $idsPermisos = $permisosPorRol[$slugRol] === []
+                        ? collect()
+                        : Permiso::query()->where(function ($consulta) use ($permisosPorRol, $slugRol): void {
+                            foreach ($permisosPorRol[$slugRol] as $patron) {
+                                if (str_contains($patron, '%')) {
+                                    $consulta->orWhere('clave', 'like', $patron);
+                                } else {
+                                    $consulta->orWhere('clave', $patron);
+                                }
                             }
-                        }
-                    })->pluck('id');
+                        })->pluck('id');
                     DB::table('rol_permiso')->where('rol_id', $rol->getKey())->whereNotIn('permiso_id', $idsPermisos)->delete();
                     foreach ($idsPermisos as $permisoId) {
                         DB::table('rol_permiso')->insertOrIgnore([
@@ -98,17 +100,17 @@ class UsuariosDemoSeeder extends Seeder
                             'password' => $password,
                             'tenant_id' => $tenant->getKey(),
                             'activo' => true,
-                            'email_verified_at' => now(),
                             'puede_ver_punto_venta' => $slugRol === 'admin',
                             'puede_ver_almacen' => $slugRol === 'admin',
+                            'email_verified_at' => now(),
                         ])->save();
                         $creadas[] = $email;
                     } else {
                         $usuario->forceFill([
                             'activo' => true,
-                            'email_verified_at' => $usuario->email_verified_at ?? now(),
                             'puede_ver_punto_venta' => $slugRol === 'admin',
                             'puede_ver_almacen' => $slugRol === 'admin',
+                            'email_verified_at' => $usuario->email_verified_at ?? now(),
                         ])->save();
                     }
 

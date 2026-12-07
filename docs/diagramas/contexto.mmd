@@ -1,0 +1,10 @@
+flowchart LR
+    visitante[Visitante público] -->|Solicitud, contacto, privacidad| web[Aplicación MULTIVERSE]
+    super[Superadministrador] -->|Administra tenants y plataforma| web
+    admin[Admin, gerente y encargados] -->|Operación autorizada| web
+    web -->|Metadatos, planes, suscripciones, directorio de acceso| central[(Base central)]
+    web -->|Consultas operativas bajo contexto validado| tenant[(Base aislada del tenant)]
+    tenant -->|Resultado del negocio| web
+    central -->|Tenant y conexión autorizados| web
+    web <-->|Checkout y eventos de suscripción| paypal[PayPal]
+    web -->|JSON de producto por código, con sesión y almacén autorizado| lector[Vista del lector de inventario]

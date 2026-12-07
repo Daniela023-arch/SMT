@@ -2,8 +2,8 @@
     @php
         $esAdmin = auth()->user()->roles()->where('roles.slug', 'admin')->wherePivot('tenant_id', auth()->user()->tenant_id)->exists();
         $esGerente = auth()->user()->roles()->where('roles.slug', 'gerente')->wherePivot('tenant_id', auth()->user()->tenant_id)->exists();
-        $puedeVerAlmacen = $esAdmin || ! $esGerente || auth()->user()->puede_ver_almacen;
-        $puedeVerPuntoVenta = $esAdmin || ! $esGerente || auth()->user()->puede_ver_punto_venta;
+        $puedeVerAlmacen = $esAdmin || auth()->user()->puede_ver_almacen;
+        $puedeVerPuntoVenta = $esAdmin || auth()->user()->puede_ver_punto_venta;
         $totalAlmacenes = $establecimientos->sum(fn ($establecimiento) => $establecimiento->almacenes->count());
     @endphp
 

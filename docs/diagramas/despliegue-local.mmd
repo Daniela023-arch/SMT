@@ -1,0 +1,11 @@
+flowchart LR
+    browser[Computadora del usuario\nNavegador] -->|HTTP local :8080| nginx[Contenedor nginx]
+    nginx -->|FastCGI| app[Contenedor app\nPHP-FPM + Laravel]
+    browser -->|Recursos de desarrollo :5173| vite[Contenedor vite]
+    app -->|Puerto interno 5432| postgres[(Un contenedor PostgreSQL 17\nvolumen persistente)]
+    postgres --- central[(Base central)]
+    postgres --- a[(Base tenant A)]
+    postgres --- b[(Base tenant B)]
+    app -->|Rol runtime restringido| postgres
+    app -->|Credencial separada solo al aprovisionar| provisioner[Rol tenant provisioner]
+    provisioner --> postgres

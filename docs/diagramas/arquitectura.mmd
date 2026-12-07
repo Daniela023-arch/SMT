@@ -1,0 +1,28 @@
+flowchart TB
+    subgraph cliente[Cliente]
+        browser[ navegador web ]
+        js[Blade, Livewire y JavaScript]
+    end
+    subgraph app[Aplicación Laravel]
+        routes[Rutas y middleware]
+        auth[Autenticación y autorización]
+        resolver[Directorio central resuelve cuenta y tenant]
+        context[Contexto dinámico tenant]
+        services[Servicios y transacciones]
+        models[Modelos CentralModel y TenantModel]
+        routes --> auth --> resolver --> context --> services --> models
+    end
+    subgraph dbs[Un servicio PostgreSQL con bases separadas]
+        central[(central)]
+        t1[(tenant A)]
+        t2[(tenant B)]
+    end
+    browser --> js --> routes
+    resolver --> central
+    models -->|modelos de plataforma| central
+    models -->|conexión temporal autorizada| t1
+    models -->|conexión temporal autorizada| t2
+    subgraph terceros[Servicio de pagos]
+        paypal[PayPal, sandbox según configuración]
+    end
+    services <-->|API y webhook| paypal

@@ -21,6 +21,8 @@
     $isVentas = in_array('ventas', $roles, true);
     $isAlmacen = in_array('almacen', $roles, true);
     $isGerente = in_array('gerente', $roles, true);
+    $puedeVerAlmacen = $isAdmin || (bool) $user?->puede_ver_almacen;
+    $puedeVerPuntoVenta = $isAdmin || (bool) $user?->puede_ver_punto_venta;
     $puntoVentaAsignado = $isVentas ? \Illuminate\Support\Facades\DB::table('usuario_almacen')
         ->join('almacenes', 'almacenes.id', '=', 'usuario_almacen.almacen_id')
         ->join('establecimientos', 'establecimientos.id', '=', 'almacenes.establecimiento_id')
@@ -29,7 +31,7 @@
         ->first(['almacenes.id', 'almacenes.establecimiento_id']) : null;
     $navItems = [
     ];
-    if ($isVentas) {
+    if ($isVentas && $puedeVerPuntoVenta) {
         if ($puntoVentaAsignado) {
             $navItems[] = ['route' => 'ventas.index', 'parameters' => ['establecimiento' => $puntoVentaAsignado->establecimiento_id, 'almacen' => $puntoVentaAsignado->id], 'label' => 'Punto de venta', 'icon' => 'shopping-cart'];
         }
@@ -40,13 +42,15 @@
         $navItems[] = ['route' => 'tenant.usuarios', 'label' => 'Personal', 'icon' => 'users'];
         $navItems[] = ['route' => 'tenant.reportes', 'label' => 'Reportes', 'icon' => 'chart-bar'];
     }
-    if ($isAdmin || ($isGerente && $user->puede_ver_almacen)) {
+    if ($isAdmin || ($puedeVerAlmacen && ($isGerente || $isVentas))) {
         $navItems[] = ['route' => 'compras.index', 'label' => 'Compras', 'icon' => 'shopping-bag'];
     }
     if ($isAdmin || $isGerente) {
         $navItems[] = ['route' => 'establecimientos.index', 'label' => 'Sucursales', 'icon' => 'building-storefront'];
+    }
+    if ($isAdmin || ($isGerente && $puedeVerAlmacen)) {
         $navItems[] = ['route' => 'transferencias.index', 'label' => 'Transferencias', 'icon' => 'arrows-right-left'];
-    } elseif ($isAlmacen) {
+    } elseif ($isAlmacen && $puedeVerAlmacen) {
         $navItems[] = ['route' => 'establecimientos.index', 'label' => 'Inventario', 'icon' => 'warehouse'];
         $navItems[] = ['route' => 'transferencias.index', 'label' => 'Traspasos', 'icon' => 'arrows-right-left'];
     }

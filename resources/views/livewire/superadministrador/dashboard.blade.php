@@ -83,7 +83,7 @@
         </article>
 
         <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2 sm:p-6">
-            <div class="mb-3 flex items-start justify-between gap-3"><div><h2 class="font-semibold text-slate-900">Ingresos por suscripciones</h2><p class="mt-1 text-xs text-slate-500">{{ app()->environment('local') ? 'Pagos simulados de demostración · no son cobros reales' : 'Pagos confirmados · MXN' }}</p></div><span class="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">Este mes: ${{ number_format($ingresosMes, 2) }}</span></div>
+            <div class="mb-3 flex items-start justify-between gap-3"><div><h2 class="font-semibold text-slate-900">Ingresos por suscripciones</h2><p class="mt-1 text-xs text-slate-500">{{ app()->environment('local') ? 'Pagos simulados de demostración · no son ingresos reales · MXN' : 'Pagos confirmados · MXN' }}</p></div><span class="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">Este mes: ${{ number_format($ingresosMes, 2) }}</span></div>
             @php
                 $maxIngreso = max(1, (float) $ingresosPorMes->max('total'));
             @endphp
@@ -98,7 +98,7 @@
         </article>
 
         <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2 sm:p-6">
-            <div class="mb-3"><h2 class="font-semibold text-slate-900">Nuevas suscripciones</h2><p class="mt-1 text-xs text-slate-500">Altas registradas por mes · últimos seis meses</p></div>
+            <div class="mb-3"><h2 class="font-semibold text-slate-900">Altas de suscripciones</h2><p class="mt-1 text-xs text-slate-500">Nuevas suscripciones registradas por mes · {{ app()->environment('local') ? 'incluye datos de demostración' : 'datos reales' }}</p></div>
             @php($maxSuscripciones = max(1, (int) $suscripcionesPorMes->max('total')))
             <div data-chart-root class="mt-5 grid h-52 grid-cols-6 items-end gap-4 sm:gap-7">
                 @foreach($suscripcionesPorMes as $mes)

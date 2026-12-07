@@ -87,8 +87,8 @@ Para desarrollo con recarga en caliente de Vite y servidor Laravel, también pue
 
 En la aplicación Laravel ([`routes/web.php`](../routes/web.php)) existen los siguientes perfiles y secciones:
 
-- **Público:** inicio (`/`) y solicitud de servicio (`/solicitar`), además del webhook de Mercado Pago (`/webhooks/mercadopago`).
-- **Onboarding del tenant:** configuración inicial (`/configuracion-inicial`) y vista previa de checkout simulado (`/configuracion-inicial/checkout-preview`).
+- **Público:** inicio (`/`), solicitud de servicio (`/solicitar`), contacto y aviso de privacidad. PayPal notifica pagos de suscripción mediante `/webhooks/paypal`.
+- **Onboarding del tenant:** configuración inicial (`/configuracion-inicial`) y checkout de suscripción con PayPal según el modo configurado.
 - **Superadministrador (`superadmin`):** panel global bajo `/superadmin` para dashboard, solicitudes, tenants, planes, suscripciones, módulos, usuarios, promociones, reportes, actividad y configuración.
 - **Roles del tenant:**
   - `admin`: administración completa del tenant, personal, reportes, compras, catálogo, sucursales/almacenes, transferencias, inventario y ventas.
@@ -169,7 +169,7 @@ npm test
 
 - La maqueta en `docs/multiverse-ferreterias` conserva estado en el navegador con datos ficticios y no debe usarse como sistema productivo.
 - Laravel y la maqueta React siguen siendo independientes (no comparten API ni almacenamiento).
-- La integración de cobros con Mercado Pago incluye flujo de simulación local para desarrollo; antes de pasar a producción deben configurarse credenciales reales, validaciones finales, auditoría y pruebas de extremo a extremo.
+- El checkout de suscripciones usa PayPal. La configuración local debe mantener `PAYPAL_MODE=sandbox` y usar credenciales de prueba; no se deben habilitar cobros reales para las pruebas escolares.
 
 ## Estructura relevante
 

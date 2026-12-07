@@ -18,25 +18,27 @@ class PagosSuscripcionDemoSeeder extends Seeder
 
         $suscripciones = SuscripcionTenant::query()
             ->whereIn('estado', ['activa', 'activo', 'prueba'])
+            ->whereNull('proveedor')
+            ->whereNull('suscripcion_externa_id')
             ->whereHas('tenant', fn ($query) => $query->whereIn('slug', [
                 'ferreteria-alfa',
                 'ferreteria-beta',
                 'grupo-ferretero-central',
             ]))
-            ->with('tenant:id,slug')
+            ->with(['tenant:id,slug', 'plan:id,precio,moneda'])
             ->get();
 
         foreach ($suscripciones as $suscripcion) {
             for ($mesesAtras = 5; $mesesAtras >= 0; $mesesAtras--) {
-                $fecha = Carbon::now()->startOfMonth()->subMonths($mesesAtras);
-                $referencia = sprintf('SIMULADO-%s-SUS%d-%s', mb_strtoupper($suscripcion->tenant->slug), $suscripcion->getKey(), $fecha->format('Ym'));
+                $fecha = Carbon::now()->startOfMonth()->subMonths($mesesAtras)->addDays(4);
+                $referencia = sprintf('DEMO-PAGO-%s-SUS%d-%s', mb_strtoupper($suscripcion->tenant->slug), $suscripcion->getKey(), $fecha->format('Ym'));
 
                 PagoSuscripcion::query()->updateOrCreate(
                     ['referencia_externa' => $referencia],
                     [
                         'suscripcion_id' => $suscripcion->getKey(),
-                        'monto' => 499.00,
-                        'moneda' => 'MXN',
+                        'monto' => (float) ($suscripcion->plan?->precio ?? 0) > 0 ? $suscripcion->plan->precio : 499.00,
+                        'moneda' => $suscripcion->plan?->moneda ?? 'MXN',
                         'estado' => 'pagado',
                         'origen' => 'simulado',
                         'registrado_por' => null,

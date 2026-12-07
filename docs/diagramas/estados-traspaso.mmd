@@ -1,0 +1,14 @@
+stateDiagram-v2
+    [*] --> solicitada
+    solicitada --> aprobada: administrador autoriza
+    solicitada --> rechazada: administrador rechaza
+    solicitada --> cancelada: solicitante cancela
+    aprobada --> en_transito: almacén origen despacha / descuenta stock
+    aprobada --> cancelada: cancelar antes del despacho
+    en_transito --> recibida_parcial: se recibe una parte
+    en_transito --> completada: se recibe todo
+    recibida_parcial --> recibida_parcial: recepción parcial adicional
+    recibida_parcial --> completada: se completa la recepción
+    rechazada --> [*]
+    cancelada --> [*]
+    completada --> [*]

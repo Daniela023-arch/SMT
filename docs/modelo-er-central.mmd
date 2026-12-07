@@ -1,0 +1,98 @@
+erDiagram
+    TIPOS_INVENTARIO ||--o{ TENANTS : clasifica
+    TIPOS_INVENTARIO ||--o{ SOLICITUDES_INVENTARIO : solicita
+    TENANTS ||--o{ SOLICITUDES_INVENTARIO : origina
+    TENANTS ||--o{ TENANT_USER_DIRECTORY : localiza
+    TENANTS ||--o{ SUSCRIPCIONES_TENANT : contrata
+    PLANES_SUSCRIPCION ||--o{ SUSCRIPCIONES_TENANT : define
+    SUSCRIPCIONES_TENANT ||--o{ PAGOS_SUSCRIPCION : registra
+    TENANTS ||--o{ MODULOS_TENANT : habilita
+    MODULOS ||--o{ MODULOS_TENANT : instancia
+    SUSCRIPCIONES_TENANT ||--o{ ASIGNACIONES_PROMOCION : recibe
+    PROMOCIONES_SUSCRIPCION ||--o{ ASIGNACIONES_PROMOCION : asigna
+    TENANTS {
+        bigint id PK
+        string nombre
+        string slug UK
+        string estado
+        string provisioning_status
+        string database_name
+        string database_username
+        text database_password_encrypted
+        bigint tipo_inventario_id FK
+    }
+    TENANT_USER_DIRECTORY {
+        bigint id PK
+        bigint tenant_id FK
+        bigint tenant_user_id
+        string email UK
+        boolean activo
+    }
+    TIPOS_INVENTARIO {
+        bigint id PK
+        string nombre UK
+    }
+    SOLICITUDES_INVENTARIO {
+        bigint id PK
+        bigint tenant_id FK
+        bigint tipo_inventario_id FK
+        string email_contacto
+        string estado
+    }
+    PLANES_SUSCRIPCION {
+        bigint id PK
+        string nombre
+        decimal precio
+        string periodicidad
+    }
+    SUSCRIPCIONES_TENANT {
+        bigint id PK
+        bigint tenant_id FK
+        bigint plan_id FK
+        string proveedor
+        string estado
+        datetime inicio_at
+        datetime periodo_fin
+    }
+    PAGOS_SUSCRIPCION {
+        bigint id PK
+        bigint suscripcion_id FK
+        decimal monto
+        string estado
+        string referencia_externa
+    }
+    MODULOS {
+        bigint id PK
+        string clave UK
+        string nombre
+    }
+    MODULOS_TENANT {
+        bigint id PK
+        bigint tenant_id FK
+        bigint modulo_id FK
+        boolean habilitado
+    }
+    PROMOCIONES_SUSCRIPCION {
+        bigint id PK
+        string codigo UK
+        string tipo
+        decimal valor
+    }
+    ASIGNACIONES_PROMOCION {
+        bigint id PK
+        bigint suscripcion_id FK
+        bigint promocion_id FK
+        string estado
+    }
+    CONFIGURACIONES_PLATAFORMA {
+        bigint id PK
+        string clave UK
+        json valor
+    }
+    EVENTOS_WEBHOOK {
+        bigint id PK
+        string proveedor
+        string evento_externo_id
+        string estado
+        json payload
+    }

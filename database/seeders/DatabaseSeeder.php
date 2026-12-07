@@ -31,8 +31,8 @@ class DatabaseSeeder extends Seeder
                 PagosSuscripcionDemoSeeder::class,
                 SolicitudesDemoSeeder::class,
                 PromocionesDemoSeeder::class,
-                UsuariosDemoSeeder::class,
                 RolesTenantSeeder::class,
+                UsuariosDemoSeeder::class,
             ]);
         } else {
             $this->call(RolesTenantSeeder::class);
