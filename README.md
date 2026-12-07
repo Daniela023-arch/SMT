@@ -2,6 +2,23 @@
 
 Sistema web para la operación de ferreterías con varios almacenes y sucursales. La aplicación principal está en la raíz del repositorio y usa Laravel 13, PHP 8.3+, Livewire 4 y PostgreSQL. La interfaz prototipo de React/TanStack Start se conserva por separado en `docs/multiverse-ferreterias`.
 
+## Arquitectura y funcionalidades
+
+MULTIVERSE es una aplicación Laravel para administrar ferreterías con varios usuarios, almacenes y sucursales. La interfaz web utiliza Blade, Livewire, Tailwind CSS y Vite; PostgreSQL almacena los datos y Docker Compose levanta la aplicación y el servicio de base de datos.
+
+La plataforma usa una base de datos central para administrar la plataforma y una base PostgreSQL independiente por tenant. Al aprobar un tenant nuevo, el sistema aprovisiona su base y su rol, ejecuta las migraciones iniciales y prepara el acceso. Todos los tenants comparten el mismo servicio PostgreSQL de Docker; no se crea un contenedor por negocio. La descripción técnica, los comandos y las precauciones para la migración están en [docs/database-per-tenant.md](docs/database-per-tenant.md).
+
+Módulos principales:
+
+- **Sitio público:** presenta el sistema y los planes, y permite enviar solicitudes.
+- **Superadministración:** administra tenants, usuarios de plataforma, módulos, planes, suscripciones, pagos y reportes globales.
+- **Administración del tenant:** gestiona personal, roles, permisos, sucursales, almacenes y configuración del negocio.
+- **Operación:** catálogo, categorías, marcas, inventario, movimientos, punto de venta, compras y transferencias.
+- **Reportes e importación:** consultas operativas y carga masiva de productos desde CSV.
+- **API de inventario:** consulta productos por SKU o código de barras respetando el tenant, almacén y permisos autorizados.
+
+Las interfaces incluyen ajustes responsive para pantallas de escritorio, tabletas y teléfonos. El servicio funciona en línea y requiere una conexión activa a internet para iniciar sesión y usar el sistema. Las solicitudes para cambiar de plan o periodicidad de suscripción se envían a [multiversgpt@gmail.com](mailto:multiversgpt@gmail.com).
+
 ## Inicio rápido con Docker
 
 Requisitos: Git y Docker Desktop con Docker Compose habilitado.
