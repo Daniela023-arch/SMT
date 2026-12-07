@@ -7,6 +7,7 @@ use App\Models\PlanSuscripcion;
 use App\Models\SolicitudInventario;
 use App\Services\ProvisionamientoTenantService;
 use Flux\Flux;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
@@ -27,9 +28,17 @@ class Solicitudes extends Component
 
     public string $motivoRechazo = '';
 
+    #[Locked]
     public ?string $passwordTemporal = null;
 
+    #[Locked]
     public ?string $credencialesEmail = null;
+
+    #[Locked]
+    public ?int $tenantCredentialId = null;
+
+    #[Locked]
+    public ?string $correoEstado = null;
 
     public function updatedAdminNombre(): void
     {
@@ -42,7 +51,7 @@ class Solicitudes extends Component
         $this->solicitudSeleccionada = $solicitudId;
         $this->adminNombre = $this->extraerResponsable($solicitud->observaciones) ?? '';
         $this->planId = PlanSuscripcion::query()->where('activo', true)->orderBy('precio')->value('id');
-        $this->reset('passwordTemporal', 'credencialesEmail', 'motivoRechazo');
+        $this->reset('passwordTemporal', 'credencialesEmail', 'tenantCredentialId', 'correoEstado', 'motivoRechazo');
     }
 
     public function aprobar(ProvisionamientoTenantService $service): void
@@ -65,7 +74,35 @@ class Solicitudes extends Component
 
         $this->passwordTemporal = $resultado['passwordTemporal'];
         $this->credencialesEmail = $resultado['administrador']->email;
-        Flux::toast(variant: 'success', text: 'Tenant creado. El administrador deberá personalizarlo y completar el pago para activarlo.');
+        $this->tenantCredentialId = (int) $resultado['tenant']->getKey();
+        $this->correoEstado = $resultado['correoEstado'];
+
+        Flux::toast(
+            variant: $this->correoEstado === 'enviado' ? 'success' : 'warning',
+            text: $this->correoEstado === 'enviado'
+                ? 'Tenant creado y correo de acceso enviado al administrador.'
+                : 'Tenant creado, pero el correo de acceso no pudo entregarse. Revisa el aviso y las credenciales de respaldo.',
+        );
+    }
+
+    public function reenviarCorreoAcceso(ProvisionamientoTenantService $service): void
+    {
+        abort_unless(
+            $this->tenantCredentialId !== null
+                && $this->passwordTemporal !== null
+                && $this->solicitudSeleccionada !== null,
+            403,
+        );
+
+        try {
+            $service->reenviarAccesoInicial($this->solicitudSeleccionada, $this->tenantCredentialId, $this->passwordTemporal);
+            $this->passwordTemporal = null;
+            $this->correoEstado = 'enviado';
+            Flux::toast(variant: 'success', text: 'Correo de acceso enviado al administrador.');
+        } catch (\Illuminate\Validation\ValidationException $exception) {
+            $this->addError('correo', $exception->errors()['correo'][0] ?? 'No se pudo enviar el correo.');
+            Flux::toast(variant: 'danger', text: 'No se pudo enviar el correo de acceso. Revisa el aviso.');
+        }
     }
 
     public function rechazar(ProvisionamientoTenantService $service): void

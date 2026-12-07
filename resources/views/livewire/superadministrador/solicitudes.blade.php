@@ -4,12 +4,25 @@
         <span class="rounded-full bg-amber-50 px-4 py-2 text-sm font-bold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">{{ $pendientes }} pendientes</span>
     </header>
 
-    @if($passwordTemporal && $credencialesEmail)
-        <section role="status" class="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100">
-            <h2 class="font-bold">Tenant creado y acceso preparado</h2>
-            <p class="mt-1 text-sm">Entrega estas credenciales iniciales al administrador. La contraseña solo se muestra en esta pantalla y se debe cambiar después del primer acceso.</p>
-            <div class="mt-4 grid gap-3 sm:grid-cols-2"><div class="rounded-xl bg-white/70 p-3 text-sm dark:bg-black/20"><span class="block text-xs opacity-70">Correo</span><strong>{{ $credencialesEmail }}</strong></div><div class="rounded-xl bg-white/70 p-3 text-sm dark:bg-black/20"><span class="block text-xs opacity-70">Contraseña temporal</span><strong class="font-mono">{{ $passwordTemporal }}</strong></div></div>
-            <button type="button" wire:click="$set('passwordTemporal', null)" class="mt-3 text-xs font-bold underline underline-offset-4">Ocultar credenciales</button>
+    @if($correoEstado)
+        @php($correoEnviado = $correoEstado === 'enviado')
+        <section role="status" @class(['rounded-2xl border p-5', 'border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100' => $correoEnviado, 'border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100' => ! $correoEnviado])>
+            <h2 class="font-bold">{{ $correoEnviado ? 'Tenant creado y correo enviado' : 'Tenant creado; falta entregar el acceso' }}</h2>
+            @if($correoEnviado)
+                <p class="mt-1 text-sm">Enviamos al administrador {{ $credencialesEmail }} sus credenciales. Al iniciar sesión, deberá cambiar su contraseña temporal.</p>
+            @elseif($correoEstado === 'aprovisionamiento_pendiente')
+                <p class="mt-1 text-sm">La base de datos del tenant todavía no está lista. No se envió un acceso que no podría iniciar sesión; reintenta el aprovisionamiento y vuelve a crear el acceso.</p>
+            @elseif($correoEstado === 'smtp_credenciales_incompletas')
+                <p class="mt-1 text-sm">SMTP ya está configurado, pero falta la contraseña de aplicación de Gmail en <code>MAIL_PASSWORD</code>. Agrégala al .env y usa “Reintentar envío”.</p>
+                <div class="mt-4 grid gap-3 sm:grid-cols-2"><div class="rounded-xl bg-white/70 p-3 text-sm dark:bg-black/20"><span class="block text-xs opacity-70">Correo</span><strong>{{ $credencialesEmail }}</strong></div><div class="rounded-xl bg-white/70 p-3 text-sm dark:bg-black/20"><span class="block text-xs opacity-70">Contraseña temporal</span><strong class="font-mono">{{ $passwordTemporal }}</strong></div></div>
+                <button type="button" wire:click="reenviarCorreoAcceso" class="mt-3 rounded-lg bg-amber-800 px-3 py-2 text-xs font-bold text-white disabled:opacity-50" wire:loading.attr="disabled">Reintentar envío</button>
+                @error('correo')<p class="mt-2 text-xs font-semibold text-red-700">{{ $message }}</p>@enderror
+            @else
+                <p class="mt-1 text-sm">La solicitud quedó aprobada, pero no se entregó el correo. Revisa el mensaje de abajo, completa la configuración SMTP y pulsa “Reintentar envío”. La contraseña debe cambiarse al primer ingreso.</p>
+                <div class="mt-4 grid gap-3 sm:grid-cols-2"><div class="rounded-xl bg-white/70 p-3 text-sm dark:bg-black/20"><span class="block text-xs opacity-70">Correo</span><strong>{{ $credencialesEmail }}</strong></div><div class="rounded-xl bg-white/70 p-3 text-sm dark:bg-black/20"><span class="block text-xs opacity-70">Contraseña temporal</span><strong class="font-mono">{{ $passwordTemporal }}</strong></div></div>
+                <div class="mt-3 flex flex-wrap items-center gap-4"><button type="button" wire:click="reenviarCorreoAcceso" class="rounded-lg bg-amber-800 px-3 py-2 text-xs font-bold text-white disabled:opacity-50" wire:loading.attr="disabled">Reintentar envío</button><button type="button" wire:click="$set('passwordTemporal', null)" class="text-xs font-bold underline underline-offset-4">Ocultar contraseña temporal</button></div>
+                @error('correo')<p class="mt-2 text-xs font-semibold text-red-700">{{ $message }}</p>@enderror
+            @endif
         </section>
     @endif
 

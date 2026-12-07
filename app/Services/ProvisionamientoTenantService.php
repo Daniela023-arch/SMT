@@ -11,9 +11,13 @@ use App\Models\SolicitudInventario;
 use App\Models\SuscripcionTenant;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Mail\TenantAccessCredentialsMail;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class ProvisionamientoTenantService
 {
@@ -24,7 +28,7 @@ class ProvisionamientoTenantService
         array $modulos,
         int $actorId,
     ): array {
-        return DB::transaction(function () use ($solicitudId, $planId, $adminNombre, $modulos, $actorId): array {
+        $resultado = DB::transaction(function () use ($solicitudId, $planId, $adminNombre, $modulos, $actorId): array {
             $solicitud = SolicitudInventario::query()->lockForUpdate()->findOrFail($solicitudId);
 
             if ($solicitud->estado !== 'pendiente' || $solicitud->tenant_id !== null) {
@@ -111,6 +115,112 @@ class ProvisionamientoTenantService
 
             return compact('tenant', 'administrador', 'plan', 'passwordTemporal');
         });
+
+        // The database provisioning hook runs after the surrounding approval
+        // transaction commits, so refresh the central row before checking it.
+        $resultado['tenant'] = Tenant::on('central')->find($resultado['tenant']->getKey()) ?? $resultado['tenant'];
+
+        if ($resultado['tenant']->provisioning_status !== 'ready') {
+            $resultado['correoEstado'] = 'aprovisionamiento_pendiente';
+
+            return $resultado;
+        }
+
+        // The local default mail transport is "log". Never write temporary
+        // passwords to application logs; require a real configured transport.
+        if (in_array(config('mail.default'), ['log', 'array'], true)) {
+            $resultado['correoEstado'] = 'smtp_no_configurado';
+
+            return $resultado;
+        }
+
+        if (config('mail.default') === 'smtp'
+            && (blank(config('mail.mailers.smtp.username')) || blank(config('mail.mailers.smtp.password')))) {
+            $resultado['correoEstado'] = 'smtp_credenciales_incompletas';
+
+            return $resultado;
+        }
+
+        try {
+            Mail::to($resultado['administrador']->email)->send(new TenantAccessCredentialsMail(
+                tenantName: $resultado['tenant']->nombre,
+                adminName: $resultado['administrador']->name,
+                email: $resultado['administrador']->email,
+                temporaryPassword: $resultado['passwordTemporal'],
+                loginUrl: route('login'),
+            ));
+
+            $resultado['correoEstado'] = 'enviado';
+            $resultado['passwordTemporal'] = null;
+        } catch (Throwable $exception) {
+            Log::error('No se pudo enviar el acceso inicial por correo.', [
+                'tenant_id' => $resultado['tenant']->getKey(),
+                'exception_class' => $exception::class,
+            ]);
+            $resultado['correoEstado'] = 'fallido';
+        }
+
+        return $resultado;
+    }
+
+    public function reenviarAccesoInicial(int $solicitudId, int $tenantId, string $passwordTemporal): void
+    {
+        if (in_array(config('mail.default'), ['log', 'array'], true)
+            || (config('mail.default') === 'smtp'
+                && (blank(config('mail.mailers.smtp.username')) || blank(config('mail.mailers.smtp.password'))))) {
+            throw ValidationException::withMessages([
+                'correo' => 'Agrega la contraseña de aplicación de Gmail en MAIL_PASSWORD y limpia la configuración antes de reenviar.',
+            ]);
+        }
+
+        $solicitud = SolicitudInventario::query()
+            ->where('estado', 'aprobada')
+            ->whereNotNull('tenant_id')
+            ->findOrFail($solicitudId);
+        if ((int) $solicitud->tenant_id !== $tenantId) {
+            throw ValidationException::withMessages([
+                'correo' => 'La solicitud seleccionada no corresponde al acceso pendiente.',
+            ]);
+        }
+        $tenant = Tenant::on('central')->findOrFail($solicitud->tenant_id);
+
+        if ($tenant->provisioning_status !== 'ready') {
+            throw ValidationException::withMessages([
+                'correo' => 'La base de datos del tenant todavía no está lista.',
+            ]);
+        }
+
+        $administrador = User::on('central')
+            ->where('tenant_id', $tenant->getKey())
+            ->whereRaw('lower(email) = ?', [Str::lower($solicitud->email_contacto)])
+            ->first();
+
+        if ($administrador === null
+            || ! $administrador->debe_cambiar_password
+            || ! \Illuminate\Support\Facades\Hash::check($passwordTemporal, $administrador->getAuthPassword())) {
+            throw ValidationException::withMessages([
+                'correo' => 'La contraseña temporal ya no está vigente. Genera un nuevo acceso desde la administración de usuarios.',
+            ]);
+        }
+
+        try {
+            Mail::to($administrador->email)->send(new TenantAccessCredentialsMail(
+                tenantName: $tenant->nombre,
+                adminName: $administrador->name,
+                email: $administrador->email,
+                temporaryPassword: $passwordTemporal,
+                loginUrl: route('login'),
+            ));
+        } catch (Throwable $exception) {
+            Log::error('No se pudo reenviar el acceso inicial por correo.', [
+                'tenant_id' => $tenant->getKey(),
+                'exception_class' => $exception::class,
+            ]);
+
+            throw ValidationException::withMessages([
+                'correo' => 'No se pudo conectar con el servidor de correo. Revisa SMTP e inténtalo de nuevo.',
+            ]);
+        }
     }
 
     public function rechazarSolicitud(int $solicitudId, string $motivo, int $actorId): SolicitudInventario
