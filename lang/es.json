@@ -1,0 +1,23 @@
+{
+    "Welcome": "Bienvenido",
+    "Settings": "Configuración",
+    "Log out": "Cerrar sesión",
+    "Dashboard": "Inicio",
+    "Search": "Buscar",
+    "Repository": "Repositorio",
+    "Documentation": "Documentación",
+    "Platform": "Plataforma",
+    "Profile updated.": "Perfil actualizado.",
+    "Password updated.": "Contraseña actualizada.",
+    "A new verification link has been sent to your email address.": "Se envió un nuevo enlace de verificación a tu correo electrónico.",
+    "Email verification": "Verificación de correo electrónico",
+    "Please verify your email address by clicking on the link we just emailed to you.": "Verifica tu correo electrónico mediante el enlace que te enviamos.",
+    "A new verification link has been sent to the email address you provided during registration.": "Se envió un nuevo enlace de verificación al correo que proporcionaste.",
+    "Resend verification email": "Reenviar correo de verificación",
+    "Showing": "Mostrando",
+    "to": "a",
+    "of": "de",
+    "results": "resultados",
+    "Previous": "Anterior",
+    "Next": "Siguiente"
+}

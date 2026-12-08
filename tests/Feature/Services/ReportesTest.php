@@ -7,6 +7,8 @@ use App\Models\Venta;
 use App\Services\InventarioService;
 use Livewire\Livewire;
 
+beforeEach(function (): void { (require database_path('migrations/tenant/2026_12_07_000001_create_caja_turnos_and_requests.php'))->up(); });
+
 it('compara los reportes operativos con registros del tenant y excluye a otro negocio', function (): void {
     $tenant = $this->serviceTenant('Ferreteria');
     $admin = $this->serviceRoleUser($tenant, 'admin');
@@ -73,4 +75,20 @@ it('compara los reportes operativos con registros del tenant y excluye a otro ne
         ->assertSee('$10.00 MXN')
         ->assertSee('$12.00 MXN')
         ->assertSee('$30.00 MXN');
+
+    Livewire::actingAs($admin)->test(Reportes::class)
+        ->set('productoFiltro', (string) $product->id)
+        ->set('vendedorFiltro', (string) $admin->id)
+        ->set('tipoMovimientoFiltro', 'entradas')
+        ->call('aplicarFiltros')
+        ->assertHasNoErrors()
+        ->assertViewHas('movimientos', fn ($movimientos) => $movimientos->isNotEmpty() && $movimientos->every(fn ($m) => str_starts_with($m->tipo, 'entrada')))
+        ->assertSee('V-LOCAL-REPORT');
+
+    Livewire::actingAs($admin)->test(Reportes::class)
+        ->set('tipoMovimientoFiltro', 'salidas')
+        ->call('aplicarFiltros')
+        ->assertHasNoErrors()
+        ->assertViewHas('movimientos', fn ($movimientos) => $movimientos->isEmpty());
+
 });
