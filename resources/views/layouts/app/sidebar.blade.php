@@ -36,7 +36,7 @@
             $navItems[] = ['route' => 'ventas.index', 'parameters' => ['establecimiento' => $puntoVentaAsignado->establecimiento_id, 'almacen' => $puntoVentaAsignado->id], 'label' => 'Punto de venta', 'icon' => 'shopping-cart'];
         }
     } else {
-        $navItems[] = ['route' => 'dashboard', 'label' => $isAdmin ? 'Mi tenant' : 'Inicio', 'icon' => 'layout-grid'];
+        $navItems[] = ['route' => 'dashboard', 'label' => $isAdmin ? 'Mi negocio' : 'Inicio', 'icon' => 'layout-grid'];
     }
     if ($isAdmin || $isGerente) {
         $navItems[] = ['route' => 'tenant.usuarios', 'label' => 'Personal', 'icon' => 'users'];

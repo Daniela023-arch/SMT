@@ -85,7 +85,7 @@
                             ['id' => 'reports',    'label' => 'Reportes',      'route' => 'superadmin.reports',    'icon' => 'bar-chart-2'],
                         ],
                         $role === 'admin' => [
-                            ['id' => 'dashboard', 'label' => 'Mi tenant',  'route' => 'admin.dashboard', 'icon' => 'layout-grid'],
+                            ['id' => 'dashboard', 'label' => 'Mi negocio',  'route' => 'admin.dashboard', 'icon' => 'layout-grid'],
                             ['id' => 'users',     'label' => 'Usuarios',   'route' => 'admin.users',     'icon' => 'users'],
                             ['id' => 'catalog',   'label' => 'Catálogo',   'route' => 'admin.catalog',   'icon' => 'package'],
                             ['id' => 'reports',   'label' => 'Reportes',   'route' => 'admin.reports',   'icon' => 'bar-chart-2'],
