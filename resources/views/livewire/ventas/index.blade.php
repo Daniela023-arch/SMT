@@ -115,7 +115,7 @@
                                     @if($productoAgregado->especificacion_medida)<span class="mt-0.5 block truncate text-xs text-slate-500 dark:text-slate-400">{{ $productoAgregado->especificacion_medida }}</span>@endif
                                     <div class="mt-2 flex flex-wrap items-end justify-between gap-2">
                                         @if ($productoAgregado->requiere_serie)
-                                            <span class="text-xs font-semibold text-emerald-700 dark:text-emerald-300">Cantidad: {{ $articulo['cantidad'] }} {{ $productoAgregado->unidad_medida }}</span>
+                                            <span class="text-xs font-semibold text-emerald-700 dark:text-emerald-300">Cantidad: {{ $articulo['cantidad'] }}</span>
                                         @else
                                             <label class="block text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                                                 Cantidad <span class="sr-only">de {{ $productoAgregado->nombre }}</span>
@@ -128,7 +128,6 @@
                                                         @endif
                                                         wire:model.live.debounce.300ms="lineas.{{ $articulo['indice'] }}.cantidad"
                                                         class="w-24 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white" />
-                                                    <span>{{ $productoAgregado->unidad_medida }}</span>
                                                 </span>
                                             </label>
                                         @endif
