@@ -79,7 +79,7 @@
             <p class="report-print-kicker">Reporte administrativo</p>
             <h1 class="report-print-title">Reporte operativo</h1>
             <p class="report-print-meta">Periodo: {{ \Illuminate\Support\Carbon::parse($desdeReporte)->format('d/m/Y') }} – {{ \Illuminate\Support\Carbon::parse($hastaReporte)->format('d/m/Y') }}</p>
-            <p class="report-print-meta">{{ $almacenSeleccionado ? $almacenSeleccionado->establecimiento?->nombre.' · '.$almacenSeleccionado->nombre : 'Todos los almacenes permitidos' }} · Generado {{ now()->format('d/m/Y H:i') }}</p>
+            <p class="report-print-meta">{{ $almacenSeleccionado ? $almacenSeleccionado->establecimiento?->nombre.' · '.$almacenSeleccionado->nombre : 'Todos los almacenes permitidos' }} · {{ $resumenFiltros ?: 'Todas las operaciones' }} · Generado {{ now()->format('d/m/Y H:i') }}</p>
         </div>
     </div>
     <header class="report-screen-header flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -97,7 +97,7 @@
     </header>
 
     <form wire:submit="aplicarFiltros" class="no-print rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div class="grid gap-4 sm:grid-cols-3 sm:items-end">
+        <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4 sm:items-end">
             <label class="text-sm font-semibold text-slate-700 dark:text-slate-200">Desde
                 <input type="date" wire:model="desdeFiltro" max="{{ now()->toDateString() }}" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white">
                 @error('desdeFiltro')<span class="mt-1 block text-xs text-rose-600">{{ $message }}</span>@enderror
@@ -112,8 +112,29 @@
                     @foreach($almacenes as $almacen)<option value="{{ $almacen->id }}">{{ $almacen->establecimiento?->nombre }} · {{ $almacen->nombre }}</option>@endforeach
                 </select>
             </label>
+            <label class="text-sm font-semibold text-slate-700 dark:text-slate-200">Categoría de producto
+                <select wire:model="categoriaFiltro" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"><option value="">Todas las categorías</option>@foreach($categorias as $categoria)<option value="{{ $categoria->id }}">{{ $categoria->nombre }}</option>@endforeach</select>
+            </label>
+            <label class="text-sm font-semibold text-slate-700 dark:text-slate-200">Proveedor
+                <select wire:model="proveedorFiltro" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"><option value="">Todos los proveedores</option>@foreach($proveedores as $proveedor)<option value="{{ $proveedor->id }}">{{ $proveedor->nombre }}</option>@endforeach</select>
+            </label>
+            <label class="text-sm font-semibold text-slate-700 dark:text-slate-200">Forma de pago
+                <select wire:model="metodoPagoFiltro" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"><option value="">Todas las formas de pago</option><option value="efectivo">Efectivo</option><option value="tarjeta">Tarjeta</option><option value="transferencia">Transferencia</option><option value="otro">Otro</option></select>
+            </label>
+            <label class="text-sm font-semibold text-slate-700 dark:text-slate-200">Folio
+                <input type="search" wire:model="folioFiltro" maxlength="80" placeholder="Buscar folio de venta o compra" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
+            </label>
+            <label class="text-sm font-semibold text-slate-700 dark:text-slate-200">Estado de venta
+                <select wire:model="estadoVentaFiltro" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"><option value="todas">Ventas y cancelaciones</option><option value="confirmada">Solo ventas confirmadas</option><option value="cancelada">Solo cancelaciones</option></select>
+            </label>
         </div>
+        <p class="mt-3 text-xs leading-5 text-slate-500 dark:text-slate-400">La fecha de compra usa el día de recepción. Categoría filtra operaciones que incluyan esos productos; proveedor solo afecta compras y forma de pago, ventas. Las cancelaciones no cuentan como ingresos.</p>
         @error('almacenFiltro')<p class="mt-3 text-sm text-rose-600">{{ $message }}</p>@enderror
+        @error('categoriaFiltro')<p class="mt-3 text-sm text-rose-600">{{ $message }}</p>@enderror
+        @error('proveedorFiltro')<p class="mt-3 text-sm text-rose-600">{{ $message }}</p>@enderror
+        @error('metodoPagoFiltro')<p class="mt-3 text-sm text-rose-600">{{ $message }}</p>@enderror
+        @error('folioFiltro')<p class="mt-3 text-sm text-rose-600">{{ $message }}</p>@enderror
+        @error('estadoVentaFiltro')<p class="mt-3 text-sm text-rose-600">{{ $message }}</p>@enderror
         @error('rango')<p class="mt-3 text-sm text-rose-600">{{ $message }}</p>@enderror
         <div class="mt-4 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
             <button type="button" wire:click="limpiarFiltros" wire:loading.attr="disabled" wire:target="limpiarFiltros,aplicarFiltros" class="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">Restablecer</button>
@@ -126,6 +147,7 @@
             <p class="mt-3 text-right text-xs font-medium text-amber-700 dark:text-amber-300">Hay cambios sin aplicar. El reporte todavía muestra los filtros anteriores.</p>
         @else
             <p class="mt-3 text-right text-xs text-slate-500 dark:text-slate-400">Mostrando {{ \Illuminate\Support\Carbon::parse($desde)->format('d/m/Y') }} – {{ \Illuminate\Support\Carbon::parse($hasta)->format('d/m/Y') }} · {{ $almacenSeleccionado ? $almacenSeleccionado->establecimiento?->nombre.' · '.$almacenSeleccionado->nombre : 'Todos los almacenes asignados' }}</p>
+            @if($resumenFiltros !== '')<p class="mt-1 text-right text-xs text-slate-500 dark:text-slate-400">{{ $resumenFiltros }}</p>@endif
         @endif
     </form>
 
@@ -136,6 +158,7 @@
     <section class="report-summary grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         @if($verVentas)
             <article class="report-card report-kpi rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"><p class="text-sm font-medium text-slate-500 dark:text-slate-400">Ventas confirmadas</p><p class="mt-2 text-2xl font-bold text-slate-950 dark:text-white">{{ $numeroVentas }}</p><p class="mt-1 text-sm font-semibold text-slate-700 dark:text-slate-200">${{ number_format($totalVentas, 2) }} MXN</p></article>
+            <article class="report-card report-kpi rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"><p class="text-sm font-medium text-slate-500 dark:text-slate-400">Cancelaciones</p><p class="mt-2 text-2xl font-bold text-rose-700 dark:text-rose-300">{{ $numeroCancelaciones }}</p><p class="mt-1 text-sm font-semibold text-slate-700 dark:text-slate-200">${{ number_format($totalCancelaciones, 2) }} MXN cancelados</p></article>
             <article class="report-card report-kpi report-kpi-profit rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"><p class="text-sm font-medium text-slate-500 dark:text-slate-400">Utilidad bruta estimada</p><p class="mt-2 text-2xl font-bold {{ $utilidadBruta >= 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300' }}">${{ number_format($utilidadBruta, 2) }} MXN</p><p class="mt-1 text-xs text-slate-500 dark:text-slate-400">En ventas con costo histórico registrado</p></article>
         @endif
         @if($verAlmacen)
@@ -208,8 +231,8 @@
 
     @if($verVentas)
         <section class="report-card report-page-break overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <div class="border-b border-slate-200 px-5 py-4 dark:border-slate-800"><h2 class="font-bold text-slate-950 dark:text-white">Ventas del periodo</h2><p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Hasta 10 ventas confirmadas más recientes.</p></div>
-            <div class="report-table-wrap overflow-x-auto"><table class="min-w-full divide-y divide-slate-200 text-left text-sm dark:divide-slate-800"><thead class="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-950 dark:text-slate-400"><tr><th class="px-5 py-3">Fecha</th><th class="px-5 py-3">Folio</th><th class="px-5 py-3">Sucursal / almacén</th><th class="px-5 py-3">Atendió</th><th class="px-5 py-3 text-right">Total</th></tr></thead><tbody class="divide-y divide-slate-100 dark:divide-slate-800">@forelse($ventas as $venta)<tr><td class="whitespace-nowrap px-5 py-3">{{ $venta->created_at?->format('d/m/Y H:i') }}</td><td class="px-5 py-3 font-semibold">{{ $venta->folio }}</td><td class="px-5 py-3">{{ $venta->establecimiento?->nombre }} · {{ $venta->almacen?->nombre }}</td><td class="px-5 py-3">{{ $venta->usuario?->name ?? 'Usuario eliminado' }}</td><td class="whitespace-nowrap px-5 py-3 text-right font-semibold">${{ number_format((float) $venta->total, 2) }}</td></tr>@empty<tr><td colspan="5" class="px-5 py-8 text-center text-slate-500">No hubo ventas confirmadas en este periodo.</td></tr>@endforelse</tbody></table></div>
+            <div class="border-b border-slate-200 px-5 py-4 dark:border-slate-800"><h2 class="font-bold text-slate-950 dark:text-white">Operaciones de venta</h2><p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Hasta 10 operaciones más recientes; las cancelaciones no se cuentan como ingresos.</p></div>
+            <div class="report-table-wrap overflow-x-auto"><table class="min-w-full divide-y divide-slate-200 text-left text-sm dark:divide-slate-800"><thead class="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-950 dark:text-slate-400"><tr><th class="px-5 py-3">Fecha</th><th class="px-5 py-3">Folio</th><th class="px-5 py-3">Estado</th><th class="px-5 py-3">Sucursal / almacén</th><th class="px-5 py-3">Atendió</th><th class="px-5 py-3 text-right">Total</th></tr></thead><tbody class="divide-y divide-slate-100 dark:divide-slate-800">@forelse($ventas as $venta)<tr><td class="whitespace-nowrap px-5 py-3">{{ $venta->created_at?->format('d/m/Y H:i') }}</td><td class="px-5 py-3 font-semibold">{{ $venta->folio }}</td><td class="px-5 py-3"><span @class(['rounded-full px-2.5 py-1 text-xs font-semibold', 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' => $venta->estado === 'confirmada', 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200' => $venta->estado === 'cancelada'])>{{ $venta->estado === 'confirmada' ? 'Confirmada' : 'Cancelada' }}</span></td><td class="px-5 py-3">{{ $venta->establecimiento?->nombre }} · {{ $venta->almacen?->nombre }}</td><td class="px-5 py-3">{{ $venta->usuario?->name ?? 'Usuario eliminado' }}</td><td class="whitespace-nowrap px-5 py-3 text-right font-semibold">${{ number_format((float) $venta->total, 2) }}</td></tr>@empty<tr><td colspan="6" class="px-5 py-8 text-center text-slate-500">No hay operaciones con estos filtros.</td></tr>@endforelse</tbody></table></div>
         </section>
     @endif
 

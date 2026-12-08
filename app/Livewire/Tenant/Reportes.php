@@ -3,14 +3,17 @@
 namespace App\Livewire\Tenant;
 
 use App\Models\Almacen;
+use App\Models\Categoria;
 use App\Models\Compra;
 use App\Models\SolicitudCierreCaja;
+use App\Models\Proveedor;
 use App\Models\DetalleVenta;
 use App\Models\Existencia;
 use App\Models\StockMovimiento;
 use App\Models\Venta;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
@@ -23,6 +26,16 @@ class Reportes extends Component
     public string $desdeFiltro = '';
     public string $hastaFiltro = '';
     public string $almacenFiltro = '';
+    public string $categoriaId = '';
+    public string $categoriaFiltro = '';
+    public string $proveedorId = '';
+    public string $proveedorFiltro = '';
+    public string $metodoPago = '';
+    public string $metodoPagoFiltro = '';
+    public string $folio = '';
+    public string $folioFiltro = '';
+    public string $estadoVenta = 'todas';
+    public string $estadoVentaFiltro = 'todas';
 
     public function mount(): void
     {
@@ -36,14 +49,25 @@ class Reportes extends Component
     public function aplicarFiltros(): void
     {
         $this->autorizar();
+        $tenantId = (int) auth()->user()->tenant_id;
         $datos = Validator::make([
             'desdeFiltro' => $this->desdeFiltro,
             'hastaFiltro' => $this->hastaFiltro,
             'almacenFiltro' => $this->almacenFiltro,
+            'categoriaFiltro' => $this->categoriaFiltro,
+            'proveedorFiltro' => $this->proveedorFiltro,
+            'metodoPagoFiltro' => $this->metodoPagoFiltro,
+            'folioFiltro' => $this->folioFiltro,
+            'estadoVentaFiltro' => $this->estadoVentaFiltro,
         ], [
             'desdeFiltro' => ['required', 'date', 'before_or_equal:today'],
             'hastaFiltro' => ['required', 'date', 'after_or_equal:desdeFiltro', 'before_or_equal:today'],
             'almacenFiltro' => ['nullable', 'integer', 'min:1'],
+            'categoriaFiltro' => ['nullable', 'integer', Rule::exists('categorias', 'id')->where('tenant_id', $tenantId)],
+            'proveedorFiltro' => ['nullable', 'integer', Rule::exists('proveedores', 'id')->where('tenant_id', $tenantId)->whereNull('deleted_at')],
+            'metodoPagoFiltro' => ['nullable', Rule::in(['efectivo', 'tarjeta', 'transferencia', 'otro'])],
+            'folioFiltro' => ['nullable', 'string', 'max:80'],
+            'estadoVentaFiltro' => ['required', 'in:todas,confirmada,cancelada'],
         ])->validate();
 
         if (filled($datos['almacenFiltro'] ?? null)) {
@@ -53,8 +77,12 @@ class Reportes extends Component
         $this->desde = $datos['desdeFiltro'];
         $this->hasta = $datos['hastaFiltro'];
         $this->almacenId = (string) ($datos['almacenFiltro'] ?? '');
-        $this->resetValidation('rango');
-        $this->resetValidation('almacenFiltro');
+        $this->categoriaId = (string) ($datos['categoriaFiltro'] ?? '');
+        $this->proveedorId = (string) ($datos['proveedorFiltro'] ?? '');
+        $this->metodoPago = (string) ($datos['metodoPagoFiltro'] ?? '');
+        $this->folio = trim((string) ($datos['folioFiltro'] ?? ''));
+        $this->estadoVenta = $datos['estadoVentaFiltro'];
+        $this->resetValidation();
     }
 
     public function limpiarFiltros(): void
@@ -65,6 +93,16 @@ class Reportes extends Component
         $this->desdeFiltro = $this->desde;
         $this->hastaFiltro = $this->hasta;
         $this->almacenFiltro = '';
+        $this->categoriaId = '';
+        $this->categoriaFiltro = '';
+        $this->proveedorId = '';
+        $this->proveedorFiltro = '';
+        $this->metodoPago = '';
+        $this->metodoPagoFiltro = '';
+        $this->folio = '';
+        $this->folioFiltro = '';
+        $this->estadoVenta = 'todas';
+        $this->estadoVentaFiltro = 'todas';
         $this->resetValidation();
     }
 
@@ -72,7 +110,12 @@ class Reportes extends Component
     {
         return $this->desdeFiltro !== $this->desde
             || $this->hastaFiltro !== $this->hasta
-            || $this->almacenFiltro !== $this->almacenId;
+            || $this->almacenFiltro !== $this->almacenId
+            || $this->categoriaFiltro !== $this->categoriaId
+            || $this->proveedorFiltro !== $this->proveedorId
+            || $this->metodoPagoFiltro !== $this->metodoPago
+            || trim($this->folioFiltro) !== $this->folio
+            || $this->estadoVentaFiltro !== $this->estadoVenta;
     }
 
     public function updatedDesde(): void { $this->validarRango(); }
@@ -147,7 +190,7 @@ class Reportes extends Component
         if ($this->almacenId !== '') $warehouseQuery->whereKey($this->almacenId);
         $warehouseIds = $warehouseQuery->pluck('id');
 
-        $ventasQuery = Venta::query()->where('tenant_id', $tenantId)->where('estado', 'confirmada')
+        $ventasQuery = Venta::query()->where('tenant_id', $tenantId)
             ->whereDate('created_at', '>=', $desdeReporte)->whereDate('created_at', '<=', $hastaReporte);
         $comprasQuery = Compra::query()->where('tenant_id', $tenantId)
             ->whereDate('fecha_compra', '>=', $desdeReporte)->whereDate('fecha_compra', '<=', $hastaReporte);
@@ -165,14 +208,30 @@ class Reportes extends Component
             $comprasQuery->where('almacen_id', $this->almacenId);
             $movimientosQuery->where(fn ($query) => $query->where('almacen_origen_id', $this->almacenId)->orWhere('almacen_destino_id', $this->almacenId));
         }
-
-        $ventas = $verVentas ? (clone $ventasQuery)->with(['usuario:id,name', 'almacen:id,nombre', 'establecimiento:id,nombre'])->latest('created_at')->limit(10)->get() : collect();
+        if ($this->categoriaId !== '') {
+            $categoriaId = (int) $this->categoriaId;
+            $ventasQuery->whereHas('detallesVenta.producto', fn ($query) => $query->where('productos.tenant_id', $tenantId)->where('productos.categoria_id', $categoriaId));
+            $comprasQuery->whereHas('detalles.producto', fn ($query) => $query->where('productos.tenant_id', $tenantId)->where('productos.categoria_id', $categoriaId));
+            $movimientosQuery->whereHas('producto', fn ($query) => $query->where('productos.tenant_id', $tenantId)->where('productos.categoria_id', $categoriaId));
+        }
+        if ($this->proveedorId !== '') $comprasQuery->where('proveedor_id', (int) $this->proveedorId);
+        if ($this->metodoPago !== '') $ventasQuery->whereHas('pagos', fn ($query) => $query->where('pagos.tenant_id', $tenantId)->where('pagos.estado', 'pagado')->where('pagos.metodo', $this->metodoPago));
+        if ($this->folio !== '') {
+            $folio = '%'.mb_strtolower($this->folio).'%';
+            $ventasQuery->whereRaw('LOWER(folio) LIKE ?', [$folio]);
+            $comprasQuery->whereRaw('LOWER(folio) LIKE ?', [$folio]);
+        }
+        $ventasConfirmadasQuery = (clone $ventasQuery)->where('ventas.estado', 'confirmada');
+        $operacionesVentaQuery = (clone $ventasQuery)->whereIn('ventas.estado', ['confirmada', 'cancelada']);
+        if ($this->estadoVenta !== 'todas') $operacionesVentaQuery->where('ventas.estado', $this->estadoVenta);
+        $cancelacionesQuery = (clone $operacionesVentaQuery)->where('ventas.estado', 'cancelada');
+        $ventas = $verVentas ? (clone $operacionesVentaQuery)->with(['usuario:id,name', 'almacen:id,nombre', 'establecimiento:id,nombre'])->latest('created_at')->limit(10)->get() : collect();
         $compras = $verAlmacen ? (clone $comprasQuery)->with(['proveedor:id,nombre', 'almacen:id,nombre', 'usuario:id,name'])->latest('fecha_compra')->limit(10)->get() : collect();
         $movimientos = $verAlmacen ? (clone $movimientosQuery)->with(['producto:id,nombre,sku', 'usuario:id,name', 'almacenOrigen:id,nombre', 'almacenDestino:id,nombre'])->latest('created_at')->limit(12)->get() : collect();
 
         $detallesVentaQuery = DetalleVenta::query()->where('tenant_id', $tenantId)
-            ->whereHas('venta', function ($query) use ($ventasQuery): void {
-                $query->whereIn('id', (clone $ventasQuery)->select('id'));
+            ->whereHas('venta', function ($query) use ($ventasConfirmadasQuery): void {
+                $query->whereIn('id', (clone $ventasConfirmadasQuery)->select('ventas.id'));
             });
         $detallesConCosto = $verVentas ? (clone $detallesVentaQuery)->whereNotNull('costo_unitario')->get(['cantidad', 'precio_unitario', 'costo_unitario', 'total']) : collect();
         $lineasSinCosto = $verVentas ? (clone $detallesVentaQuery)->whereNull('costo_unitario')->count() : 0;
@@ -184,7 +243,7 @@ class Reportes extends Component
         $comprasPeriodoSql = $this->periodoSql('fecha_compra');
         $utilidadPeriodoSql = $this->periodoSql('v.created_at');
         $ventasPorMes = $verVentas
-            ? (clone $ventasQuery)->selectRaw("{$ventasPeriodoSql} as periodo, SUM(total) as importe")
+            ? (clone $ventasQuery)->where("ventas.estado", "confirmada")->selectRaw("{$ventasPeriodoSql} as periodo, SUM(total) as importe")
                 ->groupByRaw($ventasPeriodoSql)->orderBy('periodo')->get()->keyBy('periodo')
             : collect();
         $comprasPorMes = $verAlmacen
@@ -198,7 +257,8 @@ class Reportes extends Component
                     $join->on('v.id', '=', 'dv.venta_id')->on('v.tenant_id', '=', 'dv.tenant_id');
                 })
                 ->where('dv.tenant_id', $tenantId)->where('v.tenant_id', $tenantId)->where('v.estado', 'confirmada')
-                ->whereDate('v.created_at', '>=', $desdeReporte)->whereDate('v.created_at', '<=', $hastaReporte);
+                ->whereDate('v.created_at', '>=', $desdeReporte)->whereDate('v.created_at', '<=', $hastaReporte)
+                ->whereIn('v.id', (clone $ventasQuery)->where('ventas.estado', 'confirmada')->select('ventas.id'));
             if (! $esAdmin) {
                 $utilidadPorMesQuery->whereIn('v.establecimiento_id', DB::table('usuario_establecimiento')->where('tenant_id', $tenantId)->where('usuario_id', $user->id)->select('establecimiento_id'));
             }
@@ -236,6 +296,18 @@ class Reportes extends Component
             ->whereHas('turno', fn ($query) => $query->whereIn('almacen_id', $warehouseIds))
             ->with(['turno.usuario:id,name', 'turno.almacen:id,nombre', 'revisor:id,name'])->latest('solicitada_at')->first() : null;
 
+        $categorias = Categoria::query()->where('tenant_id', $tenantId)->orderBy('nombre')->get(['id', 'nombre']);
+        $proveedores = Proveedor::query()->where('tenant_id', $tenantId)->orderBy('nombre')->get(['id', 'nombre']);
+        $nombreCategoria = $categorias->firstWhere('id', (int) $this->categoriaId)?->nombre;
+        $nombreProveedor = $proveedores->firstWhere('id', (int) $this->proveedorId)?->nombre;
+        $resumenFiltros = collect([
+            $nombreCategoria ? 'Categoría: '.$nombreCategoria : null,
+            $nombreProveedor ? 'Proveedor: '.$nombreProveedor : null,
+            $this->metodoPago !== '' ? 'Pago: '.$this->metodoPago : null,
+            $this->folio !== '' ? 'Folio: '.$this->folio : null,
+            $this->estadoVenta === 'cancelada' ? 'Solo cancelaciones' : ($this->estadoVenta === 'confirmada' ? 'Solo ventas confirmadas' : null),
+        ])->filter()->implode(' · ');
+
         return view('livewire.tenant.reportes', [
             'esAdmin' => $esAdmin,
             'almacenSeleccionado' => $this->almacenId !== '' ? $this->almacenesPermitidos()->with('establecimiento:id,nombre')->find($this->almacenId) : null,
@@ -245,15 +317,21 @@ class Reportes extends Component
             'verVentas' => $verVentas,
             'verAlmacen' => $verAlmacen,
             'almacenes' => $this->almacenesPermitidos()->with('establecimiento:id,nombre')->orderBy('nombre')->get(),
+            'categorias' => $categorias,
+            'proveedores' => $proveedores,
+            'resumenFiltros' => $resumenFiltros,
             'ventas' => $ventas,
+            'estadoVentaSeleccionado' => $this->estadoVenta,
             'compras' => $compras,
             'movimientos' => $movimientos,
             'grafica' => $grafica,
             'graficaVentas' => $verVentas,
             'graficaCompras' => $verAlmacen,
             'cierreCaja' => $cierreCaja,
-            'totalVentas' => $verVentas ? (float) (clone $ventasQuery)->sum('total') : 0,
-            'numeroVentas' => $verVentas ? (clone $ventasQuery)->count() : 0,
+            'totalVentas' => $verVentas ? (float) (clone $ventasQuery)->where('ventas.estado', 'confirmada')->sum('total') : 0,
+            'numeroVentas' => $verVentas ? (clone $ventasQuery)->where('ventas.estado', 'confirmada')->count() : 0,
+            'totalCancelaciones' => $verVentas ? (float) (clone $cancelacionesQuery)->sum('total') : 0,
+            'numeroCancelaciones' => $verVentas ? (clone $cancelacionesQuery)->count() : 0,
             'gastoCompras' => $verAlmacen ? (float) (clone $comprasQuery)->sum('subtotal') : 0,
             'numeroCompras' => $verAlmacen ? (clone $comprasQuery)->count() : 0,
             'costoVendido' => $costoVendido,
