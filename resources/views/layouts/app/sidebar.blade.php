@@ -49,11 +49,8 @@
     if ($isAdmin || $isGerente) {
         $navItems[] = ['route' => 'establecimientos.index', 'label' => 'Sucursales', 'icon' => 'building-storefront'];
     }
-    if ($isAdmin || ($isGerente && $puedeVerAlmacen)) {
-        $navItems[] = ['route' => 'transferencias.index', 'label' => 'Transferencias', 'icon' => 'arrows-right-left'];
-    } elseif ($isAlmacen && $puedeVerAlmacen) {
+    if ($isAlmacen && $puedeVerAlmacen && ! $isAdmin && ! $isGerente) {
         $navItems[] = ['route' => 'establecimientos.index', 'label' => 'Inventario', 'icon' => 'warehouse'];
-        $navItems[] = ['route' => 'transferencias.index', 'label' => 'Traspasos', 'icon' => 'arrows-right-left'];
     }
     // El superadministrador utiliza su propio layout; nunca le aplicamos cambios aquí.
 
