@@ -14,34 +14,38 @@
             </a>
         </header>
 
-        @if(auth()->user()->puedeAccederModuloGerente('compras'))
-            <section class="grid gap-4 sm:grid-cols-2" aria-label="Compras del mes">
-                <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"><p class="text-sm font-medium text-slate-500 dark:text-slate-400">Compras de este mes</p><p class="mt-2 text-3xl font-bold text-slate-950 dark:text-white">{{ number_format($resumenCompras) }}</p><p class="mt-1 text-xs text-slate-500">En tus sucursales asignadas</p></article>
-                <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"><p class="text-sm font-medium text-slate-500 dark:text-slate-400">Gasto registrado este mes</p><p class="mt-2 text-3xl font-bold text-blue-700 dark:text-blue-300">${{ number_format($importeCompras, 2) }} <span class="text-sm">MXN</span></p><p class="mt-1 text-xs text-slate-500">En tus sucursales asignadas</p></article>
-            </section>
-        @endif
-
-        <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Resumen de sucursales asignadas">
+        <section aria-label="Resumen de actividad" class="space-y-4">
+            <div>
+                <h2 class="text-lg font-bold text-slate-950 dark:text-white">Resumen de actividad</h2>
+                <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Información de tus sucursales asignadas.</p>
+            </div>
             @php($tarjetasResumen = [
                 ['Sucursales a cargo', number_format($sucursalesEnAlcance), 'Asignadas por el administrador', '⌂'],
-                ['Personal activo', number_format($personalGerenteTotal), 'Ventas y almacén en tu alcance', '♙'],
+                ['Personal activo', number_format($personalGerenteTotal), 'Personas bajo tu supervisión', '♙'],
             ])
+            @if(auth()->user()->puedeAccederModuloGerente('compras'))
+                @php($tarjetasResumen[] = ['Compras de este mes', number_format($resumenCompras), 'Compras registradas', '▤'])
+                @php($tarjetasResumen[] = ['Gasto de este mes', '$'.number_format($importeCompras, 2).' MXN', 'Total de compras registradas', '$'])
+            @endif
             @if($puedeVerPuntoVenta) @php($tarjetasResumen[] = ['Ventas de hoy', number_format($ventasHoyCantidad), 'En tus sucursales', '$']) @endif
             @if($puedeVerAlmacen) @php($tarjetasResumen[] = ['Movimientos recientes', number_format($movimientos->count()), 'Actividad de inventario', '↗']) @endif
-            @foreach ($tarjetasResumen as [$label, $value, $caption, $icon])
-                <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                    <div class="flex items-start justify-between gap-3"><div><p class="text-sm font-medium text-slate-500 dark:text-slate-400">{{ $label }}</p><p class="mt-3 text-3xl font-bold tracking-tight text-slate-950 dark:text-white">{{ $value }}</p><p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{{ $caption }}</p></div><span class="grid size-10 place-items-center rounded-xl bg-blue-50 text-lg font-bold text-blue-800 dark:bg-blue-950 dark:text-blue-200" aria-hidden="true">{{ $icon }}</span></div>
-                </article>
-            @endforeach
+            <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                @foreach ($tarjetasResumen as [$label, $value, $caption, $icon])
+                    <article class="flex min-w-0 items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                        <div class="min-w-0"><p class="text-sm font-medium text-slate-500 dark:text-slate-400">{{ $label }}</p><p class="mt-3 break-words text-2xl font-bold tracking-tight text-slate-950 dark:text-white">{{ $value }}</p><p class="mt-2 text-xs text-slate-500 dark:text-slate-400">{{ $caption }}</p></div>
+                        <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-lg font-bold text-blue-700 dark:bg-blue-950 dark:text-blue-300" aria-hidden="true">{{ $icon }}</span>
+                    </article>
+                @endforeach
+            </div>
         </section>
-
-        <section class="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.65fr)]">
+        <section class="grid gap-5 {{ ($puedeVerAlmacen || $puedeVerPuntoVenta) && $almacenesOperativos->isNotEmpty() ? 'xl:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.65fr)]' : '' }}">
+            @if(($puedeVerAlmacen || $puedeVerPuntoVenta) && $almacenesOperativos->isNotEmpty())
             <article class="space-y-4">
                 <div class="flex flex-wrap items-end justify-between gap-3">
                     <div><h2 class="text-lg font-bold text-slate-950 dark:text-white">Sucursales asignadas</h2><p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Accede a las áreas operativas que el administrador habilitó para tu cuenta.</p></div>
                     <a href="{{ route('establecimientos.index') }}" wire:navigate class="text-sm font-semibold text-blue-700 hover:underline dark:text-blue-300">Ver sucursales</a>
                 </div>
-                @forelse ($almacenesOperativos as $almacen)
+                @foreach ($almacenesOperativos as $almacen)
                     <div class="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center">
                         <div class="flex min-w-0 items-start gap-3"><span class="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"><svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3V10Z"/><path d="M9 20v-7h6v7"/></svg></span><div class="min-w-0"><p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">{{ $almacen->establecimiento?->nombre }}</p><h3 class="mt-1 truncate font-bold text-slate-950 dark:text-white">{{ $almacen->nombre }}</h3><p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Código {{ $almacen->codigo }}</p></div></div>
                         <div class="flex shrink-0 flex-wrap gap-2 pl-[52px] sm:pl-0">
@@ -53,10 +57,9 @@
                             @endif
                         </div>
                     </div>
-                @empty
-                    <div class="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-9 text-center dark:border-slate-700 dark:bg-slate-900"><p class="font-semibold text-slate-800 dark:text-slate-100">No hay almacenes activos en tus sucursales</p><p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Puedes crear un almacén desde Sucursales. Si la sucursal no aparece, solicita al administrador que te la asigne.</p><a href="{{ route('establecimientos.index') }}" wire:navigate class="mt-4 inline-flex rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white">Administrar sucursales</a></div>
-                @endforelse
+                @endforeach
             </article>
+            @endif
 
             <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
                 <div class="flex items-start justify-between gap-3"><div><h2 class="font-bold text-slate-950 dark:text-white">Personal a tu cargo</h2><p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Solo personas asignadas a tus sucursales.</p></div><a href="{{ route('tenant.usuarios') }}" wire:navigate class="shrink-0 text-sm font-semibold text-blue-700 hover:underline dark:text-blue-300">Administrar</a></div>
