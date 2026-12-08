@@ -41,6 +41,7 @@
     if ($isAdmin || $isGerente) {
         $navItems[] = ['route' => 'tenant.usuarios', 'label' => 'Personal', 'icon' => 'users'];
         $navItems[] = ['route' => 'tenant.reportes', 'label' => 'Reportes', 'icon' => 'chart-bar'];
+        $navItems[] = ['route' => 'tenant.cortes-caja', 'label' => 'Cortes de caja', 'icon' => 'chart-bar'];
     }
     if ($isAdmin || ($puedeVerAlmacen && $isGerente)) {
         $navItems[] = ['route' => 'compras.index', 'label' => 'Compras', 'icon' => 'shopping-bag'];

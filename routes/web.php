@@ -59,6 +59,8 @@ Route::middleware(['auth', 'tenant.context', 'active', 'verified', 'tenant.onboa
             ->middleware('role:admin,gerente')
             ->name('tenant.usuarios');
 
+        Route::livewire('cortes-caja', \App\Livewire\Tenant\CortesCaja::class)->middleware('role:admin,gerente')->name('tenant.cortes-caja');
+
         Route::livewire('reportes', TenantReportes::class)
             ->middleware('role:admin,gerente')
             ->name('tenant.reportes');

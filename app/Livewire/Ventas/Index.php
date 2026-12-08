@@ -58,6 +58,8 @@ class Index extends Component
 
     public string $fondoInicial = '';
 
+    public string $totalCortePropio = '';
+
     public array $totalesConciliados = [];
 
     public ?array $ventaCompletada = null;
@@ -107,10 +109,21 @@ class Index extends Component
         if ($turno === null || $turno->estado !== 'abierta') {
             throw ValidationException::withMessages(['cierreCaja' => 'No hay un turno abierto para solicitar el corte.']);
         }
-        $cortes->solicitar($turno, (int) auth()->id());
+        $propio = $this->esAdministradorOGerente();
+        if ($propio) {
+            $this->validate(['totalCortePropio' => ['required', 'numeric', 'gte:0', 'decimal:0,2']], [
+                'totalCortePropio.required' => 'Ingresa el total contado.',
+                'totalCortePropio.numeric' => 'Ingresa un importe válido.',
+            ]);
+        }
+        $resultado = DB::transaction(function () use ($cortes, $turno, $propio) {
+            $solicitud = $cortes->solicitar($turno, (int) auth()->id());
+            return $propio ? $cortes->revisar($solicitud, (int) auth()->id(), $this->totalCortePropio) : $solicitud;
+        });
+        $this->reset('totalCortePropio');
         $this->mostrarConfirmacionCorte = false;
         $this->resetPage();
-        Flux::toast(variant: 'success', text: 'Solicitud enviada. El administrador o gerente debe revisar el corte.');
+        Flux::toast(variant: $resultado->estado === 'rechazada' ? 'warning' : 'success', text: match ($resultado->estado) { 'aprobada' => 'Corte aprobado y turno cerrado.', 'rechazada' => 'El total no coincide. El turno sigue abierto.', default => 'Solicitud enviada para revisión.' });
     }
 
     public function abrirConfirmacionCorte(): void
@@ -134,6 +147,7 @@ class Index extends Component
         $solicitud = SolicitudCierreCaja::query()->where('tenant_id', auth()->user()->tenant_id)
             ->whereHas('turno', fn ($query) => $query->where('almacen_id', $almacen->getKey()))
             ->findOrFail($solicitudId);
+        abort_unless($cortes->puedeRevisar(auth()->user(), $solicitud->turno), 403);
         $resultado = $cortes->revisar($solicitud, (int) auth()->id(), (string) $datos['total']);
         $auditoria->registrar((int) auth()->id(), $resultado->estado === 'aprobada' ? 'corte_caja_aprobado' : 'corte_caja_rechazado',
             SolicitudCierreCaja::class, (int) $resultado->getKey(), (int) auth()->user()->tenant_id, null, [
@@ -658,7 +672,7 @@ class Index extends Component
         $cortesPendientes = $puedeGestionarVentas
             ? SolicitudCierreCaja::query()->where('tenant_id', $tenantId)->where('estado', 'pendiente')
                 ->whereHas('turno', fn ($query) => $query->where('almacen_id', $this->almacen)->where('establecimiento_id', $this->establecimiento))
-                ->with(['turno.usuario:id,name'])->oldest('solicitada_at')->get()
+                ->with(['turno.usuario:id,name'])->oldest('solicitada_at')->get()->filter(fn ($solicitud) => app(CorteCajaService::class)->puedeRevisar(auth()->user(), $solicitud->turno))
             : collect();
         $corteTurnoActual = $turnoCaja?->solicitudesCierre()->latest('id')->first();
         $ventasConfirmadasTurno = $turnoCaja ? Venta::query()->where('tenant_id', $tenantId)->where('turno_caja_id', $turnoCaja->getKey())->where('estado', 'confirmada') : null;

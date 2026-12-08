@@ -11,6 +11,30 @@ use Illuminate\Validation\ValidationException;
 
 class CorteCajaService
 {
+    public function gerenteAsignado(int $tenantId, int $establecimientoId): bool
+    {
+        return DB::table('usuario_establecimiento as ue')
+            ->join('users as u', 'u.id', '=', 'ue.usuario_id')
+            ->join('usuario_rol as ur', 'ur.usuario_id', '=', 'u.id')
+            ->join('roles as r', 'r.id', '=', 'ur.rol_id')
+            ->where('ue.tenant_id', $tenantId)->where('ue.establecimiento_id', $establecimientoId)
+            ->where('u.tenant_id', $tenantId)->where('u.activo', true)
+            ->where('ur.tenant_id', $tenantId)->where('r.tenant_id', $tenantId)->where('r.slug', 'gerente')->exists();
+    }
+
+    public function puedeRevisar($user, TurnoCaja $turno): bool
+    {
+        $tenantId = (int) $user->tenant_id;
+        if ($tenantId !== (int) $turno->tenant_id) return false;
+        $roles = $user->roles()->wherePivot('tenant_id', $tenantId)->where('roles.tenant_id', $tenantId)->pluck('roles.slug');
+        if ((int) $turno->usuario_id === (int) $user->id && ($roles->contains('admin') || $roles->contains('gerente'))) return true;
+        if ($this->gerenteAsignado($tenantId, (int) $turno->establecimiento_id)) {
+            return $roles->contains('gerente') && DB::table('usuario_establecimiento')->where('tenant_id', $tenantId)
+                ->where('usuario_id', $user->id)->where('establecimiento_id', $turno->establecimiento_id)->exists();
+        }
+        return $roles->contains('admin');
+    }
+
     public function abrir(int $tenantId, int $establecimientoId, int $almacenId, int $usuarioId, string $fondo): TurnoCaja
     {
         return DB::transaction(function () use ($tenantId, $establecimientoId, $almacenId, $usuarioId, $fondo): TurnoCaja {
