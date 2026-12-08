@@ -15,6 +15,8 @@ class Reportes extends Component
 {
     public string $desde;
     public string $hasta;
+    public string $estadoTenant = '';
+    public string $buscarTenant = '';
 
     public function mount(): void
     {
@@ -33,7 +35,8 @@ class Reportes extends Component
     public function exportar(): StreamedResponse
     {
         $fechas = $this->fechas();
-        $tenants = Tenant::query()->with('tipoInventario:id,nombre')
+        $this->validate(['estadoTenant' => ['nullable', 'in:activo,inactivo,suspendido,pendiente,configuracion_pendiente'], 'buscarTenant' => ['nullable', 'string', 'max:100']]);
+        $tenants = $this->filtrarTenants(Tenant::query())->with('tipoInventario:id,nombre')
             ->whereBetween('created_at', [$fechas['desde'].' 00:00:00', $fechas['hasta'].' 23:59:59'])
             ->orderBy('created_at')
             ->get();
@@ -55,6 +58,12 @@ class Reportes extends Component
         }, 'multiverse-tenants-'.$fechas['desde'].'-'.$fechas['hasta'].'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
+    private function filtrarTenants($query)
+    {
+        return $query->when($this->estadoTenant !== '', fn ($q) => $q->where('tenants.estado', $this->estadoTenant))
+            ->when(trim($this->buscarTenant) !== '', fn ($q) => $q->whereRaw('LOWER(tenants.nombre) LIKE ?', ['%'.mb_strtolower(trim($this->buscarTenant)).'%']));
+    }
+
     private function seguroCsv(?string $valor): string
     {
         $valor ??= '';
@@ -65,7 +74,7 @@ class Reportes extends Component
     {
         $desde = $this->desde.' 00:00:00';
         $hasta = $this->hasta.' 23:59:59';
-        $tenantsNuevos = Tenant::query()->whereBetween('created_at', [$desde, $hasta])->count();
+        $tenantsNuevos = $this->filtrarTenants(Tenant::query())->whereBetween('created_at', [$desde, $hasta])->count();
         $pagos = PagoSuscripcion::query()->where('estado', 'pagado')->where('origen', '!=', 'simulado')->whereBetween('pagado_at', [$desde, $hasta]);
 
         return view('livewire.superadministrador.reportes', [
@@ -74,8 +83,8 @@ class Reportes extends Component
             'pagosRegistrados' => (clone $pagos)->count(),
             'accionesAdmin' => Auditoria::query()->whereBetween('created_at', [$desde, $hasta])->count(),
             'suscripcionesNuevas' => SuscripcionTenant::query()->whereBetween('inicio_at', [$desde, $hasta])->count(),
-            'tenantsPorEstado' => Tenant::query()->selectRaw('estado, COUNT(*) as total')->groupBy('estado')->orderBy('estado')->get(),
-            'tenantsPorTipo' => Tenant::query()->join('tipos_inventario', 'tipos_inventario.id', '=', 'tenants.tipo_inventario_id')
+            'tenantsPorEstado' => $this->filtrarTenants(Tenant::query())->selectRaw('estado, COUNT(*) as total')->groupBy('estado')->orderBy('estado')->get(),
+            'tenantsPorTipo' => $this->filtrarTenants(Tenant::query())->join('tipos_inventario', 'tipos_inventario.id', '=', 'tenants.tipo_inventario_id')
                 ->selectRaw('tipos_inventario.nombre as tipo, COUNT(tenants.id) as total')->groupBy('tipos_inventario.nombre')->orderBy('tipo')->get(),
             'actividad' => Auditoria::query()->with(['usuario:id,name', 'tenant:id,nombre'])->whereBetween('created_at', [$desde, $hasta])->latest('created_at')->limit(12)->get(),
         ])->layout('layouts.superadministrador');
