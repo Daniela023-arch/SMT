@@ -25,17 +25,17 @@
 
             @if ($mostrarFormulario)
                 <div class="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true" aria-labelledby="formulario-usuario-title" wire:click.self="cancelarEdicion" wire:keydown.escape="cancelarEdicion">
-                    <div class="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900">
-            <form wire:submit="guardar" class="space-y-5 p-5 sm:p-6">
+                    <div class="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900">
+            <form wire:submit="guardar" class="space-y-4 p-5 sm:p-6">
                 <div class="flex items-start justify-between gap-3">
                     <div><h2 id="formulario-usuario-title" class="text-lg font-bold text-slate-950 dark:text-white">{{ $usuarioSeleccionado ? 'Editar usuario' : 'Agregar usuario' }}</h2><p class="mt-1 text-sm text-slate-600 dark:text-slate-300">{{ $usuarioSeleccionado ? 'Actualiza su rol, sucursales o almacenes permitidos.' : 'Define el acceso y las asignaciones de la nueva persona.' }}</p></div>
                     <button type="button" wire:click="cancelarEdicion" class="grid size-9 shrink-0 place-items-center rounded-lg border border-slate-300 text-slate-500 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800" aria-label="Cerrar formulario">✕</button>
                 </div>
 
-                <flux:input wire:model="nombre" label="Nombre completo" autocomplete="name" />
-                @error('nombre') <p class="-mt-4 text-xs text-rose-600">{{ $message }}</p> @enderror
-                <flux:input wire:model="email" type="email" label="Correo electrónico" autocomplete="email" />
-                @error('email') <p class="-mt-4 text-xs text-rose-600">{{ $message }}</p> @enderror
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div><flux:input wire:model="nombre" label="Nombre completo" autocomplete="name" />@error('nombre')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror</div>
+                    <div><flux:input wire:model="email" type="email" label="Correo electrónico" autocomplete="email" />@error('email')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror</div>
+                </div>
 
                 @if (! $usuarioSeleccionado)
                     <div class="grid gap-4 sm:grid-cols-2">
@@ -59,14 +59,14 @@
                 @error('rol') <p class="-mt-4 text-xs text-rose-600">{{ $message }}</p> @enderror
 
                 @if ($rol === 'gerente' && $esAdmin)
-                    <fieldset class="space-y-3 rounded-xl border border-blue-100 bg-blue-50/60 p-4 dark:border-blue-900 dark:bg-blue-950/30">
-                        <legend class="px-1 text-sm font-semibold text-slate-900 dark:text-white">Accesos operativos del gerente</legend>
-                        <p class="text-xs text-slate-600 dark:text-slate-300">El gerente solo verá los módulos seleccionados, dentro de sus sucursales asignadas.</p>
-                        <label class="flex cursor-pointer items-start gap-3 rounded-lg bg-white p-3 text-sm dark:bg-slate-900"><input type="checkbox" wire:model="puedeVerPuntoVenta" class="mt-0.5 rounded border-slate-300 text-blue-700 focus:ring-blue-600"><span><span class="block font-semibold text-slate-900 dark:text-white">Punto de venta</span><span class="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">Puede abrir cajas y gestionar ventas en sus sucursales.</span></span></label>
-                        <label class="flex cursor-pointer items-start gap-3 rounded-lg bg-white p-3 text-sm dark:bg-slate-900"><input type="checkbox" wire:model="puedeVerAlmacen" class="mt-0.5 rounded border-slate-300 text-blue-700 focus:ring-blue-600"><span><span class="block font-semibold text-slate-900 dark:text-white">Almacén e inventario</span><span class="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">Puede consultar y operar los almacenes de sus sucursales.</span></span></label>
-                        @foreach (['Compras' => 'Compras', 'Reportes' => 'Reportes', 'Personal' => 'Personal', 'Cortes' => 'Cortes de caja'] as $clave => $nombreModulo)
-                            <label class="flex cursor-pointer items-center gap-3 rounded-lg bg-white p-3 text-sm dark:bg-slate-900"><input type="checkbox" wire:model="puedeVer{{ $clave }}" class="rounded border-slate-300 text-blue-700"><span class="font-semibold text-slate-900 dark:text-white">{{ $nombreModulo }}</span></label>
-                        @endforeach
+                    <fieldset class="rounded-xl border border-blue-100 bg-blue-50/60 p-4 dark:border-blue-900 dark:bg-blue-950/30">
+                        <legend class="px-1 text-sm font-semibold text-slate-900 dark:text-white">Accesos del gerente</legend>
+                        <p class="mb-3 text-xs text-slate-600 dark:text-slate-300">Selecciona los módulos disponibles en sus sucursales.</p>
+                        <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                            @foreach (['PuntoVenta' => 'Punto de venta', 'Almacen' => 'Almacén e inventario', 'Compras' => 'Compras', 'Reportes' => 'Reportes', 'Personal' => 'Personal', 'Cortes' => 'Cortes de caja'] as $clave => $nombreModulo)
+                                <label class="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm transition hover:border-blue-300 dark:border-slate-700 dark:bg-slate-900"><input type="checkbox" wire:model="puedeVer{{ $clave }}" class="rounded border-slate-300 text-blue-700 focus:ring-blue-600"><span class="font-semibold text-slate-900 dark:text-white">{{ $nombreModulo }}</span></label>
+                            @endforeach
+                        </div>
                     </fieldset>
                 @endif
 
@@ -74,7 +74,7 @@
                 <fieldset class="space-y-2">
                     <legend class="text-sm font-medium text-slate-800 dark:text-slate-200">Sucursales permitidas</legend>
                     <p class="text-xs text-slate-500">El gerente y el personal solo verán las sucursales que marques.</p>
-                    <div class="grid gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700 sm:grid-cols-2">
+                    <div class="grid max-h-36 gap-1 overflow-y-auto rounded-xl border border-slate-200 p-2 dark:border-slate-700 sm:grid-cols-2">
                         @forelse ($branchOptions as $branch)
                             <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800">
                                 <input type="checkbox" wire:model.live="establecimientos" value="{{ $branch->id }}" class="rounded border-slate-300 text-blue-700 focus:ring-blue-600">
@@ -105,7 +105,7 @@
                     <fieldset class="space-y-2">
                         <legend class="text-sm font-medium text-slate-800 dark:text-slate-200">Almacenes permitidos</legend>
                         <p class="text-xs text-slate-500">Puede tener varios almacenes asignados; no podrá operar en otros.</p>
-                        <div class="grid gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700 sm:grid-cols-2">
+                        <div class="grid max-h-36 gap-1 overflow-y-auto rounded-xl border border-slate-200 p-2 dark:border-slate-700 sm:grid-cols-2">
                             @forelse ($warehouseOptions as $warehouse)
                                 <label class="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800">
                                     <input type="checkbox" wire:model="almacenes" value="{{ $warehouse->id }}" class="rounded border-slate-300 text-blue-700 focus:ring-blue-600">

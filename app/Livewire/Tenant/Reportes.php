@@ -149,7 +149,7 @@ class Reportes extends Component
     private function autorizar(): void
     {
         $user = auth()->user();
-        abort_unless($user && $user->roles()->whereIn('roles.slug', ['admin', 'gerente'])->wherePivot('tenant_id', $user->tenant_id)->exists(), 403);
+        abort_unless($user && $user->puedeAccederModuloGerente('reportes'), 403);
     }
 
     private function validarRango(): void
@@ -209,8 +209,9 @@ class Reportes extends Component
         $user = auth()->user();
         $tenantId = (int) $user->tenant_id;
         $esAdmin = $user->roles()->where('roles.slug', 'admin')->wherePivot('tenant_id', $tenantId)->exists();
-        $verVentas = $esAdmin || (bool) $user->puede_ver_punto_venta;
-        $verAlmacen = $esAdmin || (bool) $user->puede_ver_almacen;
+        // El permiso de reportes permite consultar datos de las sucursales asignadas.
+        $verVentas = true;
+        $verAlmacen = true;
         $warehouseQuery = $this->almacenesPermitidos();
         if ($this->almacenId !== '') $warehouseQuery->whereKey($this->almacenId);
         $warehouseIds = $warehouseQuery->pluck('id');

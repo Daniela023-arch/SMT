@@ -138,7 +138,28 @@ class TenantDashboardController
             ->limit(6)
             ->get() : collect();
 
+        $resumenVentas = $resumenCancelaciones = $resumenCompras = 0;
+        $importeVentas = $importeCancelaciones = $importeCompras = 0.0;
+        $ultimoCorte = null;
+        if ($esAdmin) {
+            $inicioMes = now()->startOfMonth()->toDateString();
+            $finMes = now()->toDateString();
+            $ventasMes = Venta::query()->where('tenant_id', $tenantId)->whereDate('created_at', '>=', $inicioMes)->whereDate('created_at', '<=', $finMes);
+            $confirmadas = (clone $ventasMes)->where('estado', 'confirmada');
+            $canceladas = (clone $ventasMes)->where('estado', 'cancelada');
+            $comprasMes = \App\Models\Compra::query()->where('tenant_id', $tenantId)->whereDate('fecha_compra', '>=', $inicioMes)->whereDate('fecha_compra', '<=', $finMes);
+            $resumenVentas = (clone $confirmadas)->count(); $importeVentas = (float) (clone $confirmadas)->sum('total');
+            $resumenCancelaciones = (clone $canceladas)->count(); $importeCancelaciones = (float) (clone $canceladas)->sum('total');
+            $resumenCompras = (clone $comprasMes)->count(); $importeCompras = (float) (clone $comprasMes)->sum('subtotal');
+            $ultimoCorte = \App\Models\SolicitudCierreCaja::query()->where('tenant_id', $tenantId)
+                ->whereHas('turno', fn ($query) => $query->where('tenant_id', $tenantId))
+                ->with(['turno.almacen:id,nombre', 'turno.usuario:id,name', 'revisor:id,name'])->latest('solicitada_at')->first();
+        }
+
         return view($esGerente ? 'dashboard-gerente' : 'dashboard', [
+            'resumenVentas' => $resumenVentas, 'importeVentas' => $importeVentas,
+            'resumenCancelaciones' => $resumenCancelaciones, 'importeCancelaciones' => $importeCancelaciones,
+            'resumenCompras' => $resumenCompras, 'importeCompras' => $importeCompras, 'ultimoCorte' => $ultimoCorte,
             'tenant' => $tenant,
             'esAdmin' => $esAdmin,
             'esGerente' => $esGerente,

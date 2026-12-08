@@ -40,7 +40,8 @@
             </section>
         @endif
 
-        @if($puedeVerAlmacen)<section aria-label="Indicadores principales" class="grid gap-4 md:grid-cols-2">
+        @if($puedeVerAlmacen || ($puedeVerPuntoVenta && ! $esAlmacen))<section aria-label="Indicadores principales" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            @if($puedeVerAlmacen)
             @foreach ([
                 ['Registros en catálogo', number_format($totalProductos), 'Productos activos', '▦'],
                 ['Movimientos registrados', number_format($movimientos->count()), 'Actividad reciente de inventario', '↗'],
@@ -56,9 +57,43 @@
                     </div>
                 </article>
             @endforeach
+            @endif
+            @if($puedeVerPuntoVenta && ! $esAlmacen)
+                <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                    <div class="flex items-start justify-between gap-4"><div><p class="text-sm font-medium text-slate-500 dark:text-slate-400">Ventas confirmadas hoy</p><p class="mt-3 text-3xl font-bold tracking-tight text-slate-900 dark:text-white">{{ number_format($ventasHoyCantidad) }}</p><p class="mt-1 text-xs text-slate-500 dark:text-slate-400">${{ number_format($ventasHoyTotal, 2) }} MXN</p></div><span class="grid size-11 shrink-0 place-items-center rounded-xl text-xl" style="background: color-mix(in srgb, var(--tenant-primary) 10%, white); color: var(--tenant-primary)" aria-hidden="true">$</span></div>
+                </article>
+            @endif
         </section>@endif
 
-        @if($puedeVerAlmacen)<section class="grid gap-5 lg:grid-cols-2">
+        @if($esAdmin)
+            <section class="space-y-4" aria-label="Resumen del mes">
+                <div><h2 class="text-lg font-bold text-slate-950 dark:text-white">Resumen del mes</h2><p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Del {{ now()->startOfMonth()->format('d/m/Y') }} al {{ now()->format('d/m/Y') }} · Todas las sucursales</p></div>
+                <div class="grid gap-4 md:grid-cols-3">
+                    @foreach ([['Ventas confirmadas', $resumenVentas, $importeVentas, 'Total vendido'], ['Cancelaciones', $resumenCancelaciones, $importeCancelaciones, 'Total cancelado'], ['Compras registradas', $resumenCompras, $importeCompras, 'Gasto registrado']] as [$titulo, $cantidad, $importe, $etiqueta])
+                        <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"><p class="text-sm font-medium text-slate-500 dark:text-slate-400">{{ $titulo }}</p><p class="mt-2 text-2xl font-bold text-slate-950 dark:text-white">{{ number_format($cantidad) }}</p><p class="mt-1 text-sm font-semibold text-slate-700 dark:text-slate-300">{{ $etiqueta }}: ${{ number_format($importe, 2) }} MXN</p></article>
+                    @endforeach
+                </div>
+            </section>
+            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900" aria-label="Último corte de caja">
+                <div class="flex flex-wrap items-start justify-between gap-3"><div><h2 class="font-bold text-slate-950 dark:text-white">Último corte de caja</h2><p class="mt-1 text-sm text-slate-500">Resultado más reciente de todas las sucursales.</p></div>@if($ultimoCorte)<span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">{{ ucfirst($ultimoCorte->estado) }}</span>@endif</div>
+                @if($ultimoCorte)
+                    <p class="mt-4 text-sm text-slate-500">Almacén: {{ $ultimoCorte->turno?->almacen?->nombre ?? 'Sin nombre' }}</p>
+                    <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        @foreach ([['Fondo inicial', '$'.number_format((float) ($ultimoCorte->turno?->fondo_inicial ?? 0), 2).' MXN'], ['Ventas confirmadas', $ultimoCorte->ventas_confirmadas.' · $'.number_format((float) $ultimoCorte->importe_ventas, 2)], ['Canceladas', $ultimoCorte->ventas_canceladas.' · $'.number_format((float) $ultimoCorte->importe_cancelado, 2)], ['Total esperado', '$'.number_format((float) $ultimoCorte->total_esperado, 2).' MXN'], ['Total conciliado', $ultimoCorte->total_contado !== null ? '$'.number_format((float) $ultimoCorte->total_contado, 2).' MXN' : 'Pendiente de revisión'], ['Diferencia', $ultimoCorte->diferencia !== null ? '$'.number_format((float) $ultimoCorte->diferencia, 2).' MXN' : 'Pendiente']] as [$titulo, $valor])
+                            <div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-950"><p class="text-xs font-semibold text-slate-500">{{ $titulo }}</p><p class="mt-1 font-bold text-slate-950 dark:text-white">{{ $valor }}</p></div>
+                        @endforeach
+                    </div>
+                    <p class="mt-3 text-sm text-slate-600 dark:text-slate-300">Pagos: @forelse($ultimoCorte->pagos_por_metodo ?? [] as $metodo => $monto){{ ucfirst($metodo) }} ${{ number_format((float) $monto, 2) }}@if(!$loop->last) · @endif @empty Sin pagos @endforelse</p>
+                    <p class="mt-2 text-xs text-slate-500">Solicitó {{ $ultimoCorte->turno?->usuario?->name ?? 'Usuario eliminado' }} · {{ $ultimoCorte->solicitada_at?->format('d/m/Y H:i') }}@if($ultimoCorte->revisada_at) · Revisó {{ $ultimoCorte->revisor?->name ?? 'Usuario eliminado' }} el {{ $ultimoCorte->revisada_at->format('d/m/Y H:i') }}@endif</p>
+                @else
+                    <p class="mt-4 text-sm text-slate-500">Aún no hay cortes de caja registrados.</p>
+                @endif
+            </section>
+        @endif
+
+        @if($puedeVerAlmacen)<section aria-label="Resumen de operación" class="space-y-4">
+            <div><h2 class="text-lg font-bold text-slate-950 dark:text-white">Resumen de operación</h2><p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Consulta las alertas y los movimientos recientes.</p></div>
+            <div class="grid gap-5 lg:grid-cols-2">
             <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
                 <div class="mb-4 flex items-start justify-between gap-3">
                     <div>
@@ -89,6 +124,7 @@
                     <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center dark:border-slate-700 dark:bg-slate-950"><p class="text-sm font-medium text-slate-700 dark:text-slate-200">Aún no hay operaciones.</p><p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Los movimientos aparecerán aquí cuando se registren.</p></div>
                 @endforelse
             </article>
+            </div>
         </section>@endif
 
         @if (($esAdmin || $esGerente || $esAlmacen) && ($puedeVerAlmacen || $puedeVerPuntoVenta))
@@ -113,13 +149,6 @@
             </section>
         @endif
 
-        @if ($puedeVerPuntoVenta && ! $esAlmacen)
-            <section aria-label="Resumen de ventas">
-                <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                    <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Ventas confirmadas hoy</p>
-                    <p class="mt-2 text-2xl font-bold text-slate-900 dark:text-white">{{ number_format($ventasHoyCantidad) }} <span class="text-base font-medium">· ${{ number_format($ventasHoyTotal, 2) }} MXN</span></p>
-                </article>
-            </section>
-        @endif
+
     </div>
 </x-layouts::app>
