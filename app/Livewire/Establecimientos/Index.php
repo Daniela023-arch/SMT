@@ -65,10 +65,11 @@ class Index extends Component
             'direccion' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        $establecimiento = $service->crear($tenantId, $datos);
+        $datos['tipo'] = 'sucursal';
+        $establecimiento = $service->crearConAlmacenPrincipal($tenantId, $datos);
         $this->establecimientoSeleccionado = (int) $establecimiento->getKey();
         $this->reset('codigo', 'nombre', 'direccion');
-        Flux::toast(variant: 'success', text: 'Establecimiento creado.');
+        Flux::toast(variant: 'success', text: $establecimiento->tipo === 'sucursal' ? 'Sucursal creada con su almacén principal.' : 'Centro de distribución creado.');
     }
 
     public function crearAlmacen(EstablecimientoService $service): void

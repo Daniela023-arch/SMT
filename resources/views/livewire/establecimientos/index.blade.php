@@ -4,45 +4,30 @@
         $esGerente = auth()->user()->roles()->where('roles.slug', 'gerente')->wherePivot('tenant_id', auth()->user()->tenant_id)->exists();
         $puedeVerAlmacen = $esAdmin || auth()->user()->puede_ver_almacen;
         $puedeVerPuntoVenta = $esAdmin || auth()->user()->puede_ver_punto_venta;
-        $totalAlmacenes = $establecimientos->sum(fn ($establecimiento) => $establecimiento->almacenes->count());
+
     @endphp
 
     <header class="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
         <div>
             <p class="text-sm font-semibold text-blue-700 dark:text-blue-300">Organización</p>
-            <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-950 dark:text-white sm:text-3xl">Sucursales y almacenes</h1>
+            <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-950 dark:text-white sm:text-3xl">Mis sucursales</h1>
             <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">Elige una ubicación para {{ $puedeVerAlmacen && $puedeVerPuntoVenta ? 'consultar existencias o abrir la caja de ventas' : ($puedeVerAlmacen ? 'consultar existencias' : 'abrir la caja de ventas') }}.</p>
-        </div>
-        <div class="grid grid-cols-2 gap-3 sm:min-w-64">
-            <div class="rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-900"><p class="text-xs font-medium text-slate-600 dark:text-slate-300">Establecimientos</p><p class="mt-1 text-xl font-bold text-slate-950 dark:text-white">{{ $establecimientos->count() }}</p></div>
-            @if($puedeVerAlmacen)<div class="rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-900"><p class="text-xs font-medium text-slate-600 dark:text-slate-300">Almacenes</p><p class="mt-1 text-xl font-bold text-slate-950 dark:text-white">{{ $totalAlmacenes }}</p></div>@endif
         </div>
     </header>
 
-    @if($esAdmin || ($esGerente && $puedeVerAlmacen))
-        <section class="grid gap-4 xl:grid-cols-2">
-            @if($esAdmin)
-            <form wire:submit="crear" class="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
-                <div><h2 class="font-semibold text-slate-950 dark:text-white">Nuevo establecimiento</h2><p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Registra una sucursal o centro de distribución.</p></div>
-                <div class="grid gap-4 sm:grid-cols-2"><flux:input wire:model="nombre" label="Nombre" placeholder="Ej. Sucursal Centro" required /><flux:input wire:model="codigo" label="Código" placeholder="Ej. CENTRO" required /></div>
-                <flux:select wire:model="tipo" label="Tipo"><flux:select.option value="sucursal">Sucursal</flux:select.option><flux:select.option value="centro_distribucion">Centro de distribución</flux:select.option></flux:select>
+    @if($esAdmin)
+        <details class="group rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 p-5"><span><span class="block font-bold text-slate-950 dark:text-white">Nueva sucursal</span><span class="mt-1 block text-sm text-slate-500 dark:text-slate-400">Se creará con su almacén principal.</span></span><span class="grid size-9 shrink-0 place-items-center rounded-xl bg-blue-50 text-lg font-bold text-blue-700 dark:bg-blue-950 dark:text-blue-300" aria-hidden="true">+</span></summary>
+            <form wire:submit="crear" class="space-y-4 border-t border-slate-100 p-5 dark:border-slate-800">
+                <div class="grid gap-4 sm:grid-cols-2"><flux:input wire:model="nombre" label="Nombre de la sucursal" placeholder="Ej. Sucursal Centro" required /><flux:input wire:model="codigo" label="Código" placeholder="Ej. CENTRO" required /></div>
                 <flux:textarea wire:model="direccion" label="Dirección" placeholder="Calle, número, colonia y ciudad" />
-                <flux:button type="submit" variant="primary">Crear establecimiento</flux:button>
+                <flux:button type="submit" variant="primary">Crear sucursal</flux:button>
             </form>
-            @endif
-
-            <form wire:submit="crearAlmacen" class="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
-                <div><h2 class="font-semibold text-slate-950 dark:text-white">Agregar almacén</h2><p class="mt-1 text-sm text-slate-600 dark:text-slate-300">{{ $esAdmin ? 'Cada almacén contará con una ubicación principal.' : 'Solo puedes agregar almacenes dentro de las sucursales que tienes asignadas.' }}</p></div>
-                <flux:select wire:model="establecimientoSeleccionado" label="Establecimiento" required><flux:select.option value="0">Selecciona una sucursal o CEDIS</flux:select.option>@foreach($establecimientos as $establecimiento)<flux:select.option value="{{ $establecimiento->id }}">{{ $establecimiento->nombre }}</flux:select.option>@endforeach</flux:select>
-                <div class="grid gap-4 sm:grid-cols-2"><flux:input wire:model="nombreAlmacen" label="Nombre del almacén" placeholder="Ej. Almacén principal" required /><flux:input wire:model="codigoAlmacen" label="Código" placeholder="Ej. CENTRAL" required /></div>
-                <div class="pt-1"><flux:button type="submit" variant="primary">Crear almacén</flux:button></div>
-            </form>
-
-        </section>
+        </details>
     @endif
 
     <section class="space-y-4">
-        <div><h2 class="text-lg font-bold text-slate-950 dark:text-white">Estructura de la empresa</h2><p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Accesos rápidos a inventarios.</p></div>
+        <div><h2 class="text-lg font-bold text-slate-950 dark:text-white">Tus ubicaciones</h2><p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Elige una sucursal y entra a su inventario o punto de venta.</p></div>
         @forelse($establecimientos as $establecimiento)
             <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:shadow-md dark:border-slate-800 dark:bg-slate-900">
                 <div class="flex flex-col justify-between gap-4 border-b border-slate-100 bg-slate-50/80 p-5 dark:border-slate-800 dark:bg-slate-950/60 sm:flex-row sm:items-center sm:px-6">

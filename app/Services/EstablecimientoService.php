@@ -29,6 +29,21 @@ class EstablecimientoService
         ]);
     }
 
+    /** Crea la sucursal y su almacén en una sola operación. */
+    public function crearConAlmacenPrincipal(int $tenantId, array $datos): Establecimiento
+    {
+        return DB::transaction(function () use ($tenantId, $datos): Establecimiento {
+            $establecimiento = $this->crear($tenantId, $datos);
+            if ($establecimiento->tipo === 'sucursal') {
+                do {
+                    $codigo = 'SUC-'.$establecimiento->getKey().'-'.strtoupper(\Illuminate\Support\Str::random(6));
+                } while (Ubicacion::query()->where('tenant_id', $tenantId)->where('codigo', $codigo.'-PRINCIPAL')->exists());
+                $this->crearAlmacen($tenantId, (int) $establecimiento->getKey(), $codigo, 'Almacén principal');
+            }
+            return $establecimiento->load('almacenes.ubicaciones');
+        });
+    }
+
     public function crearAlmacen(int $tenantId, int $establecimientoId, string $codigo, string $nombre): Almacen
     {
         return DB::transaction(function () use ($tenantId, $establecimientoId, $codigo, $nombre): Almacen {
