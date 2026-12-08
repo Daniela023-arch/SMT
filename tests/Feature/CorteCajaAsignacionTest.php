@@ -15,7 +15,7 @@ class CorteCajaAsignacionTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Schema::create('users', function (Blueprint $t) { $t->id(); $t->unsignedBigInteger('tenant_id'); $t->boolean('activo'); });
+        Schema::create('users', function (Blueprint $t) { $t->id(); $t->unsignedBigInteger('tenant_id'); $t->boolean('activo'); foreach (['punto_venta', 'almacen', 'compras', 'reportes', 'personal', 'cortes'] as $permiso) $t->boolean('puede_ver_'.$permiso)->default(true); });
         Schema::create('roles', function (Blueprint $t) { $t->id(); $t->unsignedBigInteger('tenant_id'); $t->string('slug'); });
         Schema::create('usuario_rol', function (Blueprint $t) { $t->unsignedBigInteger('usuario_id'); $t->unsignedBigInteger('rol_id'); $t->unsignedBigInteger('tenant_id'); });
         Schema::create('usuario_establecimiento', function (Blueprint $t) { $t->unsignedBigInteger('usuario_id'); $t->unsignedBigInteger('establecimiento_id'); $t->unsignedBigInteger('tenant_id'); });
@@ -69,6 +69,42 @@ class CorteCajaAsignacionTest extends TestCase
         $this->assertSame('cerrada', $turno->fresh()->estado);
         $this->assertSame(1, DB::table('ventas')->count());
         $this->assertSame(1, DB::table('pagos')->count());
+    }
+
+    public function test_todas_las_combinaciones_de_modulos_y_acceso_directo(): void
+    {
+        $modulos = ['ventas' => 'punto_venta', 'almacen' => 'almacen', 'compras' => 'compras', 'reportes' => 'reportes', 'personal' => 'personal', 'cortes' => 'cortes'];
+        $middleware = app(\App\Http\Middleware\EnsureManagerModule::class);
+        for ($combinacion = 0; $combinacion < 64; $combinacion++) {
+            $cambios = []; $indice = 0;
+            foreach ($modulos as $columna) $cambios['puede_ver_'.$columna] = (bool) ($combinacion & (1 << $indice++));
+            DB::table('users')->where('id', 2)->update($cambios);
+            $gerente = User::findOrFail(2);
+            $peticion = \Illuminate\Http\Request::create('/');
+            $peticion->setUserResolver(fn () => $gerente);
+            foreach ($modulos as $modulo => $columna) {
+                $permitido = $cambios['puede_ver_'.$columna];
+                $this->assertSame($permitido, $gerente->puedeAccederModuloGerente($modulo));
+                try {
+                    $respuesta = $middleware->handle($peticion, fn () => response('ok'), $modulo);
+                    $this->assertTrue($permitido, "El módulo {$modulo} debía estar bloqueado");
+                    $this->assertSame(200, $respuesta->getStatusCode());
+                } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
+                    $this->assertFalse($permitido, "El módulo {$modulo} debía estar habilitado");
+                    $this->assertSame(403, $exception->getStatusCode());
+                }
+            }
+        }
+    }
+
+    public function test_si_gerente_no_tiene_cortes_revisa_el_administrador(): void
+    {
+        DB::table('usuario_establecimiento')->insert(['usuario_id'=>2,'establecimiento_id'=>10,'tenant_id'=>1]);
+        DB::table('users')->where('id', 2)->update(['puede_ver_cortes' => false]);
+        $turno = new TurnoCaja(['tenant_id'=>1,'establecimiento_id'=>10,'almacen_id'=>20,'usuario_id'=>3]);
+        $servicio = app(CorteCajaService::class);
+        $this->assertFalse($servicio->puedeRevisar(User::findOrFail(2), $turno));
+        $this->assertTrue($servicio->puedeRevisar(User::findOrFail(1), $turno));
     }
 
 }
