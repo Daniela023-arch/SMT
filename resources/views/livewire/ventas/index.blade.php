@@ -21,10 +21,7 @@
     </header>
 
     @if ($ventaCompletada)
-        <section role="status" class="flex flex-col justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-100 sm:flex-row sm:items-center">
-            <div><p class="font-bold">Venta cobrada correctamente</p><p class="mt-1 text-sm">Folio {{ $ventaCompletada['folio'] }} · Total ${{ $ventaCompletada['total'] }} MXN · Cambio ${{ $ventaCompletada['cambio'] }} MXN</p></div>
-            <button type="button" wire:click="$set('ventaCompletada', null)" class="self-start rounded-lg border border-emerald-300 px-3 py-1.5 text-xs font-semibold hover:bg-emerald-100 dark:border-emerald-800 dark:hover:bg-emerald-900 sm:self-auto">Cerrar</button>
-        </section>
+        <section role="status" class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 font-bold text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-100">Venta confirmada</section>
     @endif
 
     @if($errors->any())

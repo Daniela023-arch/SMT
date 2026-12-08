@@ -1,7 +1,7 @@
 <section class="w-full">
     @include('partials.settings-heading')
 
-    <flux:heading level="2" class="sr-only">{{ __('Security settings') }}</flux:heading>
+    <flux:heading level="2" class="sr-only">{{ __('Configuración de seguridad') }}</flux:heading>
 
     @if (auth()->user()->debe_cambiar_password)
         <div role="alert" class="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
@@ -10,11 +10,11 @@
         </div>
     @endif
 
-    <x-settings.layout :heading="auth()->user()->debe_cambiar_password ? 'Cambia tu contraseña' : __('Update password')" :subheading="auth()->user()->debe_cambiar_password ? 'Ingresa la contraseña temporal y define una nueva contraseña para tu cuenta.' : __('Ensure your account is using a long, random password to stay secure')">
+    <x-settings.layout :heading="auth()->user()->debe_cambiar_password ? 'Cambia tu contraseña' : __('Actualizar contraseña')" :subheading="auth()->user()->debe_cambiar_password ? 'Ingresa la contraseña temporal y define una nueva contraseña para tu cuenta.' : __('Usa una contraseña larga y segura para proteger tu cuenta')">
         <form method="POST" wire:submit="updatePassword" class="mt-6 space-y-6">
             <flux:input
                 wire:model="current_password"
-                :label="__('Current password')"
+                :label="__('Contraseña actual')"
                 type="password"
                 required
                 autocomplete="current-password"
@@ -22,7 +22,7 @@
             />
             <flux:input
                 wire:model="password"
-                :label="__('New password')"
+                :label="__('Nueva contraseña')"
                 type="password"
                 required
                 autocomplete="new-password"
@@ -31,7 +31,7 @@
             />
             <flux:input
                 wire:model="password_confirmation"
-                :label="__('Confirm password')"
+                :label="__('Confirmar contraseña')"
                 type="password"
                 required
                 autocomplete="new-password"
@@ -40,7 +40,7 @@
             />
 
             <div class="flex items-center gap-4">
-                <flux:button variant="primary" type="submit" data-test="update-password-button">{{ __('Save') }}</flux:button>
+                <flux:button variant="primary" type="submit" data-test="update-password-button">{{ __('Guardar') }}</flux:button>
             </div>
         </form>
 
