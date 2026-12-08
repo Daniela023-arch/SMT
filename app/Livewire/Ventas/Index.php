@@ -6,18 +6,23 @@ use App\Models\Almacen;
 use App\Models\DetalleVenta;
 use App\Models\Existencia;
 use App\Models\Lote;
+use App\Models\Pago;
 use App\Models\Producto;
+use App\Models\SolicitudCierreCaja;
+use App\Models\TurnoCaja;
 use App\Models\UnidadInventario;
 use App\Models\User;
 use App\Models\Venta;
 use App\Services\PagoVentaService;
 use App\Services\VentaService;
 use App\Services\AuditoriaService;
+use App\Services\CorteCajaService;
 use Flux\Flux;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Rule;
@@ -39,8 +44,6 @@ class Index extends Component
 
     public array $lineas = [['producto_id' => '', 'cantidad' => '1', 'lote_id' => '', 'unidad_inventario_id' => '']];
 
-    public string $busquedaProducto = '';
-
     public string $codigoEscaneado = '';
 
     public int $ventaPagoId = 0;
@@ -53,9 +56,15 @@ class Index extends Component
 
     public string $importeRecibido = '';
 
+    public string $fondoInicial = '';
+
+    public array $totalesConciliados = [];
+
     public ?array $ventaCompletada = null;
 
     public bool $mostrarOperaciones = false;
+
+    public bool $mostrarConfirmacionCorte = false;
 
     public bool $mostrarAutorizacionRetiro = false;
 
@@ -78,6 +87,108 @@ class Index extends Component
     {
         $this->establecimiento = $establecimiento;
         $this->almacen = $almacen;
+    }
+
+    public function abrirTurnoCaja(CorteCajaService $cortes): void
+    {
+        $this->autorizarVentas();
+        $datos = $this->validate(['fondoInicial' => ['required', 'numeric', 'gte:0', 'decimal:0,2']]);
+        $almacen = $this->almacenActual();
+        $cortes->abrir((int) auth()->user()->tenant_id, (int) $almacen->establecimiento_id,
+            (int) $almacen->getKey(), (int) auth()->id(), $datos['fondoInicial']);
+        $this->reset('fondoInicial');
+        Flux::toast(variant: 'success', text: 'Turno abierto. El fondo inicial quedó registrado.');
+    }
+
+    public function solicitarCorteCaja(CorteCajaService $cortes): void
+    {
+        $turno = $this->turnoCajaActual();
+        if ($turno === null || $turno->estado !== 'abierta') {
+            throw ValidationException::withMessages(['cierreCaja' => 'No hay un turno abierto para solicitar el corte.']);
+        }
+        $cortes->solicitar($turno, (int) auth()->id());
+        $this->mostrarConfirmacionCorte = false;
+        Flux::toast(variant: 'success', text: 'Solicitud enviada. El administrador o gerente debe revisar el corte.');
+    }
+
+    public function abrirConfirmacionCorte(): void
+    {
+        $this->turnoCajaAbiertoRequerido();
+        $this->mostrarConfirmacionCorte = true;
+    }
+
+    public function cancelarConfirmacionCorte(): void
+    {
+        $this->mostrarConfirmacionCorte = false;
+    }
+
+    public function aprobarCorteCaja(int $solicitudId, CorteCajaService $cortes, AuditoriaService $auditoria): void
+    {
+        $almacen = $this->almacenActual();
+        Gate::authorize('manageInWarehouse', [Venta::class, $almacen]);
+        $datos = Validator::make([
+            'total' => $this->totalesConciliados[$solicitudId] ?? null,
+        ], ['total' => ['required', 'numeric', 'gte:0', 'decimal:0,2']])->validate();
+        $solicitud = SolicitudCierreCaja::query()->where('tenant_id', auth()->user()->tenant_id)
+            ->whereHas('turno', fn ($query) => $query->where('almacen_id', $almacen->getKey()))
+            ->findOrFail($solicitudId);
+        $resultado = $cortes->revisar($solicitud, (int) auth()->id(), (string) $datos['total']);
+        $auditoria->registrar((int) auth()->id(), $resultado->estado === 'aprobada' ? 'corte_caja_aprobado' : 'corte_caja_rechazado',
+            SolicitudCierreCaja::class, (int) $resultado->getKey(), (int) auth()->user()->tenant_id, null, [
+                'turno_caja_id' => $resultado->turno_caja_id,
+                'total_esperado' => $resultado->total_esperado,
+                'total_contado' => $resultado->total_contado,
+                'diferencia' => $resultado->diferencia,
+            ], (int) $almacen->establecimiento_id);
+        unset($this->totalesConciliados[$solicitudId]);
+        Flux::toast(variant: $resultado->estado === 'aprobada' ? 'success' : 'warning', text: $resultado->estado === 'aprobada'
+            ? 'Corte aprobado. El siguiente turno deberá registrar un fondo inicial nuevo.'
+            : 'Corte no aprobado: el total no cuadra. El turno volvió a quedar abierto para corregir y solicitar otro corte.');
+    }
+
+    public function cancelarVentaBorrador(int $ventaId): void
+    {
+        $turno = $this->turnoCajaAbiertoRequerido();
+        DB::transaction(function () use ($ventaId, $turno): void {
+            $turno = TurnoCaja::query()->where('tenant_id', auth()->user()->tenant_id)
+                ->lockForUpdate()->findOrFail($turno->getKey());
+            if ($turno->estado !== 'abierta') {
+                throw ValidationException::withMessages(['caja' => 'El turno está en revisión y no admite cambios.']);
+            }
+            $venta = Venta::query()->where('tenant_id', auth()->user()->tenant_id)
+                ->where('almacen_id', $this->almacen)->where('turno_caja_id', $turno->getKey())
+                ->where('estado', 'borrador')->lockForUpdate()->findOrFail($ventaId);
+            if (! $this->esAdministradorOGerente() && (int) $venta->usuario_id !== (int) auth()->id()) {
+                abort(403);
+            }
+            if ($venta->pagos()->where('estado', 'pagado')->exists()) {
+                throw ValidationException::withMessages(['venta' => 'No se puede cancelar un borrador que ya tiene pagos.']);
+            }
+            $venta->update(['estado' => 'cancelada']);
+        });
+        Flux::toast(variant: 'success', text: 'Borrador cancelado y registrado para el corte de caja.');
+    }
+
+    private function esAdministradorOGerente(): bool
+    {
+        $user = auth()->user();
+        return $user->roles()->whereIn('roles.slug', ['admin', 'gerente'])->wherePivot('tenant_id', $user->tenant_id)->exists();
+    }
+
+    private function turnoCajaActual(): ?TurnoCaja
+    {
+        return TurnoCaja::query()->where('tenant_id', auth()->user()->tenant_id)
+            ->where('almacen_id', $this->almacen)->where('usuario_id', auth()->id())
+            ->whereIn('estado', ['abierta', 'solicitada'])->latest('id')->first();
+    }
+
+    private function turnoCajaAbiertoRequerido(): TurnoCaja
+    {
+        $turno = $this->turnoCajaActual();
+        if ($turno === null || $turno->estado !== 'abierta') {
+            throw ValidationException::withMessages(['caja' => 'Abre un turno de caja antes de registrar ventas.']);
+        }
+        return $turno;
     }
 
     public function agregarLinea(): void
@@ -121,7 +232,9 @@ class Index extends Component
     public function agregarProductoDesdeBusqueda(int $productoId): void
     {
         $this->agregarProducto($productoId);
-        $this->reset('busquedaProducto');
+        $this->reset('codigoEscaneado');
+        $this->resetErrorBag('codigoEscaneado');
+        $this->dispatch('barcode-ready');
     }
 
     public function buscarCodigo(): void
@@ -133,10 +246,19 @@ class Index extends Component
         $producto = Producto::query()->where('tenant_id', $tenantId)->where('activo', true)
             ->whereExists(fn ($query) => $query->selectRaw('1')->from('producto_almacen as pa')->whereColumn('pa.producto_id', 'productos.id')->where('pa.tenant_id', $tenantId)->where('pa.almacen_id', $this->almacen)->where('pa.activo', true))
             ->where(fn ($query) => $query->where('sku', $codigo)
+                ->orWhereRaw('LOWER(nombre) = ?', [mb_strtolower($codigo)])
                 ->orWhereHas('codigosIdentificacion', fn ($codes) => $codes->where('tenant_id', $tenantId)->where('codigo', $codigo)))
             ->first();
 
         if ($producto === null) {
+            $hayResultadosPorNombre = Producto::query()->where('tenant_id', $tenantId)->where('activo', true)
+                ->whereExists(fn ($query) => $query->selectRaw('1')->from('producto_almacen as pa')->whereColumn('pa.producto_id', 'productos.id')->where('pa.tenant_id', $tenantId)->where('pa.almacen_id', $this->almacen)->where('pa.activo', true))
+                ->where('nombre', 'ilike', '%'.$codigo.'%')->exists();
+            if ($hayResultadosPorNombre) {
+                $this->resetErrorBag('codigoEscaneado');
+                return;
+            }
+
             $esVentas = auth()->user()->roles()->where('roles.slug', 'ventas')->wherePivot('tenant_id', auth()->user()->tenant_id)->exists();
             $this->addError('codigoEscaneado', $esVentas
                 ? 'Este código todavía no está asociado. Pide al administrador que registre el producto.'
@@ -274,7 +396,7 @@ class Index extends Component
         $datos = $this->validate([
             'lineas' => ['required', 'array', 'min:1'],
             'lineas.*.producto_id' => ['required', 'integer', Rule::exists('productos', 'id')->where('tenant_id', $tenantId)->where('activo', true)],
-            'lineas.*.cantidad' => ['required', 'numeric', 'gt:0', 'decimal:0,3'],
+            'lineas.*.cantidad' => ['required', 'integer', 'min:1'],
             'lineas.*.lote_id' => ['nullable', 'integer'],
             'lineas.*.unidad_inventario_id' => ['nullable', 'integer'],
         ]);
@@ -295,7 +417,7 @@ class Index extends Component
         $datos = $this->validate([
             'lineas' => ['required', 'array', 'min:1'],
             'lineas.*.producto_id' => ['required', 'integer', Rule::exists('productos', 'id')->where('tenant_id', $tenantId)->where('activo', true)],
-            'lineas.*.cantidad' => ['required', 'numeric', 'gt:0', 'decimal:0,3'],
+            'lineas.*.cantidad' => ['required', 'integer', 'min:1'],
             'lineas.*.lote_id' => ['nullable', 'integer'],
             'lineas.*.unidad_inventario_id' => ['nullable', 'integer'],
             'metodoPago' => ['required', 'in:efectivo,tarjeta,transferencia,otro'],
@@ -342,10 +464,13 @@ class Index extends Component
     private function crearBorrador(array $lineas, int $tenantId): Venta
     {
         return DB::transaction(function () use ($lineas, $tenantId): Venta {
+            $turno = TurnoCaja::query()->where('tenant_id', $tenantId)->where('almacen_id', $this->almacen)
+                ->where('usuario_id', auth()->id())->where('estado', 'abierta')->lockForUpdate()->firstOrFail();
             $venta = Venta::query()->create([
                 'tenant_id' => $tenantId,
                 'establecimiento_id' => $this->establecimiento,
                 'almacen_id' => $this->almacen,
+                'turno_caja_id' => $turno->getKey(),
                 'usuario_id' => (int) auth()->id(),
                 'folio' => 'V-'.now()->format('Ymd').'-'.Str::upper(Str::random(8)),
                 'estado' => 'borrador',
@@ -362,9 +487,9 @@ class Index extends Component
                     ->findOrFail($linea['producto_id']);
                 $cantidad = (float) $linea['cantidad'];
 
-                if ($producto->unidad_medida === 'pieza' && floor($cantidad) !== $cantidad) {
+                if (floor($cantidad) !== $cantidad) {
                     throw ValidationException::withMessages([
-                        "lineas.{$indice}.cantidad" => "La cantidad de {$producto->nombre} debe ser un número entero de piezas.",
+                        "lineas.{$indice}.cantidad" => "La cantidad de {$producto->nombre} debe ser un número entero.",
                     ]);
                 }
 
@@ -411,7 +536,8 @@ class Index extends Component
     public function confirmar(int $ventaId, VentaService $service): void
     {
         $this->autorizarGestionVentas();
-        $venta = Venta::query()->where('tenant_id', auth()->user()->tenant_id)->where('establecimiento_id', $this->establecimiento)->where('almacen_id', $this->almacen)->findOrFail($ventaId);
+        $venta = Venta::query()->where('tenant_id', auth()->user()->tenant_id)->where('establecimiento_id', $this->establecimiento)->where('almacen_id', $this->almacen)
+            ->whereHas('turnoCaja', fn ($query) => $query->where('estado', 'abierta'))->findOrFail($ventaId);
         $service->confirmar($venta);
         $this->dispatch('barcode-ready');
         Flux::toast(variant: 'success', text: 'Venta confirmada y existencias actualizadas.');
@@ -428,6 +554,7 @@ class Index extends Component
         ]);
         Venta::query()->where('tenant_id', auth()->user()->tenant_id)
             ->where('establecimiento_id', $this->establecimiento)->where('almacen_id', $this->almacen)
+            ->whereHas('turnoCaja', fn ($query) => $query->where('estado', 'abierta'))
             ->findOrFail($datos['ventaPagoId']);
         $service->registrar($datos['ventaPagoId'], $datos['montoPago'], $datos['metodoPago'], $datos['referenciaPago'] ?: null);
         $this->reset('ventaPagoId', 'montoPago', 'referenciaPago');
@@ -480,8 +607,8 @@ class Index extends Component
                 ->where('tenant_id', $tenantId)->where('almacen_id', $this->almacen)], 'cantidad')
             ->when($esVendedor, fn ($query) => $query->whereHas('existencias', fn ($existencias) => $existencias
                 ->where('tenant_id', $tenantId)->where('almacen_id', $this->almacen)->where('cantidad', '>', 0)))
-            ->when(filled($this->busquedaProducto), function ($query): void {
-                $termino = trim($this->busquedaProducto);
+            ->when(filled($this->codigoEscaneado), function ($query): void {
+                $termino = trim($this->codigoEscaneado);
                 $query->where(function ($builder) use ($termino): void {
                     $builder->where('nombre', 'ilike', "%{$termino}%")
                         ->orWhere('sku', 'ilike', "%{$termino}%");
@@ -505,6 +632,24 @@ class Index extends Component
                 ->orderBy('numero_serie')->get(['id', 'producto_id', 'numero_serie', 'codigo_activo'])
                 ->groupBy('producto_id');
 
-        return view('livewire.ventas.index', compact('ventas', 'productos', 'unidadesPorProducto'))->layout('layouts.app');
+        $turnoCaja = $this->turnoCajaActual();
+        $puedeGestionarVentas = $this->esAdministradorOGerente();
+        $cortesPendientes = $puedeGestionarVentas
+            ? SolicitudCierreCaja::query()->where('tenant_id', $tenantId)->where('estado', 'pendiente')
+                ->whereHas('turno', fn ($query) => $query->where('almacen_id', $this->almacen)->where('establecimiento_id', $this->establecimiento))
+                ->with(['turno.usuario:id,name'])->oldest('solicitada_at')->get()
+            : collect();
+        $corteTurnoActual = $turnoCaja?->solicitudesCierre()->latest('id')->first();
+        $ventasConfirmadasTurno = $turnoCaja ? Venta::query()->where('tenant_id', $tenantId)->where('turno_caja_id', $turnoCaja->getKey())->where('estado', 'confirmada') : null;
+        $ventasCanceladasTurno = $turnoCaja ? Venta::query()->where('tenant_id', $tenantId)->where('turno_caja_id', $turnoCaja->getKey())->where('estado', 'cancelada') : null;
+        $pagosPorMetodoTurno = $turnoCaja ? Pago::query()->where('tenant_id', $tenantId)->where('estado', 'pagado')
+            ->whereHas('venta', fn ($query) => $query->where('turno_caja_id', $turnoCaja->getKey()))
+            ->selectRaw('metodo, SUM(monto) AS total')->groupBy('metodo')->pluck('total', 'metodo') : collect();
+        $totalEsperadoTurno = $turnoCaja ? round((float) $turnoCaja->fondo_inicial + (float) $pagosPorMetodoTurno->sum(), 2) : 0.0;
+
+        return view('livewire.ventas.index', compact(
+            'ventas', 'productos', 'unidadesPorProducto', 'turnoCaja', 'puedeGestionarVentas', 'cortesPendientes',
+            'corteTurnoActual', 'ventasConfirmadasTurno', 'ventasCanceladasTurno', 'pagosPorMetodoTurno', 'totalEsperadoTurno',
+        ))->layout('layouts.app');
     }
 }

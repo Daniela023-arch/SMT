@@ -96,7 +96,7 @@
         </div>
     </header>
 
-    <form wire:submit="aplicarFiltros" class="no-print rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+    <form wire:submit="aplicarFiltros" class="no-print rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4 sm:items-end">
             <label class="text-sm font-semibold text-slate-700 dark:text-slate-200">Desde
                 <input type="date" wire:model="desdeFiltro" max="{{ now()->toDateString() }}" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white">
@@ -121,14 +121,21 @@
             <label class="text-sm font-semibold text-slate-700 dark:text-slate-200">Forma de pago
                 <select wire:model="metodoPagoFiltro" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"><option value="">Todas las formas de pago</option><option value="efectivo">Efectivo</option><option value="tarjeta">Tarjeta</option><option value="transferencia">Transferencia</option><option value="otro">Otro</option></select>
             </label>
-            <label class="text-sm font-semibold text-slate-700 dark:text-slate-200">Folio
-                <input type="search" wire:model="folioFiltro" maxlength="80" placeholder="Buscar folio de venta o compra" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
-            </label>
             <label class="text-sm font-semibold text-slate-700 dark:text-slate-200">Estado de venta
                 <select wire:model="estadoVentaFiltro" class="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"><option value="todas">Ventas y cancelaciones</option><option value="confirmada">Solo ventas confirmadas</option><option value="cancelada">Solo cancelaciones</option></select>
             </label>
         </div>
-        <p class="mt-3 text-xs leading-5 text-slate-500 dark:text-slate-400">La fecha de compra usa el día de recepción. Categoría filtra operaciones que incluyan esos productos; proveedor solo afecta compras y forma de pago, ventas. Las cancelaciones no cuentan como ingresos.</p>
+        <div class="mt-5 grid gap-4 rounded-2xl border border-slate-200 bg-slate-50/80 p-4 dark:border-slate-700 dark:bg-slate-950/70 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+            <div class="min-w-0">
+                <label for="report-folio-filter" class="text-sm font-semibold text-slate-800 dark:text-slate-100">Búsqueda rápida por folio</label>
+                <div class="relative mt-2 max-w-2xl">
+                    <svg viewBox="0 0 24 24" class="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
+                    <input id="report-folio-filter" type="search" wire:model="folioFiltro" maxlength="80" placeholder="Escribe un folio de venta o compra" class="w-full rounded-xl border border-slate-300 bg-white py-3 pl-10 pr-4 text-sm placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:ring-blue-950">
+                </div>
+            </div>
+            <p class="text-xs leading-5 text-slate-500 dark:text-slate-400 md:max-w-56">Busca por folio dentro de las fechas y la sucursal seleccionadas.</p>
+        </div>
+        <p class="mt-3 text-xs leading-5 text-slate-500 dark:text-slate-400">La fecha de compra usa el día de compra. Categoría busca operaciones con esos productos; proveedor afecta compras y forma de pago, ventas. Las cancelaciones no cuentan como ingresos.</p>
         @error('almacenFiltro')<p class="mt-3 text-sm text-rose-600">{{ $message }}</p>@enderror
         @error('categoriaFiltro')<p class="mt-3 text-sm text-rose-600">{{ $message }}</p>@enderror
         @error('proveedorFiltro')<p class="mt-3 text-sm text-rose-600">{{ $message }}</p>@enderror
@@ -136,19 +143,23 @@
         @error('folioFiltro')<p class="mt-3 text-sm text-rose-600">{{ $message }}</p>@enderror
         @error('estadoVentaFiltro')<p class="mt-3 text-sm text-rose-600">{{ $message }}</p>@enderror
         @error('rango')<p class="mt-3 text-sm text-rose-600">{{ $message }}</p>@enderror
-        <div class="mt-4 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
-            <button type="button" wire:click="limpiarFiltros" wire:loading.attr="disabled" wire:target="limpiarFiltros,aplicarFiltros" class="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">Restablecer</button>
-            <button type="submit" wire:loading.attr="disabled" wire:target="aplicarFiltros" class="inline-flex items-center gap-2 rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 disabled:opacity-60">
-                <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16l-6.5 7.5V19l-3 1v-7.5L4 5Z"/></svg>
-                <span wire:loading.remove wire:target="aplicarFiltros">Aplicar filtros</span><span wire:loading wire:target="aplicarFiltros">Aplicando…</span>
-            </button>
+        <div class="mt-5 flex flex-col gap-4 border-t border-slate-100 pt-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
+            <div class="min-w-0 text-xs leading-5 text-slate-500 dark:text-slate-400">
+                @if($filtrosPendientes)
+                    <p class="font-medium text-amber-700 dark:text-amber-300">Hay cambios sin aplicar; el reporte mantiene los filtros anteriores.</p>
+                @else
+                    <p>Periodo: {{ \Illuminate\Support\Carbon::parse($desde)->format('d/m/Y') }} – {{ \Illuminate\Support\Carbon::parse($hasta)->format('d/m/Y') }} · {{ $almacenSeleccionado ? $almacenSeleccionado->establecimiento?->nombre.' · '.$almacenSeleccionado->nombre : 'Todos los almacenes asignados' }}</p>
+                    @if($resumenFiltros !== '')<p class="mt-1">{{ $resumenFiltros }}</p>@endif
+                @endif
+            </div>
+            <div class="flex shrink-0 flex-wrap justify-end gap-2">
+                <button type="button" wire:click="limpiarFiltros" wire:loading.attr="disabled" wire:target="limpiarFiltros,aplicarFiltros" class="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">Restablecer</button>
+                <button type="submit" wire:loading.attr="disabled" wire:target="aplicarFiltros" class="inline-flex items-center gap-2 rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 disabled:opacity-60">
+                    <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16l-6.5 7.5V19l-3 1v-7.5L4 5Z"/></svg>
+                    <span wire:loading.remove wire:target="aplicarFiltros">Aplicar filtros</span><span wire:loading wire:target="aplicarFiltros">Aplicando…</span>
+                </button>
+            </div>
         </div>
-        @if($filtrosPendientes)
-            <p class="mt-3 text-right text-xs font-medium text-amber-700 dark:text-amber-300">Hay cambios sin aplicar. El reporte todavía muestra los filtros anteriores.</p>
-        @else
-            <p class="mt-3 text-right text-xs text-slate-500 dark:text-slate-400">Mostrando {{ \Illuminate\Support\Carbon::parse($desde)->format('d/m/Y') }} – {{ \Illuminate\Support\Carbon::parse($hasta)->format('d/m/Y') }} · {{ $almacenSeleccionado ? $almacenSeleccionado->establecimiento?->nombre.' · '.$almacenSeleccionado->nombre : 'Todos los almacenes asignados' }}</p>
-            @if($resumenFiltros !== '')<p class="mt-1 text-right text-xs text-slate-500 dark:text-slate-400">{{ $resumenFiltros }}</p>@endif
-        @endif
     </form>
 
     <div class="report-period-line hidden print:block">

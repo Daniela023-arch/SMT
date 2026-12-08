@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\{Venta,UnidadInventario};
 use App\Models\Almacen;
+use App\Models\TurnoCaja;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -14,9 +15,15 @@ class VentaService
     public function confirmar(Venta $venta): Venta
     {
         return DB::transaction(function () use ($venta): Venta {
+            $turno = TurnoCaja::query()->where('tenant_id', $venta->tenant_id)
+                ->whereKey($venta->turno_caja_id)->lockForUpdate()->first();
+            if ($turno === null || $turno->estado !== 'abierta') {
+                throw ValidationException::withMessages(['venta' => 'Abre un turno de caja antes de confirmar ventas.']);
+            }
+
             $venta = Venta::query()->whereKey($venta->getKey())->lockForUpdate()->firstOrFail();
 
-            if ($venta->estado !== 'borrador') {
+            if ($venta->estado !== 'borrador' || (int) $venta->turno_caja_id !== (int) $turno->getKey()) {
                 throw ValidationException::withMessages(['venta' => 'Solo se pueden confirmar ventas en borrador.']);
             }
 

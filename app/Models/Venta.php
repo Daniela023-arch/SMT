@@ -13,6 +13,7 @@ class Venta extends TenantModel
         'tenant_id',
         'establecimiento_id',
         'almacen_id',
+        'turno_caja_id',
         'usuario_id',
         'folio',
         'estado',
@@ -51,6 +52,11 @@ class Venta extends TenantModel
     public function pagos(): HasMany
     {
         return $this->hasMany(Pago::class, 'venta_id');
+    }
+
+    public function turnoCaja(): BelongsTo
+    {
+        return $this->belongsTo(TurnoCaja::class, 'turno_caja_id');
     }
     public function detallesVenta(): HasMany
     {

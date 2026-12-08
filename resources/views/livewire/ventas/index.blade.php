@@ -34,35 +34,66 @@
         </div>
     @endif
 
+    @if($cortesPendientes->isNotEmpty())
+        <section class="space-y-4 rounded-2xl border border-amber-200 bg-amber-50 p-5 dark:border-amber-900 dark:bg-amber-950/30">
+            <div><h2 class="font-bold text-amber-950 dark:text-amber-100">Cortes pendientes de revisión</h2><p class="mt-1 text-sm text-amber-900/80 dark:text-amber-200/80">Revisa el turno, compara el efectivo y los comprobantes con el total esperado. Solo se cierra si la diferencia es cero.</p></div>
+            @foreach($cortesPendientes as $corte)
+                <article wire:key="corte-pendiente-{{ $corte->id }}" class="rounded-xl border border-amber-200 bg-white p-4 dark:border-amber-900 dark:bg-slate-900">
+                    <div class="flex flex-wrap items-start justify-between gap-3"><div><p class="font-semibold text-slate-950 dark:text-white">{{ $corte->turno?->usuario?->name ?? 'Vendedor' }} · Solicitud {{ $corte->id }}</p><p class="mt-1 text-xs text-slate-500">Enviada {{ $corte->solicitada_at?->format('d/m/Y H:i') }} · Fondo inicial ${{ number_format((float) ($corte->turno?->fondo_inicial ?? 0), 2) }} MXN</p></div><span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">Pendiente</span></div>
+                    <div class="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4"><div class="rounded-lg bg-slate-50 p-3 dark:bg-slate-950"><p class="text-xs text-slate-500">Ventas</p><p class="font-bold text-slate-900 dark:text-white">{{ $corte->ventas_confirmadas }} · ${{ number_format((float) $corte->importe_ventas, 2) }}</p></div><div class="rounded-lg bg-slate-50 p-3 dark:bg-slate-950"><p class="text-xs text-slate-500">Canceladas</p><p class="font-bold text-slate-900 dark:text-white">{{ $corte->ventas_canceladas }} · ${{ number_format((float) $corte->importe_cancelado, 2) }}</p></div><div class="rounded-lg bg-slate-50 p-3 dark:bg-slate-950"><p class="text-xs text-slate-500">Pagos registrados</p><p class="font-bold text-slate-900 dark:text-white">${{ number_format(collect($corte->pagos_por_metodo)->sum(), 2) }}</p><p class="mt-1 text-xs text-slate-500">@foreach($corte->pagos_por_metodo ?? [] as $metodo => $total){{ ucfirst($metodo) }} ${{ number_format((float) $total, 2) }}@if(!$loop->last) · @endif @endforeach</p></div><div class="rounded-lg bg-blue-50 p-3 dark:bg-blue-950/40"><p class="text-xs text-blue-700 dark:text-blue-300">Total esperado</p><p class="font-bold text-blue-950 dark:text-white">${{ number_format((float) $corte->total_esperado, 2) }} MXN</p></div></div>
+                    <form wire:submit="aprobarCorteCaja({{ $corte->id }})" class="mt-4 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end"><label class="text-xs font-semibold text-slate-700 dark:text-slate-200">Total conciliado <span class="font-normal text-slate-500">(efectivo + comprobantes de tarjeta/transferencia)</span><input wire:model="totalesConciliados.{{ $corte->id }}" type="number" min="0" step="0.01" required placeholder="0.00" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"></label><button type="submit" class="rounded-lg bg-indigo-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-800">Verificar y aprobar</button></form>
+                    @error('totalesConciliados.'.$corte->id)<p class="mt-2 text-xs text-rose-700">{{ $message }}</p>@enderror
+                </article>
+            @endforeach
+        </section>
+    @endif
+
+    @if(!$turnoCaja)
+        @if(!$puedeGestionarVentas)
+            <div class="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="abrir-turno-title">
+        @endif
+        <section class="rounded-2xl border border-blue-200 bg-white p-6 shadow-sm dark:border-blue-900 dark:bg-slate-900">
+            <div class="mx-auto max-w-xl text-center"><span class="mx-auto grid size-12 place-items-center rounded-2xl bg-blue-50 text-blue-800 dark:bg-blue-950 dark:text-blue-200"><svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="15" rx="2"/><path d="M7 9h10M7 13h4m5 3h2"/></svg></span><h2 id="abrir-turno-title" class="mt-4 text-xl font-bold text-slate-950 dark:text-white">Abre tu turno de caja</h2><p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Registra el fondo que te entrega el encargado. El punto de venta se habilitará cuando quede guardado.</p>
+                <form wire:submit="abrirTurnoCaja" class="mx-auto mt-5 grid max-w-sm gap-3 sm:grid-cols-[1fr_auto] sm:items-end"><label class="text-left text-xs font-semibold text-slate-700 dark:text-slate-200">Fondo inicial (MXN)<input wire:model="fondoInicial" type="number" min="0" step="0.01" required placeholder="0.00" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950 dark:text-white"></label><button type="submit" class="rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-800">Iniciar turno</button></form>
+                @error('fondoInicial')<p class="mt-2 text-xs text-rose-700">{{ $message }}</p>@enderror
+            </div>
+        </section>
+        @if(!$puedeGestionarVentas)
+            </div>
+        @endif
+    @elseif($turnoCaja->estado === 'solicitada')
+        <section role="status" class="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100"><h2 class="font-bold">Corte enviado para revisión</h2><p class="mt-1 text-sm">Las ventas están pausadas para este turno hasta que un administrador o gerente apruebe o rechace la solicitud.</p>@if($corteTurnoActual)<p class="mt-2 text-sm">Total esperado: <strong>${{ number_format((float) $corteTurnoActual->total_esperado, 2) }} MXN</strong> · {{ $corteTurnoActual->ventas_confirmadas }} ventas · {{ $corteTurnoActual->ventas_canceladas }} canceladas</p>@endif</section>
+    @else
+        <section class="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm dark:border-emerald-900 dark:bg-slate-900">
+            <div class="flex flex-wrap items-start justify-between gap-4"><div><h2 class="font-bold text-slate-950 dark:text-white">Turno de caja abierto</h2><p class="mt-1 text-sm text-slate-500">Inició {{ $turnoCaja->iniciada_at?->format('d/m/Y H:i') }} · Fondo inicial ${{ number_format((float) $turnoCaja->fondo_inicial, 2) }} MXN</p></div><button type="button" wire:click="abrirConfirmacionCorte" class="rounded-lg bg-indigo-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-800">Solicitar corte de caja</button></div>
+            <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-950"><p class="text-xs text-slate-500">Ventas confirmadas</p><p class="font-bold text-slate-950 dark:text-white">{{ $ventasConfirmadasTurno->count() }} · ${{ number_format((float) $ventasConfirmadasTurno->sum('total'), 2) }}</p></div><div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-950"><p class="text-xs text-slate-500">Canceladas</p><p class="font-bold text-slate-950 dark:text-white">{{ $ventasCanceladasTurno->count() }} · ${{ number_format((float) $ventasCanceladasTurno->sum('total'), 2) }}</p></div><div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-950"><p class="text-xs text-slate-500">Pagos por método</p><p class="mt-1 text-xs text-slate-700 dark:text-slate-300">@forelse($pagosPorMetodoTurno as $metodo => $total){{ ucfirst($metodo) }} ${{ number_format((float) $total, 2) }}@if(!$loop->last) · @endif @empty Aún sin pagos @endforelse</p></div><div class="rounded-xl bg-blue-50 p-3 dark:bg-blue-950/40"><p class="text-xs text-blue-700 dark:text-blue-300">Total esperado para conciliar</p><p class="font-bold text-blue-950 dark:text-white">${{ number_format($totalEsperadoTurno, 2) }} MXN</p></div></div>
+            @if($corteTurnoActual?->estado === 'rechazada')<p class="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">El último corte no cuadró (diferencia ${{ number_format((float) $corteTurnoActual->diferencia, 2) }}). Corrige el efectivo o los comprobantes y vuelve a solicitarlo.</p>@endif
+            <p class="mt-3 text-xs text-slate-500">El total esperado incluye el fondo inicial y pagos de todos los métodos. El supervisor contará el efectivo y conciliará los comprobantes antes de aprobar.</p>
+        </section>
+    @endif
+
+    @if($turnoCaja?->estado === 'abierta')
     <section class="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
         <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
             <div class="border-b border-slate-200 p-5 dark:border-slate-800 sm:p-6">
                 <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                    <div><h2 class="font-semibold text-slate-950 dark:text-white">Lector de códigos</h2><p class="mt-1 text-sm text-slate-600 dark:text-slate-300">El lector está listo para recibir el siguiente artículo.</p></div>
+                    <div><h2 class="font-semibold text-slate-950 dark:text-white">Agregar producto</h2><p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Escanea el código o escribe el nombre o SKU en el mismo campo.</p></div>
                 </div>
-                <div class="mt-5 grid gap-5 rounded-xl bg-slate-50 p-4 dark:bg-slate-950">
-                    <div>
-                        <x-barcode-scanner model="codigoEscaneado" action="buscarCodigo" label="Escanear" placeholder="Escanea el código de barras o QR" :camera="false" :submit="false" status="Conecta el lector USB/Bluetooth y escanea el producto; se agregará automáticamente." />
-                        <div class="relative mt-4">
-                            <label for="buscar-producto-pos" class="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">Buscar producto por nombre o SKU</label>
-                            <div class="relative">
-                                <svg viewBox="0 0 24 24" class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-500" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
-                                <input id="buscar-producto-pos" type="search" wire:model.live.debounce.250ms="busquedaProducto" autocomplete="off" placeholder="Escribe el nombre o SKU…" class="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-500 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:placeholder:text-slate-400" />
-                            </div>
-                            @if (filled($busquedaProducto))
-                                <div class="mt-2 max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900" role="listbox" aria-label="Resultados de productos">
-                                    @forelse ($productos as $resultado)
-                                        <button type="button" wire:key="buscar-pos-{{ $resultado->id }}" wire:click="agregarProductoDesdeBusqueda({{ $resultado->id }})" class="flex w-full items-center justify-between gap-3 border-b border-slate-100 px-3 py-2.5 text-left last:border-b-0 hover:bg-blue-50 focus-visible:bg-blue-50 focus-visible:outline-none dark:border-slate-800 dark:hover:bg-slate-800 dark:focus-visible:bg-slate-800" role="option">
-                                            <span class="min-w-0"><span class="block truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{{ $resultado->nombre }}</span><span class="mt-0.5 block truncate text-xs text-slate-500 dark:text-slate-400">{{ $resultado->sku }}</span></span>
-                                            <span class="shrink-0 text-right"><span class="block text-sm font-bold text-slate-900 dark:text-white">${{ number_format((float) $resultado->precio_venta, 2) }}</span><span class="text-[11px] font-semibold text-blue-700 dark:text-blue-300">Agregar +</span></span>
-                                        </button>
-                                    @empty
-                                        <p class="px-3 py-4 text-sm text-slate-500 dark:text-slate-400">No hay productos con ese nombre o SKU.</p>
-                                    @endforelse
-                                </div>
-                            @endif
+                <div class="mt-5 rounded-xl bg-slate-50 p-4 dark:bg-slate-950">
+                    <x-barcode-scanner model="codigoEscaneado" action="buscarCodigo" label="Escanear o escribir producto" placeholder="Código de barras, QR, nombre o SKU…" :camera="false" :submit="false" :live="true" status="Escanea para agregarlo automáticamente o escribe para elegir un producto." />
+                    @if (filled($codigoEscaneado))
+                        <div class="mt-2 max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900" role="listbox" aria-label="Resultados de productos">
+                            @forelse ($productos as $resultado)
+                                <button type="button" wire:key="buscar-pos-{{ $resultado->id }}" wire:click="agregarProductoDesdeBusqueda({{ $resultado->id }})" class="flex w-full items-center justify-between gap-3 border-b border-slate-100 px-3 py-2.5 text-left last:border-b-0 hover:bg-blue-50 focus-visible:bg-blue-50 focus-visible:outline-none dark:border-slate-800 dark:hover:bg-slate-800 dark:focus-visible:bg-slate-800" role="option">
+                                    <span class="min-w-0"><span class="block truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{{ $resultado->nombre }}</span><span class="mt-0.5 block truncate text-xs text-slate-500 dark:text-slate-400">{{ $resultado->sku }}</span></span>
+                                    <span class="shrink-0 text-right"><span class="block text-sm font-bold text-slate-900 dark:text-white">${{ number_format((float) $resultado->precio_venta, 2) }}</span><span class="text-[11px] font-semibold text-blue-700 dark:text-blue-300">Agregar +</span></span>
+                                </button>
+                            @empty
+                                <p class="px-3 py-4 text-sm text-slate-500 dark:text-slate-400">No hay productos con ese nombre o SKU.</p>
+                            @endforelse
                         </div>
-                    </div>
+                    @endif
+                    @error('codigoEscaneado')<p class="mt-2 text-sm font-medium text-rose-700 dark:text-rose-300">{{ $message }}</p>@enderror
                 </div>
             </div>
 
@@ -75,7 +106,7 @@
                     <div class="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3" aria-live="polite">
                         @foreach ($carrito as $indiceArticulo => $articulo)
                             @php($productoAgregado = $articulo['producto'])
-                            @php($incrementoCantidad = $productoAgregado->unidad_medida === 'pieza' ? '1' : '0.001')
+                            @php($incrementoCantidad = '1')
                             <article wire:key="producto-agregado-{{ $productoAgregado->id }}-{{ $indiceArticulo }}" class="flex min-h-28 items-center gap-3 rounded-xl border border-emerald-200 bg-white p-4 shadow-sm transition dark:border-emerald-900/70 dark:bg-slate-900">
                                 <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"><svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m4 7 8-4 8 4v10l-8 4-8-4V7Z"/><path d="m4 7 8 4 8-4M12 11v10"/></svg></span>
                                 <div class="min-w-0 flex-1">
@@ -166,6 +197,7 @@
             </div>
         </aside>
     </section>
+    @endif
 
     @if ($mostrarAutorizacionRetiro)
         @php($productoPendienteRetiro = $productos->firstWhere('id', $productoRetiroId))
@@ -198,8 +230,8 @@
                     <div class="text-left sm:text-right"><p class="text-xl font-bold text-slate-950 dark:text-white">${{ number_format((float) $venta->total, 2) }} <span class="text-xs font-medium">MXN</span></p><p class="text-xs text-slate-600 dark:text-slate-300">Pagado ${{ number_format($pagado, 2) }}</p></div>
                 </div>
                 <div class="mt-4 grid gap-2 border-t border-slate-100 pt-3 dark:border-slate-800 sm:grid-cols-2 lg:grid-cols-3">@foreach($venta->detallesVenta as $detalle)<div class="flex justify-between gap-3 text-sm"><span class="min-w-0 truncate text-slate-700 dark:text-slate-200">{{ number_format((float) $detalle->cantidad, 3) }} × {{ $detalle->producto?->nombre ?? 'Producto eliminado' }}</span><span class="shrink-0 font-medium text-slate-900 dark:text-white">${{ number_format((float) $detalle->total, 2) }}</span></div>@endforeach</div>
-                @if($venta->estado === 'borrador' && $puedeGestionarVentas)
-                    <div class="mt-4 flex justify-end"><button type="button" wire:click="confirmar({{ $venta->id }})" wire:confirm="¿Confirmas la venta y el descuento de las existencias?" class="rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900">Confirmar y descontar stock</button></div>
+                @if($venta->estado === 'borrador' && ($puedeGestionarVentas || (int) $venta->usuario_id === (int) auth()->id()))
+                    <div class="mt-4 flex flex-wrap justify-end gap-2">@if($puedeGestionarVentas)<button type="button" wire:click="confirmar({{ $venta->id }})" class="rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900">Confirmar y descontar stock</button>@endif<button type="button" wire:click="cancelarVentaBorrador({{ $venta->id }})" class="rounded-lg border border-rose-300 bg-white px-4 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-900 dark:bg-slate-900 dark:text-rose-300 dark:hover:bg-rose-950/40">Cancelar borrador</button></div>
                 @elseif($venta->estado === 'confirmada' && $puedeGestionarVentas)
                     <div class="mt-4 rounded-xl bg-slate-50 p-4 dark:bg-slate-950">
                         <p class="mb-3 text-sm font-semibold text-slate-900 dark:text-white">Registrar pago</p>
@@ -219,5 +251,14 @@
         <div>{{ $ventas->links() }}</div>
     </section>
     </div>
+    @endif
+    @if($mostrarConfirmacionCorte)
+        <div class="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm" wire:keydown.escape.window="cancelarConfirmacionCorte" wire:click.self="cancelarConfirmacionCorte" role="dialog" aria-modal="true" aria-labelledby="confirmar-corte-title">
+            <section class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-slate-900 sm:p-6">
+                <div class="flex items-start gap-3"><span class="grid size-10 shrink-0 place-items-center rounded-xl bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-200"><svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16v14H4zM8 9h8M8 13h5"/><path d="m15 17 2 2 4-4"/></svg></span><div><h2 id="confirmar-corte-title" class="font-bold text-slate-950 dark:text-white">Enviar corte a revisión</h2><p class="mt-1 text-sm text-slate-600 dark:text-slate-300">El punto de venta se pausará hasta que un administrador o gerente verifique el total. Si no cuadra, el turno volverá a abrirse para corregirlo.</p></div></div>
+                <div class="mt-4 rounded-xl bg-slate-50 p-3 text-sm dark:bg-slate-950"><p class="text-slate-600 dark:text-slate-300">Total esperado del turno</p><p class="mt-1 text-xl font-bold text-slate-950 dark:text-white">${{ number_format($totalEsperadoTurno, 2) }} MXN</p><p class="mt-1 text-xs text-slate-500">Incluye fondo inicial y pagos en efectivo, tarjeta, transferencia u otro método. Las ventas canceladas se reportan aparte.</p></div>
+                <div class="mt-5 flex justify-end gap-2"><button type="button" wire:click="cancelarConfirmacionCorte" class="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">Seguir vendiendo</button><button type="button" wire:click="solicitarCorteCaja" wire:loading.attr="disabled" class="rounded-lg bg-indigo-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-800 disabled:opacity-60">Enviar solicitud</button></div>
+            </section>
+        </div>
     @endif
 </div>
