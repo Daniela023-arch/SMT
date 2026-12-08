@@ -412,6 +412,13 @@ class Index extends Component
         Flux::toast(variant: 'success', text: 'Venta en borrador creada. Confirma para descontar existencias.');
     }
 
+    public function cerrarResultadoVenta(): void
+    {
+        $this->reset('ventaCompletada');
+        $this->resetErrorBag();
+        $this->dispatch('barcode-ready');
+    }
+
     public function cobrarVenta(VentaService $ventaService, PagoVentaService $pagoService): void
     {
         $this->autorizarVentas();
@@ -425,6 +432,18 @@ class Index extends Component
             'metodoPago' => ['required', 'in:efectivo,tarjeta,transferencia,otro'],
             'importeRecibido' => ['required_if:metodoPago,efectivo', 'nullable', 'numeric', 'gt:0', 'decimal:0,2'],
             'referenciaPago' => ['nullable', 'string', 'max:255'],
+        ], [
+            'lineas.*.producto_id.required' => 'Selecciona un producto antes de cobrar.',
+            'lineas.*.producto_id.exists' => 'El producto seleccionado no está disponible.',
+            'lineas.*.cantidad.required' => 'Ingresa la cantidad del producto.',
+            'lineas.*.cantidad.integer' => 'La cantidad debe ser un número entero.',
+            'lineas.*.cantidad.min' => 'La cantidad debe ser al menos uno.',
+            'importeRecibido.required_if' => 'Ingresa el importe recibido.',
+            'importeRecibido.numeric' => 'El importe recibido debe ser un número válido.',
+            'importeRecibido.gt' => 'El importe recibido debe ser mayor que cero.',
+            'importeRecibido.decimal' => 'El importe recibido debe tener como máximo dos decimales.',
+            'metodoPago.required' => 'Selecciona la forma de pago.',
+            'metodoPago.in' => 'Selecciona una forma de pago válida.',
         ]);
         $tenantId = (int) auth()->user()->tenant_id;
 
@@ -459,7 +478,6 @@ class Index extends Component
         $this->lineas = [['producto_id' => '', 'cantidad' => '1', 'lote_id' => '', 'unidad_inventario_id' => '']];
         $this->resetPage();
         $this->dispatch('barcode-ready');
-        Flux::toast(variant: 'success', text: 'Venta cobrada; existencias y pago registrados.');
     }
 
     /** @param array<int, array<string, mixed>> $lineas */

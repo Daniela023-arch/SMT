@@ -20,14 +20,18 @@
         @endif
     </header>
 
-    @if ($ventaCompletada)
-        <section role="status" class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 font-bold text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-100">Venta confirmada</section>
-    @endif
-
-    @if($errors->any())
-        <div role="alert" class="rounded-xl border border-rose-300 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200">
-            <p class="font-semibold">Revisa la venta antes de continuar</p>
-            <ul class="mt-2 list-inside list-disc space-y-1">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+    @if ($ventaCompletada || $errors->any())
+        <div wire:key="resultado-venta-{{ md5(json_encode([$ventaCompletada, $errors->all()])) }}" x-data="{ abierto: true }" x-show="abierto" x-on:keydown.escape.window="abierto = false; $wire.cerrarResultadoVenta()" class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4" role="dialog" aria-modal="true" aria-labelledby="resultado-venta-titulo">
+            <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl dark:bg-slate-900" role="alert">
+                @if ($errors->any())
+                    <h2 id="resultado-venta-titulo" class="text-lg font-bold text-rose-700 dark:text-rose-300">No se pudo completar la operación</h2>
+                    <ul class="mt-3 list-inside list-disc space-y-1 text-sm text-slate-700 dark:text-slate-200">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+                @else
+                    <h2 id="resultado-venta-titulo" class="text-lg font-bold text-emerald-700 dark:text-emerald-300">Venta confirmada</h2>
+                    <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Cambio: ${{ $ventaCompletada['cambio'] }} MXN</p>
+                @endif
+                <div class="mt-5 flex justify-end"><button type="button" x-on:click="abierto = false; $wire.cerrarResultadoVenta()" class="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700 dark:bg-slate-100 dark:text-slate-900">Cerrar</button></div>
+            </div>
         </div>
     @endif
 
