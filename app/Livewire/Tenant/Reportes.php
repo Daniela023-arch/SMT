@@ -52,6 +52,13 @@ class Reportes extends Component
         $this->hasta = now()->toDateString();
         $this->desdeFiltro = $this->desde;
         $this->hastaFiltro = $this->hasta;
+        if (request()->query('filtrar') === '1') {
+            foreach (['desdeFiltro', 'hastaFiltro', 'almacenFiltro', 'categoriaFiltro', 'proveedorFiltro', 'metodoPagoFiltro', 'folioFiltro', 'estadoVentaFiltro', 'productoFiltro', 'vendedorFiltro', 'tipoMovimientoFiltro'] as $campo) {
+                $valor = request()->query($campo);
+                if (is_string($valor)) $this->{$campo} = $valor;
+            }
+            $this->aplicarFiltros();
+        }
     }
 
     public function aplicarFiltros(): void
@@ -340,6 +347,9 @@ class Reportes extends Component
         $resumenFiltros = collect([
             $nombreCategoria ? 'Categoría: '.$nombreCategoria : null,
             $nombreProveedor ? 'Proveedor: '.$nombreProveedor : null,
+            $this->productoId !== '' ? 'Producto: '.($productosFiltro->firstWhere('id', (int) $this->productoId)?->nombre ?? 'Seleccionado') : null,
+            $this->vendedorId !== '' ? 'Vendedor: '.($vendedoresFiltro->firstWhere('id', (int) $this->vendedorId)?->name ?? 'Seleccionado') : null,
+            $this->tipoMovimiento === 'entradas' ? 'Solo entradas' : ($this->tipoMovimiento === 'salidas' ? 'Solo salidas' : null),
             $this->metodoPago !== '' ? 'Pago: '.$this->metodoPago : null,
             $this->folio !== '' ? 'Folio: '.$this->folio : null,
             $this->estadoVenta === 'cancelada' ? 'Solo cancelaciones' : ($this->estadoVenta === 'confirmada' ? 'Solo ventas confirmadas' : null),
