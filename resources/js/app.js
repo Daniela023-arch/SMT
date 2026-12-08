@@ -351,9 +351,9 @@
             setText('[data-barcode-product-name]', product.nombre);
             setText('[data-barcode-product-sku]', product.sku);
             setText('[data-barcode-product-category]', product.categoria);
-            setText('[data-barcode-product-stock]', Number(product.existencia).toLocaleString('es-MX', { minimumFractionDigits: 3, maximumFractionDigits: 3 }));
+            setText('[data-barcode-product-stock]', Number(product.existencia).toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 3 }));
             setText('[data-barcode-product-location]', product.ubicaciones?.length ? product.ubicaciones.join(', ') : '—');
-            setText('[data-barcode-product-minimum]', Number(product.stock_minimo).toLocaleString('es-MX', { minimumFractionDigits: 3, maximumFractionDigits: 3 }));
+            setText('[data-barcode-product-minimum]', Number(product.stock_minimo).toLocaleString('es-MX', { minimumFractionDigits: 0, maximumFractionDigits: 3 }));
             showOptional('[data-barcode-product-spec]', product.especificacion ? `Medida: ${product.especificacion}` : '');
             const packageText = product.unidad_empaque
                 ? `Empaque: ${product.unidad_empaque}${product.cantidad_por_empaque ? ` · ${Number(product.cantidad_por_empaque).toLocaleString('es-MX')} ${product.unidad}` : ''}`

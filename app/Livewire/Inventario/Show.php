@@ -187,7 +187,7 @@ class Show extends Component
             'stockMinimo' => ['required', 'numeric', 'min:0', 'decimal:0,3'],
             'costoUnitario' => ['required', 'numeric', 'min:0', 'decimal:0,2'],
             'precioVenta' => ['required', 'numeric', 'min:0', 'decimal:0,2'],
-            'ubicacionNombre' => ['required', 'string', 'max:255'],
+            'ubicacionNombre' => [$this->editandoProducto ? 'nullable' : 'required', 'string', 'max:255'],
             'imagen' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:3072'],
         ]);
         Categoria::query()->where('tenant_id', $tenantId)->findOrFail($datos['categoriaId']);
