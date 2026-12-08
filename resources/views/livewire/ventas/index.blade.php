@@ -15,9 +15,9 @@
             <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-950 dark:text-white sm:text-3xl">Punto de venta</h1>
             <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Escanea los artículos, revisa el carrito y registra el cobro de esta caja.</p>
         </div>
-        <div class="flex items-center gap-2">
-        <button type="button" wire:click="$set('mostrarOperaciones', true)" class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">Ventas y confirmaciones <span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs dark:bg-slate-800">{{ $ventas->total() }}</span></button>
-        </div>
+        @if($turnoCaja?->estado === 'abierta')
+            <button type="button" wire:click="abrirConfirmacionCorte" class="rounded-lg bg-indigo-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-800">Solicitar corte de caja</button>
+        @endif
     </header>
 
     @if ($ventaCompletada)
@@ -63,13 +63,6 @@
         @endif
     @elseif($turnoCaja->estado === 'solicitada')
         <section role="status" class="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100"><h2 class="font-bold">Corte enviado para revisión</h2><p class="mt-1 text-sm">Las ventas están pausadas para este turno hasta que un administrador o gerente apruebe o rechace la solicitud.</p>@if($corteTurnoActual)<p class="mt-2 text-sm">Total esperado: <strong>${{ number_format((float) $corteTurnoActual->total_esperado, 2) }} MXN</strong> · {{ $corteTurnoActual->ventas_confirmadas }} ventas · {{ $corteTurnoActual->ventas_canceladas }} canceladas</p>@endif</section>
-    @else
-        <section class="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm dark:border-emerald-900 dark:bg-slate-900">
-            <div class="flex flex-wrap items-start justify-between gap-4"><div><h2 class="font-bold text-slate-950 dark:text-white">Turno de caja abierto</h2><p class="mt-1 text-sm text-slate-500">Inició {{ $turnoCaja->iniciada_at?->format('d/m/Y H:i') }} · Fondo inicial ${{ number_format((float) $turnoCaja->fondo_inicial, 2) }} MXN</p></div><button type="button" wire:click="abrirConfirmacionCorte" class="rounded-lg bg-indigo-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-800">Solicitar corte de caja</button></div>
-            <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-950"><p class="text-xs text-slate-500">Ventas confirmadas</p><p class="font-bold text-slate-950 dark:text-white">{{ $ventasConfirmadasTurno->count() }} · ${{ number_format((float) $ventasConfirmadasTurno->sum('total'), 2) }}</p></div><div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-950"><p class="text-xs text-slate-500">Canceladas</p><p class="font-bold text-slate-950 dark:text-white">{{ $ventasCanceladasTurno->count() }} · ${{ number_format((float) $ventasCanceladasTurno->sum('total'), 2) }}</p></div><div class="rounded-xl bg-slate-50 p-3 dark:bg-slate-950"><p class="text-xs text-slate-500">Pagos por método</p><p class="mt-1 text-xs text-slate-700 dark:text-slate-300">@forelse($pagosPorMetodoTurno as $metodo => $total){{ ucfirst($metodo) }} ${{ number_format((float) $total, 2) }}@if(!$loop->last) · @endif @empty Aún sin pagos @endforelse</p></div><div class="rounded-xl bg-blue-50 p-3 dark:bg-blue-950/40"><p class="text-xs text-blue-700 dark:text-blue-300">Total esperado para conciliar</p><p class="font-bold text-blue-950 dark:text-white">${{ number_format($totalEsperadoTurno, 2) }} MXN</p></div></div>
-            @if($corteTurnoActual?->estado === 'rechazada')<p class="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">El último corte no cuadró (diferencia ${{ number_format((float) $corteTurnoActual->diferencia, 2) }}). Corrige el efectivo o los comprobantes y vuelve a solicitarlo.</p>@endif
-            <p class="mt-3 text-xs text-slate-500">El total esperado incluye el fondo inicial y pagos de todos los métodos. El supervisor contará el efectivo y conciliará los comprobantes antes de aprobar.</p>
-        </section>
     @endif
 
     @if($turnoCaja?->estado === 'abierta')
