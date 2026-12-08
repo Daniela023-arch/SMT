@@ -4,17 +4,13 @@ namespace App\Livewire\Tenant;
 
 use App\Models\Almacen;
 use App\Models\Compra;
-use App\Models\CierreCaja;
+use App\Models\SolicitudCierreCaja;
 use App\Models\DetalleVenta;
 use App\Models\Existencia;
-use App\Models\Pago;
 use App\Models\StockMovimiento;
 use App\Models\Venta;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\ValidationException;
-use App\Services\AuditoriaService;
-use Flux\Flux;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
@@ -27,8 +23,6 @@ class Reportes extends Component
     public string $desdeFiltro = '';
     public string $hastaFiltro = '';
     public string $almacenFiltro = '';
-    public string $efectivoContado = '';
-    public string $notasCierre = '';
 
     public function mount(): void
     {
@@ -114,78 +108,6 @@ class Reportes extends Component
             'mysql', 'mariadb' => "DATE_FORMAT({$columna}, '%Y-%m')",
             default => "to_char({$columna}, 'YYYY-MM')",
         };
-    }
-
-    public function guardarCierreCaja(AuditoriaService $auditoria): void
-    {
-        $this->autorizar();
-        $user = auth()->user();
-        $tenantId = (int) $user->tenant_id;
-        $esAdmin = $user->roles()->where('roles.slug', 'admin')->wherePivot('tenant_id', $tenantId)->exists();
-        abort_unless($esAdmin || $user->puede_ver_punto_venta, 403);
-        if ($this->filtrosPendientes()) {
-            throw ValidationException::withMessages(['rango' => 'Aplica los filtros antes de registrar el cierre de caja.']);
-        }
-
-        $datos = $this->validate([
-            'desde' => ['required', 'date', 'before_or_equal:today'],
-            'hasta' => ['required', 'date', 'after_or_equal:desde', 'before_or_equal:today'],
-            'almacenId' => ['required', 'integer', 'min:1'],
-            'efectivoContado' => ['required', 'numeric', 'gte:0', 'decimal:0,2'],
-            'notasCierre' => ['nullable', 'string', 'max:1000'],
-        ]);
-
-        $almacen = $this->almacenesPermitidos()->with('establecimiento:id,nombre')->findOrFail($datos['almacenId']);
-        $existente = CierreCaja::query()->where('tenant_id', $tenantId)->where('almacen_id', $almacen->id)
-            ->whereDate('fecha_inicio', $datos['desde'])->whereDate('fecha_fin', $datos['hasta'])->exists();
-        if ($existente) {
-            throw ValidationException::withMessages(['cierreCaja' => 'Ya existe un cierre para este almacén y periodo.']);
-        }
-
-        $esperado = (float) $this->pagosEfectivoQuery($tenantId, $esAdmin, $datos['desde'], $datos['hasta'], (int) $almacen->id)->sum('monto');
-        $contado = (float) $datos['efectivoContado'];
-        $cierre = CierreCaja::query()->create([
-            'tenant_id' => $tenantId,
-            'establecimiento_id' => $almacen->establecimiento_id,
-            'almacen_id' => $almacen->id,
-            'usuario_id' => $user->id,
-            'fecha_inicio' => $datos['desde'],
-            'fecha_fin' => $datos['hasta'],
-            'efectivo_esperado' => $esperado,
-            'efectivo_contado' => $contado,
-            'diferencia' => round($contado - $esperado, 2),
-            'notas' => filled($datos['notasCierre'] ?? null) ? trim($datos['notasCierre']) : null,
-        ]);
-
-        $auditoria->registrar((int) $user->id, 'cierre_caja_registrado', 'CierreCaja', (int) $cierre->id, $tenantId, null, [
-            'almacen_id' => $almacen->id,
-            'fecha_inicio' => $datos['desde'],
-            'fecha_fin' => $datos['hasta'],
-            'efectivo_esperado' => $esperado,
-            'efectivo_contado' => $contado,
-            'diferencia' => $cierre->diferencia,
-        ], (int) $almacen->establecimiento_id);
-
-        $this->reset('efectivoContado', 'notasCierre');
-        Flux::toast(variant: 'success', text: 'Cierre de caja registrado. La diferencia quedó guardada en el reporte.');
-    }
-
-    private function pagosEfectivoQuery(int $tenantId, bool $esAdmin, string $desde, string $hasta, ?int $almacenId = null)
-    {
-        $user = auth()->user();
-        $query = Pago::query()->where('pagos.tenant_id', $tenantId)
-            ->where('pagos.metodo', 'efectivo')->where('pagos.estado', 'pagado')
-            ->whereNotNull('pagos.pagado_at')->whereDate('pagos.pagado_at', '>=', $desde)
-            ->whereDate('pagos.pagado_at', '<=', $hasta)
-            ->whereHas('venta', function ($ventas) use ($tenantId, $esAdmin, $user, $almacenId): void {
-                $ventas->where('ventas.tenant_id', $tenantId)->where('ventas.estado', 'confirmada');
-                if ($almacenId !== null) $ventas->where('ventas.almacen_id', $almacenId);
-                if (! $esAdmin) {
-                    $ventas->whereIn('ventas.establecimiento_id', DB::table('usuario_establecimiento')
-                        ->where('tenant_id', $tenantId)->where('usuario_id', $user->id)->select('establecimiento_id'));
-                }
-            });
-        return $query;
     }
 
     private function almacenesPermitidos()
@@ -309,10 +231,10 @@ class Reportes extends Component
                     $join->on('productos.id', '=', 'existencias.producto_id')->where('productos.tenant_id', '=', $tenantId);
                 })->selectRaw('COALESCE(SUM(existencias.cantidad * productos.costo_unitario), 0) as valor')->value('valor');
         }
-        $pagosEfectivoQuery = $verVentas ? $this->pagosEfectivoQuery($tenantId, $esAdmin, $desdeReporte, $hastaReporte, $this->almacenId !== '' ? (int) $this->almacenId : null) : null;
-        $efectivoEsperado = $pagosEfectivoQuery ? (float) (clone $pagosEfectivoQuery)->sum('monto') : 0.0;
-        $cierreCaja = $this->almacenId !== '' ? CierreCaja::query()->where('tenant_id', $tenantId)->where('almacen_id', $this->almacenId)
-            ->whereDate('fecha_inicio', $desdeReporte)->whereDate('fecha_fin', $hastaReporte)->with('usuario:id,name')->first() : null;
+        $cierreCaja = $verVentas && $warehouseIds->isNotEmpty() ? SolicitudCierreCaja::query()->where('tenant_id', $tenantId)
+            ->whereBetween(DB::raw('DATE(solicitada_at)'), [$desdeReporte, $hastaReporte])
+            ->whereHas('turno', fn ($query) => $query->whereIn('almacen_id', $warehouseIds))
+            ->with(['turno.usuario:id,name', 'turno.almacen:id,nombre', 'revisor:id,name'])->latest('solicitada_at')->first() : null;
 
         return view('livewire.tenant.reportes', [
             'esAdmin' => $esAdmin,
@@ -329,7 +251,6 @@ class Reportes extends Component
             'grafica' => $grafica,
             'graficaVentas' => $verVentas,
             'graficaCompras' => $verAlmacen,
-            'efectivoEsperado' => $efectivoEsperado,
             'cierreCaja' => $cierreCaja,
             'totalVentas' => $verVentas ? (float) (clone $ventasQuery)->sum('total') : 0,
             'numeroVentas' => $verVentas ? (clone $ventasQuery)->count() : 0,

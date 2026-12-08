@@ -172,44 +172,25 @@
         <section class="report-card report-cash-close overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
             <div class="border-b border-slate-200 px-5 py-3 dark:border-slate-800">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div><h2 class="font-bold text-slate-950 dark:text-white">Cierre de caja</h2><p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Efectivo esperado según los pagos en efectivo registrados durante el periodo.</p></div>
-                    @if($cierreCaja)<span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">Cierre registrado</span>@else<span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800 dark:bg-amber-950 dark:text-amber-200">Pendiente</span>@endif
+                    <div><h2 class="font-bold text-slate-950 dark:text-white">Cortes de caja</h2><p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Solicitudes de turno y resultado de la revisión del responsable.</p></div>
+                    @if($cierreCaja)<span @class(['rounded-full px-3 py-1 text-xs font-bold', 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' => $cierreCaja->estado === 'aprobada', 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-200' => $cierreCaja->estado === 'rechazada', 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200' => $cierreCaja->estado === 'pendiente'])>{{ ucfirst($cierreCaja->estado) }}</span>@else<span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">Sin solicitudes</span>@endif
                 </div>
             </div>
             <div class="p-5">
                 @if($cierreCaja)
-                    <div class="report-close-values grid gap-3 sm:grid-cols-3">
-                        <div class="report-close-value rounded-xl bg-slate-50 p-4 dark:bg-slate-950"><p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Efectivo esperado</p><p class="mt-1 text-xl font-bold text-slate-950 dark:text-white">${{ number_format((float) $cierreCaja->efectivo_esperado, 2) }} MXN</p></div>
-                        <div class="report-close-value rounded-xl bg-slate-50 p-4 dark:bg-slate-950"><p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Efectivo contado</p><p class="mt-1 text-xl font-bold text-slate-950 dark:text-white">${{ number_format((float) $cierreCaja->efectivo_contado, 2) }} MXN</p></div>
-                        @php $claseDiferencia = (float) $cierreCaja->diferencia < 0 ? 'report-difference-negative' : ((float) $cierreCaja->diferencia > 0 ? 'report-difference-positive' : 'report-difference-zero'); @endphp
-                        <div class="report-close-value rounded-xl bg-slate-50 p-4 dark:bg-slate-950"><p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Diferencia</p><p class="{{ $claseDiferencia }} mt-1 text-xl font-bold">${{ number_format((float) $cierreCaja->diferencia, 2) }} MXN</p></div>
+                    <p class="mb-3 text-xs text-slate-500 dark:text-slate-400">Almacén: {{ $cierreCaja->turno?->almacen?->nombre ?? 'Sin nombre' }}</p>
+                    <div class="report-close-values grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <div class="report-close-value rounded-xl bg-slate-50 p-4 dark:bg-slate-950"><p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Fondo inicial</p><p class="mt-1 text-xl font-bold text-slate-950 dark:text-white">${{ number_format((float) ($cierreCaja->turno?->fondo_inicial ?? 0), 2) }} MXN</p></div>
+                        <div class="report-close-value rounded-xl bg-slate-50 p-4 dark:bg-slate-950"><p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Ventas confirmadas</p><p class="mt-1 text-xl font-bold text-slate-950 dark:text-white">{{ $cierreCaja->ventas_confirmadas }} · ${{ number_format((float) $cierreCaja->importe_ventas, 2) }}</p></div>
+                        <div class="report-close-value rounded-xl bg-slate-50 p-4 dark:bg-slate-950"><p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Canceladas</p><p class="mt-1 text-xl font-bold text-slate-950 dark:text-white">{{ $cierreCaja->ventas_canceladas }} · ${{ number_format((float) $cierreCaja->importe_cancelado, 2) }}</p></div>
+                        <div class="report-close-value rounded-xl bg-slate-50 p-4 dark:bg-slate-950"><p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Pagos por método</p><p class="mt-1 text-sm font-bold text-slate-950 dark:text-white">@forelse($cierreCaja->pagos_por_metodo ?? [] as $metodo => $total){{ ucfirst($metodo) }} ${{ number_format((float) $total, 2) }}@if(!$loop->last)<br>@endif @empty Sin pagos @endforelse</p></div>
+                        <div class="report-close-value rounded-xl bg-blue-50 p-4 dark:bg-blue-950/40"><p class="text-xs font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-300">Total esperado</p><p class="mt-1 text-xl font-bold text-blue-950 dark:text-white">${{ number_format((float) $cierreCaja->total_esperado, 2) }} MXN</p></div>
+                        <div class="report-close-value rounded-xl bg-slate-50 p-4 dark:bg-slate-950"><p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Total conciliado</p><p class="mt-1 text-xl font-bold text-slate-950 dark:text-white">{{ $cierreCaja->total_contado !== null ? '$'.number_format((float) $cierreCaja->total_contado, 2).' MXN' : 'Pendiente de revisión' }}</p></div>
                     </div>
-                    <p class="mt-3 text-xs text-slate-500 dark:text-slate-400">Registró {{ $cierreCaja->usuario?->name ?? 'Usuario eliminado' }} · {{ $cierreCaja->created_at?->format('d/m/Y H:i') }}@if($cierreCaja->notas) · {{ $cierreCaja->notas }}@endif</p>
-                    <div class="report-close-print-only mt-2 text-xs text-slate-500">Almacén: {{ $almacenSeleccionado?->establecimiento?->nombre }} · {{ $almacenSeleccionado?->nombre }}</div>
+                    @if($cierreCaja->diferencia !== null)<p class="mt-3 text-sm font-semibold {{ abs((float) $cierreCaja->diferencia) < 0.005 ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300' }}">Diferencia: ${{ number_format((float) $cierreCaja->diferencia, 2) }} MXN</p>@endif
+                    <p class="mt-3 text-xs text-slate-500 dark:text-slate-400">Solicitó {{ $cierreCaja->turno?->usuario?->name ?? 'Usuario eliminado' }} · {{ $cierreCaja->solicitada_at?->format('d/m/Y H:i') }}@if($cierreCaja->revisada_at) · Revisó {{ $cierreCaja->revisor?->name ?? 'Usuario eliminado' }} el {{ $cierreCaja->revisada_at->format('d/m/Y H:i') }}@endif</p>
                 @else
-                    <div class="report-close-values grid gap-3 sm:grid-cols-3">
-                        <div class="report-close-value rounded-xl bg-blue-50 p-4 dark:bg-blue-950/40"><p class="text-xs font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-300">Efectivo esperado</p><p class="mt-1 text-xl font-bold text-blue-900 dark:text-white">${{ number_format($efectivoEsperado, 2) }} MXN</p></div>
-                        <div class="report-close-value report-close-screen-only rounded-xl bg-slate-50 p-4 dark:bg-slate-950 sm:col-span-2">
-                            @if($almacenId !== '')
-                                <form wire:submit="guardarCierreCaja" class="grid gap-3 sm:grid-cols-[1fr_1.5fr_auto] sm:items-end">
-                                    <label class="text-xs font-semibold text-slate-700 dark:text-slate-200">Efectivo contado
-                                        <input wire:model="efectivoContado" type="number" min="0" step="0.01" required placeholder="0.00" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white">
-                                    </label>
-                                    <label class="text-xs font-semibold text-slate-700 dark:text-slate-200">Observación <span class="font-normal text-slate-500">(opcional)</span>
-                                        <input wire:model="notasCierre" type="text" maxlength="1000" placeholder="Diferencia, entrega de turno…" class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white">
-                                    </label>
-                                    <button type="submit" wire:loading.attr="disabled" wire:target="guardarCierreCaja" class="rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60"><span wire:loading.remove wire:target="guardarCierreCaja">Registrar cierre</span><span wire:loading wire:target="guardarCierreCaja">Guardando…</span></button>
-                                </form>
-                                @error('efectivoContado')<p class="mt-2 text-xs text-rose-600">{{ $message }}</p>@enderror
-                                @error('cierreCaja')<p class="mt-2 text-xs text-rose-600">{{ $message }}</p>@enderror
-                                <p class="mt-2 text-xs text-slate-500">La diferencia se calcula como efectivo contado menos efectivo esperado. El cierre guardado no se puede repetir para el mismo almacén y periodo.</p>
-                            @else
-                                <p class="text-sm font-medium text-slate-700 dark:text-slate-200">Selecciona un almacén en los filtros para contar y cerrar una caja individual.</p>
-                            @endif
-                        </div>
-                        <div class="report-close-print-only report-close-value rounded-xl bg-amber-50 p-4"><p class="text-xs font-semibold uppercase tracking-wide text-amber-700">Estado del cierre</p><p class="mt-1 text-base font-bold text-amber-900">Pendiente de conteo físico</p></div>
-                    </div>
-                    @if($almacenId !== '')<p class="report-close-screen-only mt-2 text-xs text-slate-500">Almacén: {{ $almacenSeleccionado?->establecimiento?->nombre }} · {{ $almacenSeleccionado?->nombre }}</p>@endif
+                    <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-5 text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300">Los cortes ahora se solicitan desde <strong>Punto de venta</strong>. El administrador o gerente registra el total conciliado y el sistema solo aprueba cuando coincide con el fondo inicial más los pagos registrados. Las cancelaciones se reportan por separado.</div>
                 @endif
             </div>
         </section>
