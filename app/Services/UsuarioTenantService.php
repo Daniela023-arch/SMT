@@ -19,7 +19,7 @@ class UsuarioTenantService
 {
     public function puedeAdministrarPersonal(User $actor): bool
     {
-        return $this->esAdmin($actor) || $this->esGerente($actor);
+        return $this->esAdmin($actor) || ($this->esGerente($actor) && $actor->puedeAccederModuloGerente('personal'));
     }
 
     public function sucursalesDisponibles(User $actor)
@@ -175,6 +175,7 @@ class UsuarioTenantService
                 'tenant_id' => $tenantId,
                 'puede_ver_punto_venta' => $puedeVerPuntoVenta,
                 'puede_ver_almacen' => $puedeVerAlmacen,
+                ...($roleSlug === 'gerente' ? collect(['compras', 'reportes', 'personal', 'cortes'])->mapWithKeys(fn ($modulo) => ['puede_ver_'.$modulo => (bool) ($datos['puede_ver_'.$modulo] ?? true)])->all() : []),
             ]);
             if (! $target->exists) {
                 $target->forceFill([

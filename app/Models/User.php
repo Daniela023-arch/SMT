@@ -46,6 +46,15 @@ class User extends Authenticatable implements MustVerifyEmail
             ->withPivot('tenant_id');
     }
 
+    public function puedeAccederModuloGerente(string $modulo): bool
+    {
+        $columnas = ['ventas' => 'puede_ver_punto_venta', 'almacen' => 'puede_ver_almacen', 'compras' => 'puede_ver_compras', 'reportes' => 'puede_ver_reportes', 'personal' => 'puede_ver_personal', 'cortes' => 'puede_ver_cortes'];
+        if (! isset($columnas[$modulo]) || $this->tenant_id === null) return false;
+        $roles = $this->roles()->wherePivot('tenant_id', $this->tenant_id)->where('roles.tenant_id', $this->tenant_id)->pluck('roles.slug');
+        if ($roles->contains('admin')) return true;
+        return $roles->contains('gerente') && (bool) $this->{$columnas[$modulo]};
+    }
+
     public function tienePerfilDeVentasRestringido(): bool
     {
         if ($this->tenant_id === null) return false;

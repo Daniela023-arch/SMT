@@ -39,11 +39,11 @@
         $navItems[] = ['route' => 'dashboard', 'label' => $isAdmin ? 'Mi negocio' : 'Inicio', 'icon' => 'layout-grid'];
     }
     if ($isAdmin || $isGerente) {
-        $navItems[] = ['route' => 'tenant.usuarios', 'label' => 'Personal', 'icon' => 'users'];
-        $navItems[] = ['route' => 'tenant.reportes', 'label' => 'Reportes', 'icon' => 'chart-bar'];
-        $navItems[] = ['route' => 'tenant.cortes-caja', 'label' => 'Cortes de caja', 'icon' => 'chart-bar'];
+        if ($isAdmin || $user->puedeAccederModuloGerente('personal')) $navItems[] = ['route' => 'tenant.usuarios', 'label' => 'Personal', 'icon' => 'users'];
+        if ($isAdmin || $user->puedeAccederModuloGerente('reportes')) $navItems[] = ['route' => 'tenant.reportes', 'label' => 'Reportes', 'icon' => 'chart-bar'];
+        if ($isAdmin || $user->puedeAccederModuloGerente('cortes')) $navItems[] = ['route' => 'tenant.cortes-caja', 'label' => 'Cortes de caja', 'icon' => 'chart-bar'];
     }
-    if ($isAdmin || ($puedeVerAlmacen && $isGerente)) {
+    if ($isAdmin || ($isGerente && $user->puedeAccederModuloGerente('compras'))) {
         $navItems[] = ['route' => 'compras.index', 'label' => 'Compras', 'icon' => 'shopping-bag'];
     }
     if ($isAdmin || $isGerente) {

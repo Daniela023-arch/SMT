@@ -31,7 +31,7 @@ class CompraPolicy
             return true;
         }
 
-        return $user->puede_ver_almacen
+        return $user->puedeAccederModuloGerente('compras')
             && DB::table('usuario_establecimiento')->where('tenant_id', $user->tenant_id)
                 ->where('usuario_id', $user->getKey())->where('establecimiento_id', $almacen->establecimiento_id)->exists();
     }
@@ -39,7 +39,7 @@ class CompraPolicy
     private function puedeGestionarCompras(User $user): bool
     {
         return $this->tieneRol($user, 'admin')
-            || ($user->puede_ver_almacen && $this->tieneRol($user, 'gerente'));
+            || ($user->puedeAccederModuloGerente('compras') && $this->tieneRol($user, 'gerente'));
     }
 
     private function tieneRol(User $user, string $role): bool

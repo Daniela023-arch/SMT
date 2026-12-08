@@ -64,6 +64,9 @@
                         <p class="text-xs text-slate-600 dark:text-slate-300">El gerente solo verá los módulos seleccionados, dentro de sus sucursales asignadas.</p>
                         <label class="flex cursor-pointer items-start gap-3 rounded-lg bg-white p-3 text-sm dark:bg-slate-900"><input type="checkbox" wire:model="puedeVerPuntoVenta" class="mt-0.5 rounded border-slate-300 text-blue-700 focus:ring-blue-600"><span><span class="block font-semibold text-slate-900 dark:text-white">Punto de venta</span><span class="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">Puede abrir cajas y gestionar ventas en sus sucursales.</span></span></label>
                         <label class="flex cursor-pointer items-start gap-3 rounded-lg bg-white p-3 text-sm dark:bg-slate-900"><input type="checkbox" wire:model="puedeVerAlmacen" class="mt-0.5 rounded border-slate-300 text-blue-700 focus:ring-blue-600"><span><span class="block font-semibold text-slate-900 dark:text-white">Almacén e inventario</span><span class="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">Puede consultar y operar los almacenes de sus sucursales.</span></span></label>
+                        @foreach (['Compras' => 'Compras', 'Reportes' => 'Reportes', 'Personal' => 'Personal', 'Cortes' => 'Cortes de caja'] as $clave => $nombreModulo)
+                            <label class="flex cursor-pointer items-center gap-3 rounded-lg bg-white p-3 text-sm dark:bg-slate-900"><input type="checkbox" wire:model="puedeVer{{ $clave }}" class="rounded border-slate-300 text-blue-700"><span class="font-semibold text-slate-900 dark:text-white">{{ $nombreModulo }}</span></label>
+                        @endforeach
                     </fieldset>
                 @endif
 

@@ -41,6 +41,10 @@ class Usuarios extends Component
     public bool $puedeVerPuntoVenta = true;
 
     public bool $puedeVerAlmacen = true;
+    public bool $puedeVerCompras = true;
+    public bool $puedeVerReportes = true;
+    public bool $puedeVerPersonal = true;
+    public bool $puedeVerCortes = true;
 
     public bool $personalHabilitado = true;
 
@@ -87,6 +91,10 @@ class Usuarios extends Component
         $this->activo = (bool) $usuario->activo;
         $this->puedeVerPuntoVenta = (bool) $usuario->puede_ver_punto_venta;
         $this->puedeVerAlmacen = (bool) $usuario->puede_ver_almacen;
+        $this->puedeVerCompras = (bool) $usuario->puede_ver_compras;
+        $this->puedeVerReportes = (bool) $usuario->puede_ver_reportes;
+        $this->puedeVerPersonal = (bool) $usuario->puede_ver_personal;
+        $this->puedeVerCortes = (bool) $usuario->puede_ver_cortes;
         $this->establecimientos = $usuario->establecimientos->pluck('id')->map(fn ($id) => (string) $id)->all();
         $this->almacenes = $usuario->almacenesAsignados->pluck('id')->map(fn ($id) => (string) $id)->all();
         $this->almacenVentaId = $this->rol === 'ventas' ? (string) ($this->almacenes[0] ?? '') : '';
@@ -111,6 +119,10 @@ class Usuarios extends Component
             'activo' => ['required', 'boolean'],
             'puedeVerPuntoVenta' => ['required_if:rol,gerente', 'boolean'],
             'puedeVerAlmacen' => ['required_if:rol,gerente', 'boolean'],
+            'puedeVerCompras' => ['boolean'],
+            'puedeVerReportes' => ['boolean'],
+            'puedeVerPersonal' => ['boolean'],
+            'puedeVerCortes' => ['boolean'],
         ];
         if ($this->usuarioSeleccionado === null) {
             $reglas['password'] = ['required', 'string', 'min:8', 'confirmed'];
@@ -123,6 +135,7 @@ class Usuarios extends Component
         $datos['almacenes'] = $this->rol === 'ventas' ? [(int) $datos['almacenVentaId']] : $datos['almacenes'];
         $datos['puede_ver_punto_venta'] = (bool) ($datos['puedeVerPuntoVenta'] ?? true);
         $datos['puede_ver_almacen'] = (bool) ($datos['puedeVerAlmacen'] ?? true);
+        foreach (['Compras', 'Reportes', 'Personal', 'Cortes'] as $modulo) $datos['puede_ver_'.strtolower($modulo)] = (bool) $datos['puedeVer'.$modulo];
 
         $editando = $this->usuarioSeleccionado !== null;
         $service->guardar(auth()->user(), $datos, $this->usuarioSeleccionado);
@@ -170,7 +183,7 @@ class Usuarios extends Component
 
     private function resetForm(): void
     {
-        $this->reset('usuarioSeleccionado', 'usuarioEnlaceId', 'nombre', 'email', 'establecimientos', 'almacenes', 'almacenVentaId', 'enlaceRestablecimiento', 'emailEnlace', 'password', 'password_confirmation');
+        $this->reset('usuarioSeleccionado', 'usuarioEnlaceId', 'nombre', 'email', 'establecimientos', 'almacenes', 'almacenVentaId', 'enlaceRestablecimiento', 'emailEnlace', 'password', 'password_confirmation', 'puedeVerCompras', 'puedeVerReportes', 'puedeVerPersonal', 'puedeVerCortes');
         $this->rol = 'ventas';
         $this->activo = true;
         $this->puedeVerPuntoVenta = true;

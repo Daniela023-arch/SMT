@@ -18,14 +18,14 @@ class CorteCajaService
             ->join('usuario_rol as ur', 'ur.usuario_id', '=', 'u.id')
             ->join('roles as r', 'r.id', '=', 'ur.rol_id')
             ->where('ue.tenant_id', $tenantId)->where('ue.establecimiento_id', $establecimientoId)
-            ->where('u.tenant_id', $tenantId)->where('u.activo', true)
+            ->where('u.tenant_id', $tenantId)->where('u.activo', true)->where('u.puede_ver_cortes', true)
             ->where('ur.tenant_id', $tenantId)->where('r.tenant_id', $tenantId)->where('r.slug', 'gerente')->exists();
     }
 
     public function puedeRevisar($user, TurnoCaja $turno): bool
     {
         $tenantId = (int) $user->tenant_id;
-        if ($tenantId !== (int) $turno->tenant_id) return false;
+        if ($tenantId !== (int) $turno->tenant_id || ! $user->puedeAccederModuloGerente('cortes')) return false;
         $roles = $user->roles()->wherePivot('tenant_id', $tenantId)->where('roles.tenant_id', $tenantId)->pluck('roles.slug');
         if ((int) $turno->usuario_id === (int) $user->id && ($roles->contains('admin') || $roles->contains('gerente'))) return true;
         if ($this->gerenteAsignado($tenantId, (int) $turno->establecimiento_id)) {

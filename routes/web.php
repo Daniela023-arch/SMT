@@ -56,13 +56,13 @@ Route::middleware(['auth', 'tenant.context', 'active', 'verified', 'tenant.onboa
 
     Route::middleware(['password.changed', 'tenant', 'tenant.active', 'subscription.active'])->group(function (): void {
         Route::livewire('personal', TenantUsuarios::class)
-            ->middleware('role:admin,gerente')
+            ->middleware(['role:admin,gerente', 'manager.module:personal'])
             ->name('tenant.usuarios');
 
-        Route::livewire('cortes-caja', \App\Livewire\Tenant\CortesCaja::class)->middleware('role:admin,gerente')->name('tenant.cortes-caja');
+        Route::livewire('cortes-caja', \App\Livewire\Tenant\CortesCaja::class)->middleware(['role:admin,gerente', 'manager.module:cortes'])->name('tenant.cortes-caja');
 
         Route::livewire('reportes', TenantReportes::class)
-            ->middleware('role:admin,gerente')
+            ->middleware(['role:admin,gerente', 'manager.module:reportes'])
             ->name('tenant.reportes');
 
         Route::livewire('establecimientos', EstablecimientosIndex::class)
@@ -92,7 +92,7 @@ Route::middleware(['auth', 'tenant.context', 'active', 'verified', 'tenant.onboa
             ->name('transferencias.index');
 
         Route::livewire('compras', ComprasIndex::class)
-            ->middleware('role:admin,gerente')
+            ->middleware(['role:admin,gerente', 'manager.module:compras'])
             ->name('compras.index');
     });
 });

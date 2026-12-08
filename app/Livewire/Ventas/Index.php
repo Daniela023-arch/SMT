@@ -109,7 +109,7 @@ class Index extends Component
         if ($turno === null || $turno->estado !== 'abierta') {
             throw ValidationException::withMessages(['cierreCaja' => 'No hay un turno abierto para solicitar el corte.']);
         }
-        $propio = $this->esAdministradorOGerente();
+        $propio = auth()->user()->puedeAccederModuloGerente('cortes');
         if ($propio) {
             $this->validate(['totalCortePropio' => ['required', 'numeric', 'gte:0', 'decimal:0,2']], [
                 'totalCortePropio.required' => 'Ingresa el total contado.',

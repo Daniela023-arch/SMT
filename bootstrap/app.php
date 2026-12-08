@@ -43,6 +43,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'warehouse' => EnsureWarehouseAccess::class,
             'role' => CheckRole::class,
             'permission' => CheckPermission::class,
+            'manager.module' => \App\Http\Middleware\EnsureManagerModule::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

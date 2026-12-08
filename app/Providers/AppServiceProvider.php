@@ -80,6 +80,7 @@ class AppServiceProvider extends ServiceProvider
             EnsureEstablishmentAccess::class,
             EnsureWarehouseAccess::class,
             CheckRole::class,
+            \App\Http\Middleware\EnsureManagerModule::class,
         ]);
         Livewire::setUpdateRoute(static fn ($handle, $path) => Route::post($path, $handle)
             ->middleware(['web', EnsureAuthenticatedTenantDatabase::class]));
