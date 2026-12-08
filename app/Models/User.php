@@ -46,6 +46,13 @@ class User extends Authenticatable implements MustVerifyEmail
             ->withPivot('tenant_id');
     }
 
+    public function tienePerfilDeVentasRestringido(): bool
+    {
+        if ($this->tenant_id === null) return false;
+        $roles = $this->roles()->wherePivot('tenant_id', $this->tenant_id)->where('roles.tenant_id', $this->tenant_id)->pluck('roles.slug');
+        return $roles->contains('ventas') && ! $roles->contains('admin') && ! $roles->contains('gerente');
+    }
+
     public function establecimientos(): BelongsToMany
     {
         return $this->belongsToMany(Establecimiento::class, 'usuario_establecimiento', 'usuario_id', 'establecimiento_id')

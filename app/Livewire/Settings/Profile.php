@@ -36,6 +36,7 @@ class Profile extends Component
     public function updateProfileInformation(): void
     {
         $user = Auth::user();
+        abort_if($user->tienePerfilDeVentasRestringido(), 403);
 
         if ($user instanceof TenantUser && mb_strtolower($this->email) !== mb_strtolower((string) $user->email)
             && TenantUserDirectory::on('central')->where('email', mb_strtolower($this->email))
@@ -100,6 +101,6 @@ class Profile extends Component
     {
         $user = Auth::user();
 
-        return ! $user instanceof MustVerifyEmail || $user->hasVerifiedEmail();
+        return ! $user->tienePerfilDeVentasRestringido() && (! $user instanceof MustVerifyEmail || $user->hasVerifiedEmail());
     }
 }

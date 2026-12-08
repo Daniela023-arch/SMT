@@ -3,7 +3,9 @@
         <flux:navlist aria-label="{{ __('Configuración') }}">
             <flux:navlist.item :href="route('profile.edit')" wire:navigate>{{ __('Perfil') }}</flux:navlist.item>
             <flux:navlist.item :href="route('security.edit')" wire:navigate>{{ __('Seguridad') }}</flux:navlist.item>
+            @unless(auth()->user()->tienePerfilDeVentasRestringido())
             <flux:navlist.item :href="route('appearance.edit')" wire:navigate>{{ __('Apariencia') }}</flux:navlist.item>
+            @endunless
         </flux:navlist>
     </div>
 

@@ -1,4 +1,13 @@
-<div class="space-y-7">
+<div class="pos-layout space-y-7">
+    <style>
+        @media (min-width: 1280px) and (min-height: 800px) {
+            .pos-layout { --pos-space: 1rem; }
+            .pos-layout > :not([hidden]) ~ :not([hidden]) { margin-top: var(--pos-space); }
+            .pos-workspace { height: calc(100dvh - 290px); min-height: 470px; align-items: stretch; }
+            .pos-products { min-height: 0; overflow-y: auto; }
+            .pos-payment { position: static; min-height: 0; overflow-y: auto; }
+        }
+    </style>
     @php
         $carrito = collect($lineas)->map(function ($linea, $indice) use ($productos) {
             $producto = $productos->firstWhere('id', (int) ($linea['producto_id'] ?? 0));
@@ -67,8 +76,8 @@
     @endif
 
     @if($turnoCaja?->estado === 'abierta')
-    <section class="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+    <section class="pos-workspace grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <article class="pos-products overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
             <div class="border-b border-slate-200 p-5 dark:border-slate-800 sm:p-6">
                 <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                     <div><h2 class="font-semibold text-slate-950 dark:text-white">Agregar producto</h2><p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Escanea el código o escribe el nombre o SKU en el mismo campo.</p></div>
@@ -154,7 +163,7 @@
             </div>
         </article>
 
-        <aside class="xl:sticky xl:top-40">
+        <aside class="pos-payment xl:sticky xl:top-40">
             <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
                 <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4 dark:border-slate-800">
                     <div><h2 class="font-semibold text-slate-950 dark:text-white">Venta actual</h2><p class="mt-1 text-xs text-slate-600 dark:text-slate-300">{{ $carrito->count() }} {{ $carrito->count() === 1 ? 'artículo' : 'artículos' }}</p></div>

@@ -23,6 +23,7 @@ class Appearance extends Component
     public function mount(): void
     {
         $user = auth()->user();
+        abort_if($user?->tienePerfilDeVentasRestringido(), 403);
         if ($user?->tenant_id === null) {
             return;
         }

@@ -18,6 +18,8 @@ class DeleteUserForm extends Component
      */
     public function deleteUser(Logout $logout): void
     {
+        abort_if(Auth::user()->tienePerfilDeVentasRestringido(), 403);
+
         $this->validate([
             'password' => $this->currentPasswordRules(),
         ]);
