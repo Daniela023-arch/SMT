@@ -69,7 +69,7 @@
             <section class="space-y-4" aria-label="Resumen del mes">
                 <div><h2 class="text-lg font-bold text-slate-950 dark:text-white">Resumen del mes</h2><p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Del {{ now()->startOfMonth()->format('d/m/Y') }} al {{ now()->format('d/m/Y') }} · Todas las sucursales</p></div>
                 <div class="grid gap-4 md:grid-cols-3">
-                    @foreach ([['Ventas confirmadas', $resumenVentas, $importeVentas, 'Total vendido'], ['Cancelaciones', $resumenCancelaciones, $importeCancelaciones, 'Total cancelado'], ['Compras registradas', $resumenCompras, $importeCompras, 'Gasto registrado']] as [$titulo, $cantidad, $importe, $etiqueta])
+                    @foreach ([['Ventas confirmadas', $resumenVentas, $importeVentas, 'Total vendido'], ['Cancelaciones', $resumenCancelaciones, $importeCancelaciones, 'Total cancelado'], ['Compras de este mes', $resumenCompras, $importeCompras, 'Gasto registrado este mes']] as [$titulo, $cantidad, $importe, $etiqueta])
                         <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"><p class="text-sm font-medium text-slate-500 dark:text-slate-400">{{ $titulo }}</p><p class="mt-2 text-2xl font-bold text-slate-950 dark:text-white">{{ number_format($cantidad) }}</p><p class="mt-1 text-sm font-semibold text-slate-700 dark:text-slate-300">{{ $etiqueta }}: ${{ number_format($importe, 2) }} MXN</p></article>
                     @endforeach
                 </div>

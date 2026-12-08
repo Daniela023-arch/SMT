@@ -14,6 +14,13 @@
             </a>
         </header>
 
+        @if(auth()->user()->puedeAccederModuloGerente('compras'))
+            <section class="grid gap-4 sm:grid-cols-2" aria-label="Compras del mes">
+                <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"><p class="text-sm font-medium text-slate-500 dark:text-slate-400">Compras de este mes</p><p class="mt-2 text-3xl font-bold text-slate-950 dark:text-white">{{ number_format($resumenCompras) }}</p><p class="mt-1 text-xs text-slate-500">En tus sucursales asignadas</p></article>
+                <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"><p class="text-sm font-medium text-slate-500 dark:text-slate-400">Gasto registrado este mes</p><p class="mt-2 text-3xl font-bold text-blue-700 dark:text-blue-300">${{ number_format($importeCompras, 2) }} <span class="text-sm">MXN</span></p><p class="mt-1 text-xs text-slate-500">En tus sucursales asignadas</p></article>
+            </section>
+        @endif
+
         <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Resumen de sucursales asignadas">
             @php($tarjetasResumen = [
                 ['Sucursales a cargo', number_format($sucursalesEnAlcance), 'Asignadas por el administrador', '⌂'],

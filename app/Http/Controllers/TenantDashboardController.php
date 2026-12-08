@@ -156,6 +156,14 @@ class TenantDashboardController
                 ->with(['turno.almacen:id,nombre', 'turno.usuario:id,name', 'revisor:id,name'])->latest('solicitada_at')->first();
         }
 
+        if ($esGerente && $usuario->puedeAccederModuloGerente('compras')) {
+            $comprasGerente = \App\Models\Compra::query()->where('tenant_id', $tenantId)
+                ->whereDate('fecha_compra', '>=', now()->startOfMonth()->toDateString())->whereDate('fecha_compra', '<=', now()->toDateString())
+                ->whereIn('almacen_id', DB::table('almacenes')->where('tenant_id', $tenantId)->whereIn('establecimiento_id', $establecimientoIds)->select('id'));
+            $resumenCompras = (clone $comprasGerente)->count();
+            $importeCompras = (float) (clone $comprasGerente)->sum('subtotal');
+        }
+
         return view($esGerente ? 'dashboard-gerente' : 'dashboard', [
             'resumenVentas' => $resumenVentas, 'importeVentas' => $importeVentas,
             'resumenCancelaciones' => $resumenCancelaciones, 'importeCancelaciones' => $importeCancelaciones,

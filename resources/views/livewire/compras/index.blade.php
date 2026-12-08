@@ -14,17 +14,6 @@
         </div>
     @endif
 
-    <section class="grid gap-4 sm:grid-cols-2">
-        <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Compras de este mes</p>
-            <p class="mt-2 text-3xl font-bold text-slate-950 dark:text-white">{{ $comprasMes }}</p>
-        </article>
-        <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Gasto registrado este mes</p>
-            <p class="mt-2 text-3xl font-bold text-blue-700 dark:text-blue-300">${{ number_format((float) $gastoMes, 2) }} <span class="text-sm font-semibold">MXN</span></p>
-        </article>
-    </section>
-
     <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div class="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
             <h2 class="text-lg font-bold text-slate-950 dark:text-white">Registrar compra recibida</h2>
@@ -91,20 +80,7 @@
         </form>
     </section>
 
-    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <div class="border-b border-slate-200 px-5 py-4 dark:border-slate-800"><h2 class="text-lg font-bold text-slate-950 dark:text-white">Historial de compras</h2><p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Cada registro muestra el gasto real capturado y dónde se recibió la mercancía.</p></div>
-        <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-slate-200 text-left text-sm dark:divide-slate-800">
-                <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-slate-950 dark:text-slate-400"><tr><th class="px-5 py-3">Fecha / folio</th><th class="px-5 py-3">Proveedor</th><th class="px-5 py-3">Almacén</th><th class="px-5 py-3">Productos</th><th class="px-5 py-3 text-right">Gasto</th><th class="px-5 py-3">Registró</th></tr></thead>
-                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                    @forelse($compras as $compra)
-                        <tr class="align-top"><td class="whitespace-nowrap px-5 py-4"><p class="font-semibold text-slate-900 dark:text-white">{{ $compra->folio }}</p><p class="mt-1 text-xs text-slate-500">{{ $compra->fecha_compra?->format('d/m/Y') }}</p></td><td class="px-5 py-4 text-slate-700 dark:text-slate-200">{{ $compra->proveedor?->nombre ?? 'Sin proveedor' }}</td><td class="px-5 py-4 text-slate-700 dark:text-slate-200">{{ $compra->almacen?->establecimiento?->nombre }} · {{ $compra->almacen?->nombre }}</td><td class="px-5 py-4"><ul class="space-y-1 text-slate-700 dark:text-slate-200">@foreach($compra->detalles as $detalle)<li>{{ number_format((float) $detalle->cantidad, 4) }} × {{ $detalle->producto?->nombre }} <span class="text-slate-500">@ ${{ number_format((float) $detalle->costo_unitario, 2) }}</span></li>@endforeach</ul></td><td class="whitespace-nowrap px-5 py-4 text-right font-bold text-slate-900 dark:text-white">${{ number_format((float) $compra->subtotal, 2) }} MXN</td><td class="px-5 py-4 text-slate-600 dark:text-slate-300">{{ $compra->usuario?->name ?? 'Usuario eliminado' }}</td></tr>
-                    @empty
-                        <tr><td colspan="6" class="px-5 py-12 text-center"><p class="font-semibold text-slate-800 dark:text-white">Todavía no hay compras registradas</p><p class="mt-1 text-sm text-slate-500">La primera compra aparecerá aquí después de recibirla.</p></td></tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-        <div class="border-t border-slate-200 p-4 dark:border-slate-800">{{ $compras->links() }}</div>
-    </section>
+    @if(auth()->user()->puedeAccederModuloGerente('reportes'))
+        <div class="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">Consulta las compras anteriores en <a href="{{ route('tenant.reportes') }}#reporte-compras" class="font-semibold text-blue-700 underline dark:text-blue-300">Reportes → Compras registradas</a>.</div>
+    @endif
 </div>

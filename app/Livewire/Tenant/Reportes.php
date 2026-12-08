@@ -268,7 +268,7 @@ class Reportes extends Component
         if ($this->estadoVenta !== 'todas') $operacionesVentaQuery->where('ventas.estado', $this->estadoVenta);
         $cancelacionesQuery = (clone $operacionesVentaQuery)->where('ventas.estado', 'cancelada');
         $ventas = $verVentas ? (clone $operacionesVentaQuery)->with(['usuario:id,name', 'almacen:id,nombre', 'establecimiento:id,nombre'])->latest('created_at')->limit(10)->get() : collect();
-        $compras = $verAlmacen ? (clone $comprasQuery)->with(['proveedor:id,nombre', 'almacen:id,nombre', 'usuario:id,name'])->latest('fecha_compra')->paginate(10, ['*'], 'comprasPagina') : null;
+        $compras = $verAlmacen ? (clone $comprasQuery)->with(['proveedor:id,nombre', 'almacen:id,nombre', 'usuario:id,name', 'detalles.producto:id,nombre,sku'])->latest('fecha_compra')->paginate(10, ['*'], 'comprasPagina') : null;
         $movimientos = $verAlmacen ? (clone $movimientosQuery)->with(['producto:id,nombre,sku', 'usuario:id,name', 'almacenOrigen:id,nombre', 'almacenDestino:id,nombre'])->latest('created_at')->limit(12)->get() : collect();
 
         $detallesVentaQuery = DetalleVenta::query()->where('tenant_id', $tenantId)

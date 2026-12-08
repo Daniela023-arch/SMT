@@ -18,12 +18,10 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Title;
 use Livewire\Component;
-use Livewire\WithPagination;
 
 #[Title('Compras y recepciones | MULTIVERSE')]
 class Index extends Component
 {
-    use WithPagination;
 
     public string $almacenId = '';
     public string $proveedorId = '';
@@ -54,7 +52,6 @@ class Index extends Component
 
     public function updatedAlmacenId(): void
     {
-        $this->resetPage();
         foreach ($this->lineas as &$linea) $linea['producto_id'] = '';
         unset($linea);
     }
@@ -182,15 +179,10 @@ class Index extends Component
         } else {
             $productoQuery->whereRaw('1 = 0');
         }
-        $comprasQuery = Compra::query()->where('tenant_id', $tenantId)->with(['almacen.establecimiento:id,nombre', 'proveedor:id,nombre', 'usuario:id,name', 'detalles.producto:id,nombre,sku'])->latest('fecha_compra')->latest('id');
-        if (! $admin) $comprasQuery->whereIn('almacen_id', $almacenes->modelKeys());
         return view('livewire.compras.index', [
             'almacenes' => $almacenes,
             'productos' => $productoQuery->get(['id', 'sku', 'nombre', 'unidad_medida', 'costo_unitario']),
             'proveedores' => Proveedor::query()->where('tenant_id', $tenantId)->orderBy('nombre')->get(['id', 'nombre']),
-            'compras' => $comprasQuery->paginate(10),
-            'gastoMes' => Compra::query()->where('tenant_id', $tenantId)->whereBetween('fecha_compra', [now()->startOfMonth()->toDateString(), now()->endOfMonth()->toDateString()])->sum('subtotal'),
-            'comprasMes' => Compra::query()->where('tenant_id', $tenantId)->whereBetween('fecha_compra', [now()->startOfMonth()->toDateString(), now()->endOfMonth()->toDateString()])->count(),
         ])->layout('layouts.app');
     }
 }
