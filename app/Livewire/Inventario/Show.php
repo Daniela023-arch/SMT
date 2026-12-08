@@ -50,6 +50,9 @@ class Show extends Component
     public string $filtroCategoria = '';
     public string $filtroUbicacion = '';
     public string $filtroEstado = '';
+    public bool $modalCategorias = false;
+    public string $nombreCategoria = '';
+    public ?int $categoriaEditandoId = null;
     public bool $modalProducto = false;
     public bool $modalMovimiento = false;
     public bool $modalDetalle = false;
@@ -133,6 +136,47 @@ class Show extends Component
         $this->reset('cantidad', 'motivo');
         $this->ubicacionNombre = 'Principal';
         Flux::toast(variant: 'success', text: 'Entrada registrada.');
+    }
+
+    public function abrirCategorias(): void
+    {
+        $this->autorizarAltaProducto();
+        $this->reset('nombreCategoria', 'categoriaEditandoId');
+        $this->resetValidation('nombreCategoria');
+        $this->modalCategorias = true;
+    }
+
+    public function editarCategoria(int $id): void
+    {
+        $this->autorizarAltaProducto();
+        $categoria = Categoria::query()->where('tenant_id', auth()->user()->tenant_id)->findOrFail($id);
+        $this->categoriaEditandoId = $categoria->id;
+        $this->nombreCategoria = $categoria->nombre;
+        $this->resetValidation('nombreCategoria');
+    }
+
+    public function guardarCategoria(): void
+    {
+        $this->autorizarAltaProducto();
+        $this->nombreCategoria = trim($this->nombreCategoria);
+        $this->validate(['nombreCategoria' => ['required', 'string', 'max:255']]);
+        $tenantId = (int) auth()->user()->tenant_id;
+        $duplicada = Categoria::query()->where('tenant_id', $tenantId)
+            ->whereRaw('LOWER(nombre) = ?', [mb_strtolower($this->nombreCategoria)])
+            ->when($this->categoriaEditandoId, fn ($query) => $query->whereKeyNot($this->categoriaEditandoId))->exists();
+        if ($duplicada) {
+            $this->addError('nombreCategoria', 'Ya existe una categoría con ese nombre.');
+            return;
+        }
+        if ($this->categoriaEditandoId) {
+            Categoria::query()->where('tenant_id', $tenantId)->findOrFail($this->categoriaEditandoId)->update(['nombre' => $this->nombreCategoria]);
+        } else {
+            $categoria = Categoria::query()->create(['tenant_id' => $tenantId, 'nombre' => $this->nombreCategoria]);
+            $this->categoriaId = (string) $categoria->id;
+            $this->modalCategorias = false;
+        }
+        $this->reset('nombreCategoria', 'categoriaEditandoId');
+        Flux::toast(variant: 'success', text: 'Categoría guardada.');
     }
 
     public function abrirNuevoProducto(): void
