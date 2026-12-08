@@ -221,7 +221,7 @@
     <section class="max-h-[92vh] w-full max-w-5xl space-y-4 overflow-y-auto rounded-2xl bg-slate-50 p-4 shadow-2xl dark:bg-slate-950 sm:p-6">
         <div class="sticky top-0 z-10 flex items-start justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"><div><p class="text-xs font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-300">Operación</p><h2 id="operaciones-title" class="mt-1 text-xl font-bold text-slate-950 dark:text-white">Ventas y confirmaciones</h2><p class="mt-1 text-sm text-slate-600 dark:text-slate-300">{{ $puedeGestionarVentas ? 'Consulta ventas, confirma borradores y registra pagos.' : 'Consulta la información de ventas de este punto de venta.' }}</p></div><button type="button" wire:click="$set('mostrarOperaciones', false)" class="grid size-9 shrink-0 place-items-center rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800" aria-label="Cerrar ventana">✕</button></div>
 
-        <div class="flex flex-wrap items-end justify-between gap-3"><div><p class="text-sm font-semibold text-blue-700 dark:text-blue-300">Operación</p><h2 class="mt-1 text-xl font-bold text-slate-950 dark:text-white">Ventas recientes</h2><p class="mt-1 text-sm text-slate-600 dark:text-slate-300">{{ $puedeGestionarVentas ? 'Confirma borradores y registra los pagos de ventas confirmadas.' : 'Consulta folios, productos, importes y estado de las ventas.' }}</p></div><span class="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">{{ $ventas->total() }} registros</span></div>
+        <div class="flex flex-wrap items-end justify-between gap-3"><div><p class="text-sm font-semibold text-blue-700 dark:text-blue-300">Operación</p><h2 class="mt-1 text-xl font-bold text-slate-950 dark:text-white">Ventas del turno</h2><p class="mt-1 text-sm text-slate-600 dark:text-slate-300">{{ $puedeGestionarVentas ? 'Confirma borradores y registra los pagos de ventas confirmadas.' : 'Consulta folios, productos, importes y estado de las ventas.' }}</p></div><span class="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">{{ $ventas->total() }} registros</span></div>
         @forelse($ventas as $venta)
             @php($pagado = (float) $venta->pagos->where('estado', 'pagado')->sum('monto'))
             <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
@@ -246,7 +246,7 @@
                 @endif
             </article>
         @empty
-            <div class="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-10 text-center dark:border-slate-700 dark:bg-slate-900"><p class="font-semibold text-slate-800 dark:text-slate-100">Todavía no hay ventas</p><p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Las ventas que registres aparecerán aquí.</p></div>
+            <div class="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-10 text-center dark:border-slate-700 dark:bg-slate-900"><p class="font-semibold text-slate-800 dark:text-slate-100">Todavía no hay ventas</p><p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Las ventas de tu turno actual aparecerán aquí.</p></div>
         @endforelse
         <div>{{ $ventas->links() }}</div>
     </section>

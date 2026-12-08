@@ -97,6 +97,7 @@ class Index extends Component
         $cortes->abrir((int) auth()->user()->tenant_id, (int) $almacen->establecimiento_id,
             (int) $almacen->getKey(), (int) auth()->id(), $datos['fondoInicial']);
         $this->reset('fondoInicial');
+        $this->resetPage();
         Flux::toast(variant: 'success', text: 'Turno abierto. El fondo inicial quedó registrado.');
     }
 
@@ -108,6 +109,7 @@ class Index extends Component
         }
         $cortes->solicitar($turno, (int) auth()->id());
         $this->mostrarConfirmacionCorte = false;
+        $this->resetPage();
         Flux::toast(variant: 'success', text: 'Solicitud enviada. El administrador o gerente debe revisar el corte.');
     }
 
@@ -596,8 +598,10 @@ class Index extends Component
     {
         $this->autorizarVentas();
         $tenantId = (int) auth()->user()->tenant_id;
+        $turnoCaja = $this->turnoCajaActual();
         $ventas = Venta::query()->where('tenant_id', $tenantId)
             ->where('establecimiento_id', $this->establecimiento)->where('almacen_id', $this->almacen)
+            ->where('turno_caja_id', $turnoCaja?->getKey() ?? 0)
             ->with(['detallesVenta.producto', 'pagos', 'usuario:id,name'])->latest('id')->paginate(20);
         $productosEnCarrito = collect($this->lineas)->pluck('producto_id')->filter()->map(fn ($id) => (int) $id)->all();
         $esVendedor = auth()->user()->roles()->where('roles.slug', 'ventas')->wherePivot('tenant_id', $tenantId)->exists();
@@ -632,7 +636,6 @@ class Index extends Component
                 ->orderBy('numero_serie')->get(['id', 'producto_id', 'numero_serie', 'codigo_activo'])
                 ->groupBy('producto_id');
 
-        $turnoCaja = $this->turnoCajaActual();
         $puedeGestionarVentas = $this->esAdministradorOGerente();
         $cortesPendientes = $puedeGestionarVentas
             ? SolicitudCierreCaja::query()->where('tenant_id', $tenantId)->where('estado', 'pendiente')
