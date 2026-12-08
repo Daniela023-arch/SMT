@@ -51,7 +51,7 @@
                 {{-- TEXTO PRINCIPAL --}}
                 <div class="max-w-[34rem] pb-12 pl-1 xl:pb-16">
                     <h2 class="text-4xl font-extrabold leading-[1.12] tracking-tight text-slate-950 xl:text-5xl">
-                        Gestión integral para ferreterías multisucursal
+                        Gestión integral para ferreterías
                     </h2>
 
                     <p class="mt-6 max-w-lg text-lg leading-8 text-slate-600">
