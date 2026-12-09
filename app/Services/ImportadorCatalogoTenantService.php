@@ -18,7 +18,7 @@ class ImportadorCatalogoTenantService
     /**
      * Importa SKU, nombre, categoria, unidad_medida, especificacion_medida, presentacion y precios.
      * Las filas con SKU existente actualizan ese producto dentro del mismo tenant.
-     * Solo acepta categorías oficiales; crea en el tenant las que aún no existan.
+     * Acepta categorías existentes del negocio y categorías oficiales.
      */
     public function importar(int $tenantId, User $usuario, UploadedFile $archivo): ImportacionCsv
     {
@@ -81,9 +81,10 @@ class ImportadorCatalogoTenantService
                 $errores[] = ['fila' => $linea, 'sku' => $sku, 'mensaje' => 'La categoría no puede superar 255 caracteres.'];
                 continue;
             }
-            $categoriaCanonica = $category === '' ? null : CategoriasFerreteria::canonica($category);
+            $categoriaExistente = $category === '' ? null : Categoria::query()->where('tenant_id', $tenantId)->whereRaw('LOWER(nombre) = ?', [mb_strtolower($category)])->first();
+            $categoriaCanonica = $category === '' ? null : ($categoriaExistente?->nombre ?? CategoriasFerreteria::canonica($category));
             if ($category !== '' && $categoriaCanonica === null) {
-                $errores[] = ['fila' => $linea, 'sku' => $sku, 'mensaje' => 'La categoría no pertenece al catálogo oficial. Usa uno de los nombres indicados en la plantilla.'];
+                $errores[] = ['fila' => $linea, 'sku' => $sku, 'mensaje' => 'La categoría no existe en tu negocio ni en el catálogo oficial. Créala antes de importar.'];
                 continue;
             }
             if (($price !== '' && (! is_numeric($price) || (float) $price < 0)) || ($minimum !== '' && (! is_numeric($minimum) || (float) $minimum < 0)) || ($packageQuantity !== '' && (! is_numeric($packageQuantity) || (float) $packageQuantity <= 0))) {

@@ -5,6 +5,7 @@ namespace App\Livewire\Inventario;
 use App\Models\Almacen;
 use App\Models\CodigoIdentificacion;
 use App\Models\Categoria;
+use App\Models\ConfiguracionTenant;
 use App\Models\Existencia;
 use App\Models\Producto;
 use App\Models\StockMovimiento;
@@ -92,10 +93,31 @@ class Show extends Component
     public function updatingFiltroUbicacion(): void { $this->resetPage(); }
     public function updatingFiltroEstado(): void { $this->resetPage(); }
 
+    private function usaUbicaciones(): bool
+    {
+        $config = ConfiguracionTenant::query()->where('tenant_id', auth()->user()->tenant_id)->first();
+        return (bool) data_get($config?->preferencias, 'inventario.usar_ubicaciones', true);
+    }
+
+    public function cambiarUsoUbicaciones(): void
+    {
+        $this->autorizarOperador();
+        $user = auth()->user();
+        abort_unless($user->roles()->where('roles.slug', 'admin')->wherePivot('tenant_id', $user->tenant_id)->exists(), 403);
+        $config = ConfiguracionTenant::query()->firstOrCreate(['tenant_id' => $user->tenant_id]);
+        $preferencias = $config->preferencias ?? [];
+        data_set($preferencias, 'inventario.usar_ubicaciones', ! $this->usaUbicaciones());
+        $config->update(['preferencias' => $preferencias]);
+        $this->filtroUbicacion = '';
+        $this->ubicacionNombre = 'Principal';
+        $this->resetPage();
+        Flux::toast(variant: 'success', text: 'Configuración de ubicaciones actualizada.');
+    }
+
     public function registrarEntrada(InventarioService $service): void
     {
         $this->autorizarOperador();
-        $this->ubicacionNombre = trim($this->ubicacionNombre);
+        $this->ubicacionNombre = $this->usaUbicaciones() ? trim($this->ubicacionNombre) : 'Principal';
         $datos = $this->validate([
             'productoId' => ['required', 'integer', 'min:1'],
             'cantidad' => ['required', 'numeric', 'gt:0', 'decimal:0,4'],
@@ -211,6 +233,7 @@ class Show extends Component
 
     public function guardarProducto(ProductoService $productos, InventarioService $inventario): void
     {
+        if (! $this->usaUbicaciones()) $this->ubicacionNombre = 'Principal';
         $this->editandoProducto ? $this->autorizarEdicionProducto() : $this->autorizarAltaProducto();
         $tenantId = (int) auth()->user()->tenant_id;
         if ($this->editandoProducto) {
@@ -366,6 +389,7 @@ class Show extends Component
 
     public function guardarMovimiento(InventarioService $service): void
     {
+        if (! $this->usaUbicaciones()) $this->ubicacionNombre = 'Principal';
         $this->autorizarOperador();
         $datos = $this->validate([
             'productoSeleccionado' => ['required', 'integer', 'min:1'],
@@ -392,7 +416,7 @@ class Show extends Component
 
     private function obtenerOCrearUbicacion(int $tenantId, string $nombre): Ubicacion
     {
-        $nombre = trim($nombre);
+        $nombre = $this->usaUbicaciones() ? trim($nombre) : 'Principal';
         $ubicacion = Ubicacion::query()->where('tenant_id', $tenantId)->where('almacen_id', $this->almacen)
             ->whereRaw('LOWER(nombre) = ?', [mb_strtolower($nombre)])->first();
         return $ubicacion ?? Ubicacion::query()->create(['tenant_id' => $tenantId, 'almacen_id' => $this->almacen, 'nombre' => $nombre]);
@@ -437,7 +461,7 @@ class Show extends Component
 
         return response()->streamDownload(function (): void {
             echo "sku;nombre;categoria;unidad_medida;stock_inicial;stock_minimo;costo_unitario;precio_venta;ubicacion;codigo_barras\n";
-            echo "TOR-001;Tornillo 1/4;Tornillería;pieza;100;10;2.50;4.00;A-01;750000000001\n";
+            echo "TOR-001;Tornillo 1/4;;pieza;100;10;2.50;4.00;A-01;750000000001\n";
         }, 'plantilla-inventario.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
@@ -753,7 +777,7 @@ class Show extends Component
             ->whereHas('existencias', fn ($stocks) => $stocks->where('tenant_id', $tenantId)->where('almacen_id', $this->almacen))
             ->when($this->buscar !== '', fn ($query) => $query->where(fn ($q) => $q->where('nombre', 'ilike', '%'.$this->buscar.'%')->orWhere('sku', 'ilike', '%'.$this->buscar.'%')->orWhereHas('codigosIdentificacion', fn ($codes) => $codes->where('tenant_id', $tenantId)->where('codigo', 'ilike', '%'.$this->buscar.'%'))))
             ->when($this->filtroCategoria !== '', fn ($query) => $query->where('categoria_id', $this->filtroCategoria))
-            ->when($this->filtroUbicacion !== '', fn ($query) => $query->whereHas('existencias', fn ($stocks) => $stocks->where('tenant_id', $tenantId)->where('almacen_id', $this->almacen)->where('ubicacion_id', $this->filtroUbicacion)))
+            ->when($this->usaUbicaciones() && $this->filtroUbicacion !== '', fn ($query) => $query->whereHas('existencias', fn ($stocks) => $stocks->where('tenant_id', $tenantId)->where('almacen_id', $this->almacen)->where('ubicacion_id', $this->filtroUbicacion)))
             ->when($this->filtroEstado === 'bajo', fn ($query) => $query->whereRaw('(select coalesce(sum(e2.cantidad), 0) from existencias e2 where e2.tenant_id = productos.tenant_id and e2.almacen_id = ? and e2.producto_id = productos.id) <= productos.stock_minimo', [$this->almacen]))
             ->when($this->filtroEstado === 'disponible', fn ($query) => $query->whereRaw('(select coalesce(sum(e2.cantidad), 0) from existencias e2 where e2.tenant_id = productos.tenant_id and e2.almacen_id = ? and e2.producto_id = productos.id) > productos.stock_minimo', [$this->almacen]))
             ->withSum(['existencias as stock_almacen' => fn ($stocks) => $stocks->where('tenant_id', $tenantId)->where('almacen_id', $this->almacen)], 'cantidad')
@@ -777,10 +801,11 @@ class Show extends Component
             ->whereIn('tipo', ['baja_manual', 'salida_manual'])->with('producto:id,sku,nombre')->latest('id')->limit(50)->get();
         $productos = Producto::query()->where('tenant_id', $tenantId)->where('activo', true)->orderBy('nombre')->get(['id', 'sku', 'nombre']);
         $categorias = Categoria::query()->where('tenant_id', $tenantId)->orderBy('nombre')->get(['id', 'nombre']);
+        $usarUbicaciones = $this->usaUbicaciones();
         $ubicaciones = Ubicacion::query()->where('tenant_id', $tenantId)->where('almacen_id', $this->almacen)->orderBy('nombre')->get(['id', 'nombre']);
         $productoEscaneado = $this->productoEscaneadoId ? Producto::query()->where('tenant_id', $tenantId)->whereKey($this->productoEscaneadoId)->with('categoria:id,nombre')->withSum(['existencias as stock_almacen' => fn ($stocks) => $stocks->where('tenant_id', $tenantId)->where('almacen_id', $this->almacen)], 'cantidad')->with(['existencias' => fn ($stocks) => $stocks->where('tenant_id', $tenantId)->where('almacen_id', $this->almacen)->with('ubicacion:id,nombre')])->first() : null;
         $productoDetalle = $this->productoSeleccionado ? Producto::query()->where('tenant_id', $tenantId)->whereKey($this->productoSeleccionado)->with('categoria:id,nombre')->withSum(['existencias as stock_almacen' => fn ($stocks) => $stocks->where('tenant_id', $tenantId)->where('almacen_id', $this->almacen)], 'cantidad')->first() : null;
 
-        return view('livewire.inventario.show', compact('productosInventario', 'productosSuspendidos', 'movimientos', 'bajas', 'productos', 'categorias', 'ubicaciones', 'productoEscaneado', 'productoDetalle'))->layout('layouts.app');
+        return view('livewire.inventario.show', compact('productosInventario', 'productosSuspendidos', 'movimientos', 'bajas', 'productos', 'categorias', 'ubicaciones', 'usarUbicaciones', 'productoEscaneado', 'productoDetalle'))->layout('layouts.app');
     }
 }
