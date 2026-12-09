@@ -52,7 +52,7 @@
         $secciones = [
             'Plataforma' => [
                 ['superadmin.dashboard', 'Dashboard', 'squares-2x2'],
-                ['superadmin.solicitudes', 'Nuevo tenant', 'plus-circle'],
+                ['superadmin.solicitudes', 'Solicitudes', 'plus-circle'],
                 ['superadmin.tenants', 'Inventarios', 'cube'],
                 ['superadmin.usuarios', 'Usuarios', 'users'],
                 ['superadmin.modulos', 'Módulos', 'puzzle-piece'],
