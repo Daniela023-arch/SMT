@@ -36,13 +36,17 @@
     @endif
 
     <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-        <div class="flex flex-wrap gap-3 border-b border-slate-100 p-4 dark:border-zinc-800">
-            <input wire:model.live.debounce.300ms="buscar" class="min-w-[220px] flex-1 rounded-xl border-slate-300 text-sm dark:border-zinc-700 dark:bg-zinc-950" placeholder="Buscar negocio o correo">
-            <select wire:model.live="estadoFiltro" class="rounded-xl border-slate-300 text-sm dark:border-zinc-700 dark:bg-zinc-950">
-                <option value="pendiente">Pendientes</option><option value="aprobada">Aprobadas</option><option value="rechazada">Rechazadas</option><option value="todas">Todas</option>
-            </select>
+        <div class="border-b border-slate-100 bg-slate-50/70 p-5 dark:border-zinc-800 dark:bg-zinc-950/30 sm:p-6">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div><h2 class="text-base font-bold text-slate-950 dark:text-white">Buscar solicitudes</h2><p class="mt-1 text-sm text-slate-500 dark:text-zinc-400">Encuentra un negocio por nombre o correo y filtra por estado.</p></div>
+                <span class="rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-600 ring-1 ring-slate-200 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700">{{ $solicitudes->total() }} {{ $solicitudes->total() === 1 ? 'resultado' : 'resultados' }}</span>
+            </div>
+            <div class="mt-5 grid items-end gap-3 md:grid-cols-[minmax(0,1fr)_minmax(180px,240px)_auto]">
+                <div><label for="buscar-solicitudes" class="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-zinc-300">Negocio o correo</label><div class="relative"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400"><circle cx="11" cy="11" r="7"/><path d="m16 16 4 4"/></svg><input id="buscar-solicitudes" wire:model.live.debounce.300ms="buscar" type="search" class="w-full rounded-xl border-slate-300 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-indigo-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white" placeholder="Ej. Ferretería o correo"></div></div>
+                <div><label for="estado-solicitudes" class="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-zinc-300">Estado</label><select id="estado-solicitudes" wire:model.live="estadoFiltro" class="w-full rounded-xl border-slate-300 bg-white py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-indigo-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"><option value="pendiente">Pendientes</option><option value="aprobada">Aprobadas</option><option value="rechazada">Rechazadas</option><option value="todas">Todas</option></select></div>
+                <button type="button" wire:click="restablecerFiltros" class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800">Restablecer</button>
+            </div>
         </div>
-
         <div class="divide-y divide-slate-100 dark:divide-zinc-800">
             @forelse($solicitudes as $solicitud)
                 <button type="button" wire:key="solicitud-{{ $solicitud->id }}" wire:click="seleccionar({{ $solicitud->id }})" class="grid w-full gap-3 p-4 text-left transition hover:bg-indigo-50/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-600 dark:hover:bg-indigo-950/20 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center sm:px-6">

@@ -38,6 +38,10 @@ class Solicitudes extends Component
     #[Locked]
     public ?string $correoEstado = null;
 
+    public function restablecerFiltros(): void
+    {
+        $this->reset('buscar', 'estadoFiltro');
+    }
     public function updatedAdminNombre(): void
     {
         $this->resetValidation('adminNombre');
