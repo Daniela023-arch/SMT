@@ -259,7 +259,7 @@ class Show extends Component
             'cantidadPorEmpaque' => ['nullable', 'numeric', 'gt:0', 'regex:/^\d+(?:\.0+)?$/'],
             'fabricante' => ['nullable', 'string', 'max:255'],
             'modelo' => ['nullable', 'string', 'max:255'],
-            'stockInicial' => [$this->editandoProducto ? 'nullable' : 'required', 'numeric', 'min:0', 'regex:/^\d+(?:\.0+)?$/'],
+            'stockInicial' => $this->editandoProducto ? ['exclude'] : ['required', 'numeric', 'min:0', 'regex:/^\d+(?:\.0+)?$/'],
             'stockMinimo' => ['required', 'numeric', 'min:0', 'regex:/^\d+(?:\.0+)?$/'],
             'costoUnitario' => ['required', 'numeric', 'min:0', 'decimal:0,2'],
             'precioVenta' => ['required', 'numeric', 'min:0', 'decimal:0,2'],
