@@ -105,6 +105,10 @@ class InventarioService
         ?int $referenciaId = null,
         string $tipo = 'entrada',
     ): StockMovimiento {
+        if ($cantidad !== floor($cantidad)) {
+            throw ValidationException::withMessages(['cantidad' => 'La cantidad debe ser un número entero.']);
+        }
+
         $almacen = Almacen::query()->where('tenant_id', $tenantId)->where('activo', true)->find($almacenId);
 
         if ($almacen === null) {
@@ -141,6 +145,10 @@ class InventarioService
         ?int $referenciaId = null,
         string $tipo = 'salida',
     ): array {
+        if ($cantidad !== floor($cantidad)) {
+            throw ValidationException::withMessages(['cantidad' => 'La cantidad debe ser un número entero.']);
+        }
+
         return DB::transaction(function () use (
             $tenantId, $productoId, $almacenId, $cantidad, $ubicacionOrigenId, $loteId,
             $usuarioId, $motivo, $referenciaTipo, $referenciaId, $tipo,

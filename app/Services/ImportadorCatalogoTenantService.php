@@ -87,6 +87,10 @@ class ImportadorCatalogoTenantService
                 $errores[] = ['fila' => $linea, 'sku' => $sku, 'mensaje' => 'La categoría no existe en tu negocio ni en el catálogo oficial. Créala antes de importar.'];
                 continue;
             }
+            if (($minimum !== '' && ! preg_match('/^\d+(?:\.0+)?$/D', $minimum)) || ($packageQuantity !== '' && ! preg_match('/^\d+(?:\.0+)?$/D', $packageQuantity))) {
+                $errores[] = ['fila' => $linea, 'sku' => $sku, 'mensaje' => 'El stock mínimo y contenido del empaque deben ser números enteros.'];
+                continue;
+            }
             if (($price !== '' && (! is_numeric($price) || (float) $price < 0)) || ($minimum !== '' && (! is_numeric($minimum) || (float) $minimum < 0)) || ($packageQuantity !== '' && (! is_numeric($packageQuantity) || (float) $packageQuantity <= 0))) {
                 $errores[] = ['fila' => $linea, 'sku' => $sku, 'mensaje' => 'Precio y stock mínimo deben ser mayores o iguales a cero; el contenido del empaque debe ser mayor a cero.'];
                 continue;

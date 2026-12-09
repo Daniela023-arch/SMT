@@ -82,6 +82,15 @@ class Show extends Component
     public $imagen = null;
     public ?string $imagenActual = null;
 
+    protected function messages(): array
+    {
+        return [
+            'cantidad.regex' => 'La cantidad debe ser un número entero.',
+            'stockInicial.regex' => 'El stock inicial debe ser un número entero.',
+            'stockMinimo.regex' => 'El stock mínimo debe ser un número entero.',
+            'cantidadPorEmpaque.regex' => 'El contenido del empaque debe ser un número entero.',
+        ];
+    }
     public function mount(int $establecimiento, int $almacen): void
     {
         $this->establecimiento = $establecimiento;
@@ -120,7 +129,7 @@ class Show extends Component
         $this->ubicacionNombre = $this->usaUbicaciones() ? trim($this->ubicacionNombre) : 'Principal';
         $datos = $this->validate([
             'productoId' => ['required', 'integer', 'min:1'],
-            'cantidad' => ['required', 'numeric', 'gt:0', 'decimal:0,4'],
+            'cantidad' => ['required', 'numeric', 'gt:0', 'regex:/^\d+(?:\.0+)?$/'],
             'motivo' => ['nullable', 'string', 'max:1000'],
             'ubicacionNombre' => ['required', 'string', 'max:255'],
         ]);
@@ -247,11 +256,11 @@ class Show extends Component
             'unidadMedida' => ['required', 'string', 'max:30'],
             'especificacionMedida' => ['nullable', 'string', 'max:120'],
             'unidadEmpaque' => ['nullable', 'string', 'max:60'],
-            'cantidadPorEmpaque' => ['nullable', 'numeric', 'gt:0', 'decimal:0,3'],
+            'cantidadPorEmpaque' => ['nullable', 'numeric', 'gt:0', 'regex:/^\d+(?:\.0+)?$/'],
             'fabricante' => ['nullable', 'string', 'max:255'],
             'modelo' => ['nullable', 'string', 'max:255'],
-            'stockInicial' => [$this->editandoProducto ? 'nullable' : 'required', 'numeric', 'min:0', 'decimal:0,4'],
-            'stockMinimo' => ['required', 'numeric', 'min:0', 'decimal:0,3'],
+            'stockInicial' => [$this->editandoProducto ? 'nullable' : 'required', 'numeric', 'min:0', 'regex:/^\d+(?:\.0+)?$/'],
+            'stockMinimo' => ['required', 'numeric', 'min:0', 'regex:/^\d+(?:\.0+)?$/'],
             'costoUnitario' => ['required', 'numeric', 'min:0', 'decimal:0,2'],
             'precioVenta' => ['required', 'numeric', 'min:0', 'decimal:0,2'],
             'ubicacionNombre' => [$this->editandoProducto ? 'nullable' : 'required', 'string', 'max:255'],
@@ -393,7 +402,7 @@ class Show extends Component
         $this->autorizarOperador();
         $datos = $this->validate([
             'productoSeleccionado' => ['required', 'integer', 'min:1'],
-            'cantidad' => ['required', 'numeric', 'gt:0', 'decimal:0,4'],
+            'cantidad' => ['required', 'numeric', 'gt:0', 'regex:/^\d+(?:\.0+)?$/'],
             'motivo' => [$this->tipoMovimiento === 'baja' ? 'required' : 'nullable', 'string', 'max:1000'],
             'ubicacionNombre' => ['required', 'string', 'max:255'],
         ]);
@@ -535,8 +544,8 @@ class Show extends Component
                 $omitidos++;
                 continue;
             }
-            if (! $decimalValido($cantidad) || ! $decimalValido($stockMinimo) || ! $decimalValido($costo, 2) || ! $decimalValido($precio, 2)) {
-                $errores[] = ['fila' => $numeroFila, 'sku' => $sku, 'mensaje' => 'Revisa stock, stock mínimo, costo y precio. Usa números no negativos y punto para los decimales.'];
+            if (! preg_match('/^\d+(?:\.0+)?$/D', $cantidad) || ! preg_match('/^\d+(?:\.0+)?$/D', $stockMinimo) || ! $decimalValido($costo, 2) || ! $decimalValido($precio, 2)) {
+                $errores[] = ['fila' => $numeroFila, 'sku' => $sku, 'mensaje' => 'Stock y stock mínimo deben ser números enteros no negativos. Para los precios, usa punto decimal.'];
                 $omitidos++;
                 continue;
             }
@@ -625,7 +634,7 @@ class Show extends Component
         $this->autorizarOperador();
         $datos = $this->validate([
             'productoId' => ['required', 'integer', 'min:1'],
-            'cantidad' => ['required', 'numeric', 'gt:0', 'decimal:0,4'],
+            'cantidad' => ['required', 'numeric', 'gt:0', 'regex:/^\d+(?:\.0+)?$/'],
             'motivo' => ['required', 'string', 'max:1000'],
         ]);
 

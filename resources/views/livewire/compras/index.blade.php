@@ -62,7 +62,7 @@
                                 </select>
                             </label>
                             <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">Cantidad recibida
-                                <input wire:model="lineas.{{ $indice }}.cantidad" type="number" min="0.0001" step="0.0001" required class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
+                                <input wire:model="lineas.{{ $indice }}.cantidad" type="number" min="1" step="1" required class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white">
                             </label>
                             <label class="text-xs font-semibold text-slate-600 dark:text-slate-300">Costo por unidad (MXN)
                                 <input wire:model="lineas.{{ $indice }}.costo_unitario" type="number" min="0" step="0.01" required class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white">

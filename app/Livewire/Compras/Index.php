@@ -69,9 +69,9 @@ class Index extends Component
             'notas' => ['nullable', 'string', 'max:2000'],
             'lineas' => ['required', 'array', 'min:1'],
             'lineas.*.producto_id' => ['required', 'integer', Rule::exists('productos', 'id')->where('tenant_id', $tenantId)->where('activo', true)],
-            'lineas.*.cantidad' => ['required', 'numeric', 'gt:0', 'decimal:0,4'],
+            'lineas.*.cantidad' => ['required', 'numeric', 'gt:0', 'regex:/^\d+(?:\.0+)?$/'],
             'lineas.*.costo_unitario' => ['required', 'numeric', 'gte:0', 'decimal:0,2'],
-        ]);
+        ], ['lineas.*.cantidad.regex' => 'La cantidad debe ser un número entero.']);
 
         $tenantId = (int) auth()->user()->tenant_id;
         $almacen = $this->almacenAutorizado((int) $datos['almacenId']);
