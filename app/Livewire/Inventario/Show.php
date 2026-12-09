@@ -269,7 +269,7 @@ class Show extends Component
                 'unidad_medida' => trim($datos['unidadMedida']),
                 'especificacion_medida' => trim($datos['especificacionMedida'] ?? '') ?: null,
                 'unidad_empaque' => trim($datos['unidadEmpaque'] ?? '') ?: null,
-                'cantidad_por_empaque' => $datos['cantidadPorEmpaque'] ?? null,
+                'cantidad_por_empaque' => filled($datos['cantidadPorEmpaque'] ?? null) ? $datos['cantidadPorEmpaque'] : null,
                 'fabricante' => trim($datos['fabricante'] ?? '') ?: null,
                 'modelo' => trim($datos['modelo'] ?? '') ?: null,
                 'stock_minimo' => $datos['stockMinimo'],
