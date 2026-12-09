@@ -93,6 +93,8 @@ class Dashboard extends Component
             ->orderBy('fin_at')->limit(5)->get();
 
         return view('livewire.superadministrador.dashboard', [
+            'usuariosTotalesLista' => User::query()->where('id', '<>', (int) auth()->id())->count(),
+            'usuariosActivosLista' => User::query()->where('id', '<>', (int) auth()->id())->where('activo', true)->count(),
             'totalTenants' => Tenant::query()->count(),
             'tenantsActivos' => Tenant::query()->where('estado', 'activo')->count(),
             'solicitudesPendientes' => SolicitudInventario::query()->where('estado', 'pendiente')->count(),

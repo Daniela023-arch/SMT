@@ -56,10 +56,10 @@ Route::middleware(['auth', 'tenant.context', 'active', 'verified', 'tenant.onboa
 
     Route::middleware(['password.changed', 'tenant', 'tenant.active', 'subscription.active'])->group(function (): void {
         Route::livewire('personal', TenantUsuarios::class)
-            ->middleware(['role:admin,gerente', 'manager.module:personal'])
+            ->middleware(['role:admin,gerente', 'module:usuarios', 'manager.module:personal'])
             ->name('tenant.usuarios');
 
-        Route::livewire('cortes-caja', \App\Livewire\Tenant\CortesCaja::class)->middleware(['role:admin,gerente', 'manager.module:cortes'])->name('tenant.cortes-caja');
+        Route::livewire('cortes-caja', \App\Livewire\Tenant\CortesCaja::class)->middleware(['role:admin,gerente', 'module:cortes', 'manager.module:cortes'])->name('tenant.cortes-caja');
 
         Route::livewire('reportes', TenantReportes::class)
             ->middleware(['role:admin,gerente', 'manager.module:reportes'])

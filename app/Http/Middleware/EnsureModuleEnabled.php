@@ -19,6 +19,13 @@ class EnsureModuleEnabled
             ->whereHas('modulo', fn ($query) => $query->where('clave', $module)->where('activo', true))
             ->exists();
 
+        // Los negocios anteriores no tenían estos dos módulos configurados.
+        // Solo se mantiene su acceso cuando no existe una decisión explícita.
+        if (! $enabled && in_array($module, ['usuarios', 'cortes'], true) && $tenantId !== null) {
+            $configured = ModuloTenant::query()->where('tenant_id', $tenantId)
+                ->whereHas('modulo', fn ($query) => $query->where('clave', $module))->exists();
+            $enabled = ! $configured;
+        }
         if (! $enabled) {
             abort(Response::HTTP_FORBIDDEN, 'Este módulo no está habilitado para el tenant.');
         }

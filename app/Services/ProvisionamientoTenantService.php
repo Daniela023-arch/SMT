@@ -51,6 +51,10 @@ class ProvisionamientoTenantService
                 throw ValidationException::withMessages(['adminEmail' => 'Ya existe un usuario con el correo de contacto de esta solicitud.']);
             }
 
+            foreach (['usuarios' => 'Personal', 'cortes' => 'Cortes de caja'] as $clave => $nombre) {
+                Modulo::query()->firstOrCreate(['clave' => $clave], ['nombre' => $nombre, 'activo' => true]);
+            }
+
             $modulosDisponibles = Modulo::query()
                 ->where('activo', true)
                 ->whereIn('clave', $modulos)
@@ -87,6 +91,13 @@ class ProvisionamientoTenantService
                 ]);
             }
 
+            foreach (['usuarios', 'cortes'] as $claveOpcional) {
+                $modulo = Modulo::query()->where('clave', $claveOpcional)->firstOrFail();
+                ModuloTenant::query()->updateOrCreate(
+                    ['tenant_id' => $tenant->getKey(), 'modulo_id' => $modulo->getKey()],
+                    ['habilitado' => in_array($claveOpcional, $modulos, true)],
+                );
+            }
             $passwordTemporal = Str::random(32);
             $administrador = new User;
             $administrador->forceFill([

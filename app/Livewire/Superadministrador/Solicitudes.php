@@ -7,6 +7,7 @@ use App\Models\PlanSuscripcion;
 use App\Models\SolicitudInventario;
 use App\Services\ProvisionamientoTenantService;
 use Flux\Flux;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -22,7 +23,9 @@ class Solicitudes extends Component
 
     public string $adminNombre = '';
 
-    public array $modulos = ['sucursales', 'productos', 'stock', 'ventas', 'transferencias'];
+    private const MODULOS_SOLICITUD = ['sucursales', 'stock', 'ventas', 'usuarios', 'cortes'];
+
+    public array $modulos = ['sucursales', 'stock', 'ventas', 'usuarios', 'cortes'];
 
     public string $motivoRechazo = '';
 
@@ -67,9 +70,14 @@ class Solicitudes extends Component
         $datos = $this->validate([
             'solicitudSeleccionada' => ['required', 'integer', 'exists:solicitudes_inventario,id'],
             'adminNombre' => ['required', 'string', 'min:2', 'max:120'],
-            'modulos' => ['required', 'array', 'min:1'],
-            'modulos.*' => ['required', 'string', 'distinct', 'exists:modulos,clave'],
+            'modulos' => ['present', 'array'],
+            'modulos.*' => ['required', 'string', 'distinct', Rule::in(self::MODULOS_SOLICITUD)],
         ]);
+
+        if ((in_array('stock', $datos['modulos'], true) || in_array('ventas', $datos['modulos'], true)) && ! in_array('sucursales', $datos['modulos'], true)) {
+            $this->addError('modulos', 'Selecciona Sucursales para habilitar Inventario o Punto de venta.');
+            return;
+        }
 
         $resultado = $service->aprobarSolicitud(
             (int) $datos['solicitudSeleccionada'],
@@ -171,7 +179,7 @@ class Solicitudes extends Component
             'solicitudActual' => $this->solicitudSeleccionada
                 ? SolicitudInventario::query()->with(['tipoInventario:id,nombre', 'planSuscripcion'])->find($this->solicitudSeleccionada)
                 : null,
-            'modulosDisponibles' => Modulo::query()->where('activo', true)->orderBy('nombre')->get(),
+            'modulosDisponibles' => collect(['usuarios' => 'Personal', 'cortes' => 'Cortes de caja', 'sucursales' => 'Sucursales', 'stock' => 'Inventario', 'ventas' => 'Punto de venta'])->map(fn ($nombre, $clave) => (object) compact('nombre', 'clave'))->values(),
             'pendientes' => SolicitudInventario::query()->where('estado', 'pendiente')->count(),
         ])->layout('layouts.superadministrador');
     }

@@ -10,13 +10,14 @@
         </a>
     </header>
 
-    <section aria-label="Resumen de la plataforma" class="grid grid-cols-2 gap-4 lg:grid-cols-6">
+    <section aria-label="Resumen de la plataforma" class="grid grid-cols-2 gap-4 lg:grid-cols-4 xl:grid-cols-7">
         @foreach ([
             ['Tenants activos', number_format($tenantsActivos), 'registrados en la plataforma', '▣', 'bg-blue-50 text-blue-800'],
             ['Solicitudes pendientes', number_format($solicitudesPendientes), 'requieren revisión', '◷', 'bg-amber-50 text-amber-700'],
             ['Suscripciones activas', number_format($suscripcionesActivas), $planesActivos.' planes disponibles', '✓', 'bg-emerald-50 text-emerald-700'],
             ['Próximas a vencer', number_format($porVencer), 'en los siguientes 15 días', '!', 'bg-rose-50 text-rose-700'],
-            ['Cuentas de acceso', number_format($usuariosRegistrados), 'superadmins y directorio central', '♙', 'bg-sky-50 text-sky-700'],
+            ['Usuarios totales', number_format($usuariosTotalesLista), 'cuentas en el listado de usuarios', '♙', 'bg-sky-50 text-sky-700'],
+            ['Cuentas activas', number_format($usuariosActivosLista), 'cuentas con acceso habilitado', '✓', 'bg-emerald-50 text-emerald-700'],
             ['Ingresos (mes)', '$'.number_format($ingresosMes, 0).' MXN', (app()->environment('local') ? 'pagos simulados de demostración' : 'pagos confirmados'), '$', 'bg-emerald-50 text-emerald-700'],
         ] as [$label, $value, $hint, $icon, $tone])
             <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md">

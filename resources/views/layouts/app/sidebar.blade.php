@@ -29,6 +29,11 @@
         ->where('usuario_almacen.tenant_id', $tenantId)->where('usuario_almacen.usuario_id', $user->getKey())
         ->where('almacenes.tenant_id', $tenantId)->where('almacenes.activo', true)->where('establecimientos.activo', true)
         ->first(['almacenes.id', 'almacenes.establecimiento_id']) : null;
+    $modulosOpcionales = \App\Models\ModuloTenant::query()->where('tenant_id', $tenantId)
+        ->whereHas('modulo', fn ($query) => $query->whereIn('clave', ['usuarios', 'cortes']))
+        ->with('modulo:id,clave,activo')->get()->keyBy(fn ($item) => $item->modulo?->clave);
+    $moduloDisponible = fn ($clave) => ! $modulosOpcionales->has($clave)
+        || ($modulosOpcionales[$clave]->habilitado && $modulosOpcionales[$clave]->modulo?->activo);
     $navItems = [
     ];
     if ($isVentas && $puedeVerPuntoVenta) {
@@ -39,9 +44,9 @@
         $navItems[] = ['route' => 'dashboard', 'label' => $isAdmin ? 'Mi negocio' : 'Inicio', 'icon' => 'layout-grid'];
     }
     if ($isAdmin || $isGerente) {
-        if ($isAdmin || $user->puedeAccederModuloGerente('personal')) $navItems[] = ['route' => 'tenant.usuarios', 'label' => 'Personal', 'icon' => 'users'];
+        if ($moduloDisponible('usuarios') && ($isAdmin || $user->puedeAccederModuloGerente('personal'))) $navItems[] = ['route' => 'tenant.usuarios', 'label' => 'Personal', 'icon' => 'users'];
         if ($isAdmin || $user->puedeAccederModuloGerente('reportes')) $navItems[] = ['route' => 'tenant.reportes', 'label' => 'Reportes', 'icon' => 'chart-bar'];
-        if ($isAdmin || $user->puedeAccederModuloGerente('cortes')) $navItems[] = ['route' => 'tenant.cortes-caja', 'label' => 'Cortes de caja', 'icon' => 'chart-bar'];
+        if ($moduloDisponible('cortes') && ($isAdmin || $user->puedeAccederModuloGerente('cortes'))) $navItems[] = ['route' => 'tenant.cortes-caja', 'label' => 'Cortes de caja', 'icon' => 'chart-bar'];
     }
     if ($isAdmin || ($isGerente && $user->puedeAccederModuloGerente('compras'))) {
         $navItems[] = ['route' => 'compras.index', 'label' => 'Compras', 'icon' => 'shopping-bag'];
