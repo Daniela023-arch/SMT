@@ -66,6 +66,7 @@ class Show extends Component
     public int $productoSeleccionado = 0;
     public ?int $productoEscaneadoId = null;
     public string $nombre = '';
+    public string $descripcion = '';
     public string $sku = '';
     public string $codigoBarras = '';
     public string $categoriaId = '';
@@ -223,6 +224,7 @@ class Show extends Component
         $producto = $this->productoDelAlmacen($productoId, true);
         $this->productoSeleccionado = (int) $producto->id;
         $this->nombre = $producto->nombre;
+        $this->descripcion = (string) ($producto->descripcion ?? '');
         $this->sku = $producto->sku;
         $this->codigoBarras = (string) $producto->codigosIdentificacion()->where('tipo', 'barcode')->value('codigo');
         $this->categoriaId = (string) ($producto->categoria_id ?? '');
@@ -250,6 +252,7 @@ class Show extends Component
         }
         $datos = $this->validate([
             'nombre' => ['required', 'string', 'max:255'],
+            'descripcion' => ['nullable', 'string', 'max:2000'],
             'sku' => ['required', 'string', 'max:100'],
             'codigoBarras' => ['nullable', 'string', 'max:255'],
             'categoriaId' => ['required', 'integer', 'exists:categorias,id'],
@@ -273,6 +276,7 @@ class Show extends Component
         DB::transaction(function () use ($datos, $productos, $inventario, $tenantId, &$imagenAnterior): void {
             $atributos = [
                 'nombre' => trim($datos['nombre']),
+                'descripcion' => trim($datos['descripcion'] ?? '') ?: null,
                 'sku' => trim($datos['sku']),
                 'categoria_id' => (int) $datos['categoriaId'],
                 'unidad_medida' => trim($datos['unidadMedida']),
@@ -442,7 +446,7 @@ class Show extends Component
 
     private function resetFormularioProducto(): void
     {
-        $this->reset('productoSeleccionado', 'nombre', 'sku', 'codigoBarras', 'categoriaId', 'fabricante', 'modelo', 'especificacionMedida', 'unidadEmpaque', 'cantidadPorEmpaque');
+        $this->reset('productoSeleccionado', 'nombre', 'descripcion', 'sku', 'codigoBarras', 'categoriaId', 'fabricante', 'modelo', 'especificacionMedida', 'unidadEmpaque', 'cantidadPorEmpaque');
         $this->reset('imagen');
         $this->imagenActual = null;
         $this->productoEscaneadoId = null;
