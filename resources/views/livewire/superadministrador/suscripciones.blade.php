@@ -60,7 +60,7 @@
                 <div class="grid min-h-64 place-items-center p-8 text-center"><div><span class="mx-auto grid size-12 place-items-center rounded-2xl bg-slate-100 text-slate-500 dark:bg-zinc-800 dark:text-zinc-300"><svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 5.5v15"/></svg></span><h3 class="mt-3 font-bold text-slate-900 dark:text-white">No encontramos suscripciones</h3><p class="mt-1 text-sm text-slate-500 dark:text-zinc-400">Ajusta la búsqueda o registra una nueva suscripción.</p><button type="button" wire:click="abrirCrear" class="mt-4 rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-800">Crear suscripción</button></div></div>
             @endforelse
         </div>
-        @if($suscripciones->hasPages())<div class="border-t border-slate-100 p-4 dark:border-zinc-800">{{ $suscripciones->links() }}</div>@endif
+        @if($suscripciones->hasPages())<div class="border-t border-slate-100 p-4 dark:border-zinc-800">{{ $suscripciones->links(data: ['scrollTo' => false]) }}</div>@endif
     </section>
 
     @if($mostrarCrear)

@@ -70,7 +70,7 @@
                     @endforelse
                 </tbody>
             </table></div>
-            <div class="border-t border-slate-100 p-4">{{ $usuarios->links() }}</div>
+            <div class="border-t border-slate-100 p-4">{{ $usuarios->links(data: ['scrollTo' => false]) }}</div>
         </div>
     </section>
 
@@ -86,7 +86,7 @@
                     <article class="grid gap-2 px-5 py-4 sm:grid-cols-[1fr_auto] sm:items-center"><div><p class="font-semibold text-slate-900">{{ str_replace('_', ' ', $evento->accion) }} <span class="font-normal text-slate-500">· {{ $evento->entidad ?? 'Evento' }}</span></p><p class="mt-1 text-xs text-slate-500">{{ $evento->tenant?->nombre ?? 'Plataforma' }} · {{ $evento->usuario?->name ?? 'Sistema' }}</p></div><time class="text-xs text-slate-500">{{ $evento->created_at?->format('d/m/Y H:i') }}</time></article>
                 @empty<p class="p-6 text-center text-sm text-slate-500">Sin eventos para los filtros seleccionados.</p>@endforelse
             </div>
-            <div class="border-t border-slate-100 p-4">{{ $auditorias->links() }}</div>
+            <div class="border-t border-slate-100 p-4">{{ $auditorias->links(data: ['scrollTo' => false]) }}</div>
         </div>
     </section>
 

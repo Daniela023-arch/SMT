@@ -71,7 +71,7 @@
                 </tbody>
             </table>
         </div>
-        <div class="border-t border-slate-200 px-4 py-3 dark:border-slate-800">{{ $productos->links() }}</div>
+        <div class="border-t border-slate-200 px-4 py-3 dark:border-slate-800">{{ $productos->links(data: ['scrollTo' => false]) }}</div>
     </section>
 
     @if($mostrarFormulario)

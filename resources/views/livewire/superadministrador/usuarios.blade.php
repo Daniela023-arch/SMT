@@ -47,7 +47,7 @@
                 </tbody>
             </table>
         </div>
-        <div class="p-4">{{ $usuarios->links() }}</div>
+        <div class="p-4">{{ $usuarios->links(data: ['scrollTo' => false]) }}</div>
     </section>
     @if($usuarioCambioPendiente)
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm" wire:click.self="cancelarCambioActivo" wire:keydown.escape="cancelarCambioActivo" role="dialog" aria-modal="true" aria-labelledby="confirmar-acceso-titulo">

@@ -64,7 +64,7 @@
                 <p class="p-10 text-center text-sm text-slate-500 dark:text-zinc-400">No hay solicitudes con estos filtros.</p>
             @endforelse
         </div>
-        <div class="border-t border-slate-100 p-4 dark:border-zinc-800">{{ $solicitudes->links() }}</div>
+        <div class="border-t border-slate-100 p-4 dark:border-zinc-800">{{ $solicitudes->links(data: ['scrollTo' => false]) }}</div>
     </section>
 
     @if($solicitudActual)

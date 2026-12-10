@@ -160,6 +160,6 @@
             <div class="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-12 text-center dark:border-slate-700 dark:bg-slate-900"><span class="mx-auto grid size-12 place-items-center rounded-2xl bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300"><svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h13l-3-3m6 13H7l3 3"/><path d="M17 4l3 3-3 3M7 14l-3 3 3 3"/></svg></span><p class="mt-3 font-semibold text-slate-800 dark:text-slate-100">Aún no hay traspasos</p><p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Cuando solicites o recibas mercancía, su seguimiento aparecerá aquí.</p></div>
         @endforelse
 
-        {{ $transferencias->links() }}
+        {{ $transferencias->links(data: ['scrollTo' => false]) }}
     </section>
 </div>

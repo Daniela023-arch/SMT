@@ -250,7 +250,7 @@
         @empty
             <div class="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-10 text-center dark:border-slate-700 dark:bg-slate-900"><p class="font-semibold text-slate-800 dark:text-slate-100">Todavía no hay ventas</p><p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Las ventas de tu turno actual aparecerán aquí.</p></div>
         @endforelse
-        <div>{{ $ventas->links() }}</div>
+        <div>{{ $ventas->links(data: ['scrollTo' => false]) }}</div>
     </section>
     </div>
     @endif
