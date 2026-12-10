@@ -17,6 +17,13 @@ class EstablecimientoService
             throw ValidationException::withMessages(['tipo' => 'El establecimiento debe ser sucursal o centro de distribución.']);
         }
 
+        if (($datos['tipo'] ?? null) === 'sucursal') {
+            $limite = app(SuscripcionService::class)->vigente($tenantId)?->plan?->limite_sucursales;
+            if ($limite !== null && Establecimiento::query()->where('tenant_id', $tenantId)->where('tipo', 'sucursal')->where('activo', true)->count() >= $limite) {
+                throw ValidationException::withMessages(['nombre' => 'Tu plan permite hasta '.$limite.' sucursales activas.']);
+            }
+        }
+
         return Establecimiento::query()->create([
             'tenant_id' => $tenantId,
             'codigo' => $datos['codigo'] ?? throw ValidationException::withMessages(['codigo' => 'El código es obligatorio.']),

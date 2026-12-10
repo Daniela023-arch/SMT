@@ -25,6 +25,7 @@ class PlanSuscripcion extends CentralModel
         'precio',
         'moneda',
         'periodicidad',
+        'limite_sucursales',
         'limite_usuarios',
         'limite_productos',
         'activo',
@@ -41,6 +42,7 @@ class PlanSuscripcion extends CentralModel
         return [
             'precio'           => 'decimal:2',
             'activo'           => 'boolean',
+            'limite_sucursales' => 'integer',
             'limite_usuarios'  => 'integer',
             'limite_productos' => 'integer',
         ];

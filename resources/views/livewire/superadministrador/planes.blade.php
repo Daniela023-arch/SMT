@@ -17,38 +17,59 @@
         </div>
     </header>
 
-    <section class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        @forelse($planes as $plan)
-            <article wire:key="plan-{{ $plan->id }}" class="flex min-h-64 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900">
-                <div class="flex items-start justify-between gap-3">
-                    <div>
-                        <h2 class="text-lg font-bold text-slate-900 dark:text-white">{{ $plan->nombre }}</h2>
-                        <p class="mt-1 text-sm text-slate-500 dark:text-zinc-400">{{ ucfirst($plan->periodicidad) }} · {{ $plan->suscripciones_count }} {{ $plan->suscripciones_count === 1 ? 'suscripción' : 'suscripciones' }}</p>
-                    </div>
-                    <span @class(['rounded-full px-2.5 py-1 text-xs font-bold', 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' => $plan->activo, 'bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-300' => ! $plan->activo])>{{ $plan->activo ? 'Activo' : 'Inactivo' }}</span>
+    @php
+        $familias = collect(['Básico', 'Ultra', 'Promax'])->mapWithKeys(function ($familia) use ($planes) {
+            $opciones = $planes->filter(fn ($plan) => in_array(mb_strtolower($plan->nombre), array_map(
+                fn ($periodo) => mb_strtolower($familia.' '.ucfirst($periodo)), ['mensual', 'trimestral', 'anual']
+            ), true))->sortBy(fn ($plan) => array_search($plan->periodicidad, ['mensual', 'trimestral', 'anual'], true));
+            return [$familia => $opciones];
+        })->filter(fn ($opciones) => $opciones->isNotEmpty());
+        $otrosActivos = $planes->whereNotIn('id', $familias->flatten()->pluck('id'))->where('activo', true);
+    @endphp
+
+    <section class="grid gap-5 lg:grid-cols-2 2xl:grid-cols-3" aria-label="Planes disponibles">
+        @foreach($familias as $familia => $opciones)
+            <article wire:key="familia-{{ $familia }}" class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+                <div class="border-b border-slate-100 bg-gradient-to-br from-indigo-50/70 to-white px-6 py-5 dark:border-zinc-800 dark:from-indigo-950/30 dark:to-zinc-900">
+                    <p class="text-xs font-bold uppercase tracking-widest text-indigo-700 dark:text-indigo-300">Plan</p>
+                    <h2 class="mt-1 text-2xl font-extrabold text-slate-950 dark:text-white">{{ $familia }}</h2>
+                    <p class="mt-2 text-sm text-slate-600 dark:text-zinc-300">Elige una periodicidad para consultar o editar sus condiciones.</p>
                 </div>
-
-                <p class="mt-6 text-3xl font-extrabold tracking-tight text-slate-950 dark:text-white">${{ number_format((float) $plan->precio, 2) }} <span class="text-sm font-semibold text-slate-500 dark:text-zinc-400">MXN <span class="font-normal">/ {{ $plan->periodicidad }}</span></span></p>
-                <p class="mt-3 flex-1 text-sm leading-6 text-slate-600 dark:text-zinc-300">
-                    {{ $plan->limite_usuarios ? number_format($plan->limite_usuarios).' usuarios' : 'Usuarios sin límite' }}
-                    <span class="text-slate-300 dark:text-zinc-600">·</span>
-                    {{ $plan->limite_productos ? number_format($plan->limite_productos).' productos' : 'Productos sin límite' }}
-                </p>
-
-                <div class="mt-5 flex gap-2 border-t border-slate-100 pt-4 dark:border-zinc-800">
-                    <button type="button" wire:click="editar({{ $plan->id }})" class="flex-1 rounded-xl border border-blue-200 px-3 py-2.5 text-sm font-bold text-blue-800 transition hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-blue-900 dark:text-blue-300 dark:hover:bg-blue-950/40">Editar plan</button>
-                    <button type="button" wire:click="cambiarActivo({{ $plan->id }})" wire:confirm="¿Cambiar la disponibilidad de este plan?" class="rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800">{{ $plan->activo ? 'Desactivar' : 'Activar' }}</button>
+                <div class="divide-y divide-slate-100 px-6 dark:divide-zinc-800">
+                    @foreach($opciones as $plan)
+                        <div wire:key="plan-{{ $plan->id }}" class="py-4">
+                            <div class="flex flex-wrap items-start justify-between gap-3">
+                                <div>
+                                    <div class="flex items-center gap-2"><h3 class="font-bold text-slate-900 dark:text-white">{{ ucfirst($plan->periodicidad) }}</h3><span @class(['rounded-full px-2 py-0.5 text-xs font-semibold', 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' => $plan->activo, 'bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-300' => ! $plan->activo])>{{ $plan->activo ? 'Disponible' : 'Inactivo' }}</span></div>
+                                    <p class="mt-1 text-xs text-slate-500 dark:text-zinc-400">{{ $plan->limite_sucursales ? 'Hasta '.number_format($plan->limite_sucursales).' '.($plan->limite_sucursales === 1 ? 'sucursal' : 'sucursales') : 'Sucursales sin límite' }} · {{ $plan->limite_usuarios ? number_format($plan->limite_usuarios).' usuarios' : 'Usuarios sin límite' }}</p>
+                                    <p class="mt-1 text-xs text-slate-500 dark:text-zinc-400">{{ $plan->limite_productos ? number_format($plan->limite_productos).' productos' : 'Productos sin límite' }} · {{ $plan->suscripciones_count }} {{ $plan->suscripciones_count === 1 ? 'suscripción' : 'suscripciones' }}</p>
+                                </div>
+                                <p class="text-lg font-extrabold text-slate-950 dark:text-white">${{ number_format((float) $plan->precio, 2) }} <span class="text-xs font-semibold text-slate-500 dark:text-zinc-400">MXN</span></p>
+                            </div>
+                            <div class="mt-3 flex flex-wrap gap-2">
+                                <button type="button" wire:click="editar({{ $plan->id }})" class="rounded-lg border border-indigo-200 px-3 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-50 dark:border-indigo-900 dark:text-indigo-300 dark:hover:bg-indigo-950/40">Editar {{ $plan->periodicidad }}</button>
+                                <button type="button" wire:click="cambiarActivo({{ $plan->id }})" wire:confirm="¿Cambiar la disponibilidad de este periodo?" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800">{{ $plan->activo ? 'Desactivar' : 'Activar' }}</button>
+                            </div>
+                        </div>
+                    @endforeach
                 </div>
             </article>
-        @empty
-            <div class="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center md:col-span-2 xl:col-span-3 dark:border-zinc-700 dark:bg-zinc-900">
-                <div class="mx-auto grid size-12 place-items-center rounded-2xl bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300"><svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></div>
-                <h2 class="mt-4 font-bold text-slate-900 dark:text-white">Aún no hay planes</h2>
-                <p class="mt-1 text-sm text-slate-500 dark:text-zinc-400">Crea el primero para ofrecer suscripciones a los tenants.</p>
-                <button type="button" wire:click="crear" class="mt-5 rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-800">Crear primer plan</button>
-            </div>
-        @endforelse
+        @endforeach
+        @foreach($otrosActivos as $plan)
+            <article wire:key="plan-adicional-{{ $plan->id }}" class="flex flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+                <p class="text-xs font-bold uppercase tracking-widest text-indigo-700 dark:text-indigo-300">Plan</p>
+                <h2 class="mt-1 text-2xl font-extrabold text-slate-950 dark:text-white">{{ $plan->nombre }}</h2>
+                <p class="mt-3 text-sm text-slate-500 dark:text-zinc-400">{{ ucfirst($plan->periodicidad) }} · {{ $plan->suscripciones_count }} suscripciones</p>
+                <p class="mt-4 text-xl font-extrabold text-slate-950 dark:text-white">${{ number_format((float) $plan->precio, 2) }} <span class="text-xs text-slate-500">MXN</span></p>
+                <p class="mt-2 flex-1 text-xs text-slate-500">{{ $plan->limite_sucursales ? 'Hasta '.number_format($plan->limite_sucursales).' sucursales' : 'Sucursales sin límite' }} · {{ $plan->limite_usuarios ? number_format($plan->limite_usuarios).' usuarios' : 'Usuarios sin límite' }} · {{ $plan->limite_productos ? number_format($plan->limite_productos).' productos' : 'Productos sin límite' }}</p>
+                <div class="mt-4 flex gap-2"><button type="button" wire:click="editar({{ $plan->id }})" class="rounded-lg border border-indigo-200 px-3 py-2 text-xs font-bold text-indigo-700">Editar plan</button><button type="button" wire:click="cambiarActivo({{ $plan->id }})" wire:confirm="¿Desactivar este plan?" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600">Desactivar</button></div>
+            </article>
+        @endforeach
     </section>
+
+    @if($familias->isEmpty() && $otrosActivos->isEmpty())
+        <div class="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center dark:border-zinc-700 dark:bg-zinc-900"><h2 class="font-bold text-slate-900 dark:text-white">Aún no hay planes</h2><p class="mt-1 text-sm text-slate-500">Crea el primero para ofrecer suscripciones.</p><button type="button" wire:click="crear" class="mt-5 rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-bold text-white">Crear primer plan</button></div>
+    @endif
 
     @if($mostrarFormulario)
         <div class="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/55 p-0 backdrop-blur-sm sm:items-center sm:p-6" wire:click.self="cancelarEdicion" wire:keydown.escape.window="cancelarEdicion" aria-labelledby="plan-modal-title" aria-modal="true" role="dialog">
@@ -89,6 +110,7 @@
                     @else
                         <div class="space-y-6" role="tabpanel" aria-label="Límites del plan">
                             <div><p class="text-sm font-bold text-slate-900 dark:text-white">Capacidad incluida</p><p class="mt-1 text-xs leading-5 text-slate-500 dark:text-zinc-400">Deja un campo vacío para permitir uso sin límite.</p></div>
+                            <label class="grid gap-2 text-sm font-semibold">Sucursales<input wire:model="limiteSucursales" type="number" min="1" class="rounded-xl border-slate-300" placeholder="Sin límite">@error('limiteSucursales')<span class="text-rose-600">{{ $message }}</span>@enderror</label>
                             <div class="grid gap-4 sm:grid-cols-2">
                                 <label class="grid content-start gap-2 rounded-2xl border border-slate-200 bg-white p-4 text-sm font-semibold text-slate-800 shadow-sm dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"><span class="flex items-center gap-2"><span class="grid size-8 place-items-center rounded-lg bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300"><svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0m3-12v7m-3.5-3.5h7"/></svg></span>Usuarios</span><input wire:model="limiteUsuarios" type="number" min="1" class="rounded-xl border-slate-300 bg-white px-3 py-2.5 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-zinc-700 dark:bg-zinc-900" placeholder="Sin límite">@error('limiteUsuarios')<span class="text-xs font-medium text-rose-600">{{ $message }}</span>@enderror</label>
                                 <label class="grid content-start gap-2 rounded-2xl border border-slate-200 bg-white p-4 text-sm font-semibold text-slate-800 shadow-sm dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"><span class="flex items-center gap-2"><span class="grid size-8 place-items-center rounded-lg bg-violet-50 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300"><svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg></span>Productos</span><input wire:model="limiteProductos" type="number" min="1" class="rounded-xl border-slate-300 bg-white px-3 py-2.5 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-zinc-700 dark:bg-zinc-900" placeholder="Sin límite">@error('limiteProductos')<span class="text-xs font-medium text-rose-600">{{ $message }}</span>@enderror</label>

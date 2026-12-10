@@ -21,6 +21,7 @@ class Planes extends Component
     public string $precio = '';
     public string $periodicidad = 'mensual';
     public string $limiteUsuarios = '';
+    public string $limiteSucursales = '';
     public string $limiteProductos = '';
 
     public function guardar(AuditoriaService $auditoria): void
@@ -30,6 +31,7 @@ class Planes extends Component
             'precio' => ['required', 'numeric', 'min:0', 'max:9999999999.99'],
             'periodicidad' => ['required', Rule::in(['mensual', 'trimestral', 'anual'])],
             'limiteUsuarios' => ['nullable', 'integer', 'min:1', 'max:1000000'],
+            'limiteSucursales' => ['nullable', 'integer', 'min:1', 'max:1000000'],
             'limiteProductos' => ['nullable', 'integer', 'min:1', 'max:10000000'],
         ]);
 
@@ -39,12 +41,13 @@ class Planes extends Component
             'moneda' => 'MXN',
             'periodicidad' => $datos['periodicidad'],
             'limite_usuarios' => $datos['limiteUsuarios'] ?: null,
+            'limite_sucursales' => $datos['limiteSucursales'] ?: null,
             'limite_productos' => $datos['limiteProductos'] ?: null,
         ];
 
         if ($this->planEditando) {
             $plan = PlanSuscripcion::query()->findOrFail($this->planEditando);
-            $antes = $plan->only(['nombre', 'precio', 'periodicidad', 'limite_usuarios', 'limite_productos', 'activo']);
+            $antes = $plan->only(['nombre', 'precio', 'periodicidad', 'limite_usuarios', 'limite_sucursales', 'limite_productos', 'activo']);
             $plan->update($attributes);
             $auditoria->registrar((int) auth()->id(), 'plan_actualizado', 'PlanSuscripcion', $plan->id, null, $antes, $attributes);
         } else {
@@ -64,6 +67,7 @@ class Planes extends Component
         $this->precio = (string) $plan->precio;
         $this->periodicidad = $plan->periodicidad;
         $this->limiteUsuarios = (string) ($plan->limite_usuarios ?? '');
+        $this->limiteSucursales = (string) ($plan->limite_sucursales ?? '');
         $this->limiteProductos = (string) ($plan->limite_productos ?? '');
         $this->pestanaFormulario = 'plan';
         $this->mostrarFormulario = true;
@@ -87,7 +91,7 @@ class Planes extends Component
 
     public function cancelarEdicion(): void
     {
-        $this->reset('planEditando', 'nombre', 'precio', 'limiteUsuarios', 'limiteProductos');
+        $this->reset('planEditando', 'nombre', 'precio', 'limiteUsuarios', 'limiteSucursales', 'limiteProductos');
         $this->periodicidad = 'mensual';
         $this->pestanaFormulario = 'plan';
         $this->mostrarFormulario = false;

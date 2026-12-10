@@ -141,6 +141,20 @@ class Solicitudes extends Component
         return trim($coincidencia[1]);
     }
 
+    /** Recupera los datos del formulario conservados en observaciones, incluso si contienen varias líneas. */
+    private function datosSolicitud(?string $observaciones): array
+    {
+        $texto = trim($observaciones ?? '');
+        $campos = [];
+        $etiquetas = 'Responsable|Teléfono|Plan solicitado|Descripción|Comentarios|Aviso de privacidad aceptado';
+        preg_match_all('/(?:\A|\n)('.$etiquetas.'):[ \t]*(.*?)(?=\n(?:'.$etiquetas.'):[ \t]*|\z)/su', $texto, $coincidencias, PREG_SET_ORDER);
+        foreach ($coincidencias as $coincidencia) {
+            $campos[$coincidencia[1]] = trim($coincidencia[2]);
+        }
+
+        return ['campos' => $campos, 'texto_anterior' => $campos === [] ? $texto : ''];
+    }
+
     private function asignarPlanDeSolicitudAnterior(SolicitudInventario $solicitud): void
     {
         if ($solicitud->plan_suscripcion_id !== null) {
@@ -180,6 +194,7 @@ class Solicitudes extends Component
             'solicitudActual' => $this->solicitudSeleccionada
                 ? SolicitudInventario::query()->with(['tipoInventario:id,nombre', 'planSuscripcion'])->find($this->solicitudSeleccionada)
                 : null,
+            'datosSolicitud' => $this->datosSolicitud($this->solicitudSeleccionada ? SolicitudInventario::query()->whereKey($this->solicitudSeleccionada)->value('observaciones') : null),
             'modulosDisponibles' => collect(['usuarios' => 'Personal', 'cortes' => 'Cortes de caja', 'sucursales' => 'Sucursales', 'stock' => 'Inventario', 'ventas' => 'Punto de venta', 'inventario_ubicaciones' => 'Ubicaciones de inventario', 'inventario_productos' => 'Productos', 'inventario_categorias' => 'Categorías', 'inventario_existencias' => 'Existencias y stock', 'inventario_estado' => 'Estado'])->map(fn ($nombre, $clave) => (object) compact('nombre', 'clave'))->values(),
             'pendientes' => SolicitudInventario::query()->where('estado', 'pendiente')->count(),
         ])->layout('layouts.superadministrador');

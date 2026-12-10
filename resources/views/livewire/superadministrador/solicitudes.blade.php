@@ -69,7 +69,7 @@
 
     @if($solicitudActual)
         <div class="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true" aria-labelledby="solicitud-modal-title" wire:click.self="cerrarDetalle">
-            <section class="relative my-auto flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-zinc-700 dark:bg-zinc-900">
+            <section class="relative my-auto flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-zinc-700 dark:bg-zinc-900">
                 <header class="flex items-start justify-between gap-4 border-b border-slate-100 bg-slate-50/80 px-5 py-4 dark:border-zinc-800 dark:bg-zinc-950/50 sm:px-7">
                     <div class="flex min-w-0 items-center gap-3">
                         <span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-indigo-100 text-lg font-extrabold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">{{ mb_strtoupper(mb_substr($solicitudActual->nombre_negocio, 0, 1)) }}</span>
@@ -86,28 +86,34 @@
                 </header>
 
                 <div class="space-y-5 overflow-y-auto p-5 sm:p-7">
-                    <section class="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-zinc-800 dark:bg-zinc-950/50">
-                        <h3 class="text-sm font-bold text-slate-900 dark:text-white">Información de la solicitud</h3>
-                        <p class="mt-2 whitespace-pre-line text-sm leading-6 text-slate-600 dark:text-zinc-300">{{ $solicitudActual->observaciones ?: 'No se agregaron comentarios adicionales.' }}</p>
+                    @php($camposSolicitud = $datosSolicitud['campos'])
+                    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+                        <div class="border-b border-slate-100 px-5 py-4 dark:border-zinc-800">
+                            <h3 class="text-base font-extrabold text-slate-950 dark:text-white">Datos de la solicitud</h3>
+                            <p class="mt-1 text-xs text-slate-500 dark:text-zinc-400">Información proporcionada por el negocio al solicitar acceso.</p>
+                        </div>
+                        <dl class="grid gap-x-6 gap-y-4 px-5 py-4 sm:grid-cols-2">
+                            <div class="min-w-0"><dt class="text-xs font-semibold text-slate-500 dark:text-zinc-400">Negocio</dt><dd class="mt-1 break-words text-sm font-semibold text-slate-900 dark:text-white">{{ $solicitudActual->nombre_negocio }}</dd></div>
+                            <div class="min-w-0"><dt class="text-xs font-semibold text-slate-500 dark:text-zinc-400">Persona responsable</dt><dd class="mt-1 break-words text-sm font-semibold text-slate-900 dark:text-white">{{ $camposSolicitud['Responsable'] ?? 'No proporcionado' }}</dd></div>
+                            <div class="min-w-0"><dt class="text-xs font-semibold text-slate-500 dark:text-zinc-400">Correo electrónico</dt><dd class="mt-1 break-all text-sm font-semibold text-slate-900 dark:text-white">{{ $solicitudActual->email_contacto }}</dd></div>
+                            <div class="min-w-0"><dt class="text-xs font-semibold text-slate-500 dark:text-zinc-400">Teléfono</dt><dd class="mt-1 break-words text-sm font-semibold text-slate-900 dark:text-white">{{ $camposSolicitud['Teléfono'] ?? 'No proporcionado' }}</dd></div>
+                            <div class="min-w-0"><dt class="text-xs font-semibold text-slate-500 dark:text-zinc-400">Plan solicitado</dt><dd class="mt-1 break-words text-sm font-semibold text-slate-900 dark:text-white">@if($solicitudActual->planSuscripcion) {{ $solicitudActual->planSuscripcion->nombre }} · ${{ number_format((float) $solicitudActual->planSuscripcion->precio, 2) }} {{ $solicitudActual->planSuscripcion->moneda }} / {{ $solicitudActual->planSuscripcion->periodicidad }} @else <span class="text-rose-700 dark:text-rose-300">No registrado en esta solicitud</span> @endif</dd></div>
+                            <div><dt class="text-xs font-semibold text-slate-500 dark:text-zinc-400">Fecha de solicitud</dt><dd class="mt-1 text-sm font-semibold text-slate-900 dark:text-white">{{ $solicitudActual->created_at?->format('d/m/Y H:i') ?? 'No disponible' }}</dd></div>
+                            <div><dt class="text-xs font-semibold text-slate-500 dark:text-zinc-400">Aviso de privacidad</dt><dd class="mt-1 text-sm font-semibold text-slate-900 dark:text-white">{{ isset($camposSolicitud['Aviso de privacidad aceptado']) ? 'Aceptado · '.$camposSolicitud['Aviso de privacidad aceptado'] : 'Sin registro en esta solicitud' }}</dd></div>
+                        </dl>
+                        <div class="space-y-3 border-t border-slate-100 px-5 py-4 dark:border-zinc-800">
+                            <div><h4 class="text-xs font-semibold text-slate-500 dark:text-zinc-400">Descripción de la operación</h4><p class="mt-1 whitespace-pre-line break-words text-sm leading-6 text-slate-700 dark:text-zinc-300">{{ $camposSolicitud['Descripción'] ?? 'No proporcionada' }}</p></div>
+                            <div><h4 class="text-xs font-semibold text-slate-500 dark:text-zinc-400">Comentarios adicionales</h4><p class="mt-1 whitespace-pre-line break-words text-sm leading-6 text-slate-700 dark:text-zinc-300">{{ $camposSolicitud['Comentarios'] ?? 'Sin comentarios adicionales' }}</p></div>
+                            @if($datosSolicitud['texto_anterior'] !== '')
+                                <div class="rounded-xl bg-slate-50 p-3 dark:bg-zinc-950"><h4 class="text-xs font-semibold text-slate-500 dark:text-zinc-400">Información registrada anteriormente</h4><p class="mt-1 whitespace-pre-line break-words text-sm leading-6 text-slate-700 dark:text-zinc-300">{{ $datosSolicitud['texto_anterior'] }}</p></div>
+                            @endif
+                        </div>
                     </section>
 
-                    <section class="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4 dark:border-indigo-900/70 dark:bg-indigo-950/25">
-                        <div class="flex items-start justify-between gap-3">
-                            <div>
-                                <p class="text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">Plan elegido en la solicitud</p>
-                                @if($solicitudActual->planSuscripcion)
-                                    <h3 class="mt-1 text-lg font-extrabold text-slate-950 dark:text-white">{{ $solicitudActual->planSuscripcion->nombre }}</h3>
-                                    <p class="mt-1 text-sm text-slate-600 dark:text-zinc-300">{{ '$'.number_format((float) $solicitudActual->planSuscripcion->precio, 2) }} {{ $solicitudActual->planSuscripcion->moneda }} · {{ ucfirst($solicitudActual->planSuscripcion->periodicidad) }}</p>
-                                @else
-                                    <h3 class="mt-1 text-sm font-bold text-rose-700 dark:text-rose-300">No se pudo identificar el plan elegido</h3>
-                                    <p class="mt-1 text-xs text-rose-700 dark:text-rose-300">Solicita al negocio que envíe nuevamente su solicitud seleccionando un plan.</p>
-                                @endif
-                            </div>
-                            <span class="rounded-full border border-indigo-200 bg-white px-3 py-1.5 text-xs font-bold text-indigo-800 dark:border-indigo-800 dark:bg-zinc-900 dark:text-indigo-200">Fijo</span>
-                        </div>
-                        @error('solicitud')<p class="mt-3 text-sm font-semibold text-rose-700 dark:text-rose-300">{{ $message }}</p>@enderror
-                        <p class="mt-3 border-t border-indigo-100 pt-3 text-xs leading-5 text-slate-600 dark:border-indigo-900/70 dark:text-zinc-300">Este plan no se puede sustituir durante la aprobación. Si después necesita cambiarlo, la persona administradora del negocio deberá solicitar el cambio.</p>
-                    </section>
+                    @if(! $solicitudActual->planSuscripcion)
+                        <p class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300">Esta solicitud no tiene un plan registrado. Solicita al negocio que vuelva a enviarla con un plan seleccionado.</p>
+                    @endif
+                    @error('solicitud')<p class="text-sm font-semibold text-rose-700 dark:text-rose-300">{{ $message }}</p>@enderror
 
                     @if($solicitudActual->estado === 'pendiente')
                         <section class="space-y-4">
@@ -134,12 +140,14 @@
                                 <div class="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-zinc-700 dark:bg-zinc-950">
                                     <h4 class="text-sm font-bold text-slate-900 dark:text-white">Opciones de inventario</h4>
                                     <p class="mt-1 text-xs text-slate-500 dark:text-zinc-400">Estas opciones pertenecen a Inventario.</p>
+                                    <div class="mt-3 grid gap-2 sm:grid-cols-2">
                                     @foreach($modulosDisponibles->filter(fn ($modulo) => str_starts_with($modulo->clave, 'inventario_')) as $modulo)
-                                        <label class="mt-3 flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-3 dark:border-zinc-700 dark:bg-zinc-900">
+                                        <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-3 dark:border-zinc-700 dark:bg-zinc-900">
                                             <input type="checkbox" wire:model.live="modulos" value="{{ $modulo->clave }}" class="size-4 rounded border-slate-300 text-indigo-700 focus:ring-indigo-500">
                                             <span class="text-sm font-semibold text-slate-800 dark:text-zinc-100">{{ $modulo->nombre }}</span>
                                         </label>
                                     @endforeach
+                                    </div>
                                 </div>
                                 <p class="mt-3 text-xs leading-5 text-slate-500 dark:text-zinc-400">Inventario y punto de venta necesitan Sucursales. Las categorías y la carga CSV forman parte de Inventario. La opción de ubicaciones permite registrar pasillos y estantes.</p>
                                 @error('modulos')<p class="mt-2 text-xs text-red-600">{{ $message }}</p>@enderror

@@ -26,6 +26,13 @@ it('compara los reportes operativos con registros del tenant y excluye a otro ne
         usuarioId: $admin->id,
     );
 
+    // Movimiento anterior al requisito de cantidades enteras: debe conservarse visible como fracción.
+    \Illuminate\Support\Facades\DB::table('stock_movimientos')->insert([
+        'tenant_id' => $tenant->id, 'producto_id' => $product->id,
+        'almacen_destino_id' => $warehouse->id, 'tipo' => 'entrada',
+        'cantidad' => 0.5, 'created_at' => now(), 'updated_at' => now(),
+    ]);
+
     $sale = Venta::query()->create([
         'tenant_id' => $tenant->id,
         'establecimiento_id' => $branch->id,
@@ -74,7 +81,9 @@ it('compara los reportes operativos con registros del tenant y excluye a otro ne
         ->assertViewHas('compras', fn ($compras) => $compras->pluck('folio')->contains('C-LOCAL-REPORT'))
         ->assertViewHas('totalVentas', 30.0)
         ->assertViewHas('utilidadBruta', 10.0)
-        ->assertViewHas('gastoCompras', 12.0);
+        ->assertViewHas('gastoCompras', 12.0)
+        ->assertSee('>0.5</td>', false)
+        ->assertSee('>3</td>', false);
 
     Livewire::actingAs($admin)->test(Reportes::class)
         ->set('productoFiltro', (string) $product->id)

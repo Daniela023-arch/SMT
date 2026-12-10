@@ -26,7 +26,7 @@ class EnsureSubscriptionActive
                 });
             })
             ->where('inicio_at', '<=', now())
-            ->whereHas('plan', fn ($query) => $query->where('activo', true))
+            ->whereHas('plan')
             ->exists();
 
         if (! $hasSubscription) {
