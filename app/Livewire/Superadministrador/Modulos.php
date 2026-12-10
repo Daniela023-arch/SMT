@@ -5,11 +5,10 @@ namespace App\Livewire\Superadministrador;
 use App\Models\Modulo;
 use App\Models\ModuloTenant;
 use App\Models\Tenant;
+use App\Models\TipoInventario;
 use App\Services\AuditoriaService;
 use App\Services\ModuloTenantService;
 use Flux\Flux;
-use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
@@ -17,50 +16,55 @@ use Livewire\Component;
 class Modulos extends Component
 {
     public ?int $tenantId = null;
-    public string $nombre = '';
-    public string $clave = '';
+    public string $tipoInventarioId = '';
+    public string $nombreModulo = '';
+    public string $claveModulo = '';
+    private const CLAVES = ['sucursales', 'stock', 'ventas', 'usuarios', 'cortes', 'inventario_productos', 'inventario_categorias', 'inventario_existencias', 'inventario_estado', 'inventario_ubicaciones'];
 
     public function mount(): void
     {
-        foreach (['inventario_productos' => 'Productos de inventario', 'inventario_categorias' => 'Categorías de inventario', 'inventario_existencias' => 'Existencias y stock', 'inventario_estado' => 'Estado de inventario', 'inventario_ubicaciones' => 'Ubicaciones de inventario'] as $clave => $nombre) {
+        foreach (['usuarios' => 'Personal', 'cortes' => 'Cortes de caja', 'inventario_productos' => 'Productos de inventario', 'inventario_categorias' => 'Categorías de inventario', 'inventario_existencias' => 'Existencias y stock', 'inventario_estado' => 'Estado de inventario', 'inventario_ubicaciones' => 'Ubicaciones de inventario'] as $clave => $nombre) {
             Modulo::query()->firstOrCreate(['clave' => $clave], ['nombre' => $nombre, 'activo' => true]);
         }
         $this->tenantId = Tenant::query()->where('estado', 'activo')->orderBy('nombre')->value('id');
     }
 
-    public function updatedNombre(string $nombre): void
+    public function updatedTipoInventarioId(): void
     {
-        if ($this->clave === '' || $this->clave === Str::slug($nombre, '_')) {
-            $this->clave = Str::slug($nombre, '_');
-        }
+        $this->tenantId = null;
     }
 
     public function crearModulo(AuditoriaService $auditoria): void
     {
         $datos = $this->validate([
-            'nombre' => ['required', 'string', 'max:100'],
-            'clave' => ['required', 'string', 'max:100', 'regex:/^[a-z][a-z0-9_]*$/', Rule::unique('modulos', 'clave')],
+            'nombreModulo' => ['required', 'string', 'min:2', 'max:100'],
+            'claveModulo' => ['required', 'string', 'max:80', 'regex:/^[a-z][a-z0-9_]*$/'],
         ]);
-
-        $modulo = Modulo::query()->create(['nombre' => $datos['nombre'], 'clave' => $datos['clave'], 'activo' => true]);
-        $auditoria->registrar((int) auth()->id(), 'modulo_global_creado', 'Modulo', $modulo->id, null, null, ['clave' => $modulo->clave, 'nombre' => $modulo->nombre]);
-        $this->reset('nombre', 'clave');
-        Flux::toast(variant: 'success', text: 'Módulo agregado al catálogo global.');
-    }
-
-    public function cambiarActivoGlobal(int $moduloId, AuditoriaService $auditoria): void
-    {
-        $modulo = Modulo::query()->findOrFail($moduloId);
-        $anterior = $modulo->activo;
-        $modulo->update(['activo' => ! $modulo->activo]);
-        $auditoria->registrar((int) auth()->id(), 'modulo_estado_global', 'Modulo', $modulo->id, null, ['activo' => $anterior], ['activo' => $modulo->activo]);
-        Flux::toast(variant: 'success', text: $modulo->activo ? 'Módulo habilitado en el catálogo.' : 'Módulo desactivado globalmente.');
+        $clave = 'personalizado_'.$datos['claveModulo'];
+        if (Modulo::query()->where('clave', $clave)->exists()) {
+            $this->addError('claveModulo', 'Ya existe un módulo con esta clave.');
+            return;
+        }
+        $modulo = Modulo::query()->create(['nombre' => trim($datos['nombreModulo']), 'clave' => $clave, 'activo' => true]);
+        $auditoria->registrar((int) auth()->id(), 'modulo_global_creado', 'Modulo', $modulo->id, null, null, ['clave' => $clave, 'nombre' => $modulo->nombre]);
+        $this->reset('nombreModulo', 'claveModulo');
+        Flux::toast(variant: 'success', text: 'Módulo registrado en el catálogo.');
     }
 
     public function cambiarTenant(int $moduloId, bool $habilitado, ModuloTenantService $service, AuditoriaService $auditoria): void
     {
         $tenantId = (int) $this->validate(['tenantId' => ['required', 'integer', 'exists:tenants,id']])['tenantId'];
-        $modulo = Modulo::query()->where('activo', true)->findOrFail($moduloId);
+        $modulo = Modulo::query()->whereIn('clave', self::CLAVES)->where('activo', true)->findOrFail($moduloId);
+        $habilitadoEnEmpresa = fn (string $clave) => ModuloTenant::query()->where('tenant_id', $tenantId)->where('habilitado', true)->whereHas('modulo', fn ($q) => $q->where('clave', $clave)->where('activo', true))->exists();
+        if ($habilitado && in_array($modulo->clave, ['stock', 'ventas'], true) && ! $habilitadoEnEmpresa('sucursales')) {
+            $this->addError('modulos', 'Activa Sucursales antes de habilitar Inventario o Punto de venta.');
+            return;
+        }
+        if (! $habilitado && $modulo->clave === 'sucursales' && ($habilitadoEnEmpresa('stock') || $habilitadoEnEmpresa('ventas'))) {
+            $this->addError('modulos', 'Desactiva Inventario y Punto de venta antes de quitar Sucursales.');
+            return;
+        }
+        $this->resetValidation('modulos');
         $antes = ModuloTenant::query()->where('tenant_id', $tenantId)->where('modulo_id', $moduloId)->value('habilitado');
         $service->habilitar($tenantId, $modulo->clave, $habilitado);
         $auditoria->registrar((int) auth()->id(), 'modulo_tenant_actualizado', 'ModuloTenant', $moduloId, $tenantId, ['habilitado' => $antes], ['habilitado' => $habilitado]);
@@ -69,16 +73,16 @@ class Modulos extends Component
 
     public function render()
     {
-        $modulos = Modulo::query()
+        $modulos = Modulo::query()->whereIn('clave', self::CLAVES)
             ->withCount(['tenants as tenants_count' => fn ($query) => $query->where('modulos_tenant.habilitado', true)])
             ->orderBy('nombre')
             ->get();
-        $tenants = Tenant::query()->where('estado', 'activo')->orderBy('nombre')->get(['id', 'nombre']);
+        $tenants = Tenant::query()->where('estado', 'activo')->when($this->tipoInventarioId !== '', fn ($query) => $query->where('tipo_inventario_id', (int) $this->tipoInventarioId))->orderBy('nombre')->get(['id', 'nombre']);
         $autorizados = $this->tenantId
             ? ModuloTenant::query()->where('tenant_id', $this->tenantId)->where('habilitado', true)->pluck('modulo_id')->map(fn ($id) => (int) $id)->all()
             : [];
         if ($this->tenantId) {
-            foreach ($modulos->whereIn('clave', ['inventario_productos', 'inventario_categorias', 'inventario_existencias', 'inventario_estado']) as $opcion) {
+            foreach ($modulos->whereIn('clave', ['inventario_productos', 'inventario_categorias', 'inventario_existencias', 'inventario_estado', 'usuarios', 'cortes']) as $opcion) {
                 $configurada = ModuloTenant::query()->where('tenant_id', $this->tenantId)->where('modulo_id', $opcion->id)->exists();
                 if (! $configurada) {
                     $autorizados[] = (int) $opcion->id;
@@ -88,11 +92,14 @@ class Modulos extends Component
         $opcionesConfiguradas = $this->tenantId
             ? ModuloTenant::query()->where('tenant_id', $this->tenantId)->pluck('modulo_id')->map(fn ($id) => (int) $id)->all()
             : [];
+        $autorizados = array_values(array_intersect($autorizados, $modulos->where('activo', true)->pluck('id')->map(fn ($id) => (int) $id)->all()));
         $tenantSeleccionado = $tenants->firstWhere('id', $this->tenantId);
 
         return view('livewire.superadministrador.modulos', [
             'modulos' => $modulos,
             'tenants' => $tenants,
+            'tiposInventario' => TipoInventario::query()->orderBy('nombre')->get(['id', 'nombre']),
+            'modulosPersonalizados' => Modulo::query()->where('clave', 'like', 'personalizado_%')->orderBy('nombre')->get(['id', 'nombre', 'clave']),
             'autorizados' => $autorizados,
             'opcionesConfiguradas' => $opcionesConfiguradas,
             'tenantSeleccionado' => $tenantSeleccionado,
