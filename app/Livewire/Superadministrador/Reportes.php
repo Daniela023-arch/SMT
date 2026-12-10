@@ -20,12 +20,14 @@ class Reportes extends Component
 
     public string $tenantId = '';
     public string $buscarUsuario = '';
+    public string $buscarEvento = '';
+    public string $tipoEvento = '';
     public string $filtroRolUsuario = '';
     public string $filtroEstadoUsuario = 'todos';
 
     public function updated(string $property): void
     {
-        if (in_array($property, ['tenantId', 'buscarUsuario', 'filtroRolUsuario', 'filtroEstadoUsuario', 'desde', 'hasta'], true)) {
+        if (in_array($property, ['tenantId', 'buscarUsuario', 'filtroRolUsuario', 'filtroEstadoUsuario', 'buscarEvento', 'tipoEvento', 'desde', 'hasta'], true)) {
             $this->resetPage('usuariosPage');
             $this->resetPage('auditoriasPage');
         }
@@ -39,6 +41,35 @@ class Reportes extends Component
     {
         $this->desde = now()->startOfMonth()->format('Y-m-d');
         $this->hasta = now()->format('Y-m-d');
+    }
+
+    public function periodo(string $periodo): void
+    {
+        $this->hasta = today()->toDateString();
+        $this->desde = match ($periodo) {
+            'hoy' => today()->toDateString(),
+            '7' => today()->subDays(6)->toDateString(),
+            '30' => today()->subDays(29)->toDateString(),
+            'mes' => today()->startOfMonth()->toDateString(),
+            default => $this->desde,
+        };
+        $this->resetPage('auditoriasPage');
+    }
+
+    public function aplicarFiltros(): void
+    {
+        $this->fechas();
+        $this->resetPage('usuariosPage');
+        $this->resetPage('auditoriasPage');
+    }
+
+    public function restablecerFiltros(): void
+    {
+        $this->reset('tenantId', 'buscarUsuario', 'filtroRolUsuario', 'filtroEstadoUsuario', 'buscarEvento', 'tipoEvento', 'estadoTenant', 'buscarTenant');
+        $this->mount();
+        $this->resetValidation();
+        $this->resetPage('usuariosPage');
+        $this->resetPage('auditoriasPage');
     }
 
     private function fechas(): array
@@ -107,7 +138,15 @@ class Reportes extends Component
                 ->orderBy('tenant_id')->orderBy('name')->paginate(15, pageName: 'usuariosPage'),
             'auditorias' => Auditoria::query()->with(['tenant:id,nombre', 'usuario:id,name'])
                 ->when($this->tenantId !== '', fn ($q) => $q->where('tenant_id', (int) $this->tenantId))
+                ->when($this->tipoEvento !== '', fn ($q) => $q->where('accion', $this->tipoEvento))
+                ->when(trim($this->buscarEvento) !== '', fn ($q) => $q->where(function ($eventos): void {
+                    $busqueda = '%'.mb_strtolower(trim($this->buscarEvento)).'%';
+                    $eventos->whereRaw('LOWER(accion) LIKE ?', [$busqueda])
+                        ->orWhereRaw("LOWER(COALESCE(entidad, '')) LIKE ?", [$busqueda])
+                        ->orWhereHas('usuario', fn ($usuario) => $usuario->whereRaw('LOWER(name) LIKE ?', [$busqueda]));
+                }))
                 ->whereBetween('created_at', [$desde, $hasta])->latest('created_at')->paginate(15, pageName: 'auditoriasPage'),
+            'tiposEvento' => Auditoria::query()->whereNotNull('accion')->distinct()->orderBy('accion')->pluck('accion'),
             'tenantsNuevos' => $tenantsNuevos,
             'ingresos' => (float) (clone $pagos)->sum('monto'),
             'pagosRegistrados' => (clone $pagos)->count(),
