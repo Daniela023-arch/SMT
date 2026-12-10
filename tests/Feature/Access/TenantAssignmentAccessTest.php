@@ -24,6 +24,7 @@ beforeEach(function (): void {
 
 function asignarAlmacenDePrueba($tenant, $user, $branch, $warehouse): void
 {
+    $user->forceFill(['puede_ver_almacen' => true, 'puede_ver_punto_venta' => true])->save();
     app(EstablecimientoService::class)->asignarUsuario($tenant->id, $user->id, $branch->id);
     DB::table('usuario_almacen')->insert([
         'tenant_id' => $tenant->id,
@@ -121,6 +122,7 @@ it('rechaza por Livewire una entrada con producto de otro tenant sin alterar exi
 });
 
 it('rechaza una venta Livewire que incluya producto de otro tenant y no registra la venta', function (): void {
+    (require database_path('migrations/tenant/2026_12_07_000001_create_caja_turnos_and_requests.php'))->up();
     $tenant = $this->serviceTenant('Ferreteria');
     $otherTenant = $this->serviceTenant('Farmacia');
     $branch = $this->serviceEstablishment($tenant);
@@ -144,3 +146,65 @@ it('rechaza una venta Livewire que incluya producto de otro tenant y no registra
     expect(DB::table('ventas')->where('tenant_id', $tenant->id)->exists())->toBeFalse();
 });
 
+
+it('aplica las opciones de inventario por negocio y conserva las opciones anteriores', function (): void {
+    $tenant = $this->serviceTenant('Ferreteria');
+    $branch = $this->serviceEstablishment($tenant);
+    $warehouse = $this->serviceWarehouse($tenant, $branch);
+    $worker = $this->serviceRoleUser($tenant, 'almacen');
+    asignarAlmacenDePrueba($tenant, $worker, $branch, $warehouse);
+    $modulo = \App\Models\Modulo::query()->firstOrCreate(
+        ['clave' => 'inventario_categorias'],
+        ['nombre' => 'Categorías de inventario', 'activo' => true],
+    );
+
+    $this->actingAs($worker)
+        ->get(route('inventario.show', ['establecimiento' => $branch->id, 'almacen' => $warehouse->id]))
+        ->assertOk()
+        ->assertSee('Todas las categorías');
+
+    \App\Models\ModuloTenant::query()->updateOrCreate(
+        ['tenant_id' => $tenant->id, 'modulo_id' => $modulo->id],
+        ['habilitado' => false],
+    );
+
+    $this->get(route('inventario.show', ['establecimiento' => $branch->id, 'almacen' => $warehouse->id]))
+        ->assertOk()
+        ->assertDontSee('Todas las categorías');
+
+    \App\Models\ModuloTenant::query()->where('tenant_id', $tenant->id)->where('modulo_id', $modulo->id)
+        ->update(['habilitado' => true]);
+
+    $this->get(route('inventario.show', ['establecimiento' => $branch->id, 'almacen' => $warehouse->id]))
+        ->assertOk()
+        ->assertSee('Todas las categorías');
+});
+
+it('aplica las columnas seleccionadas sin modificar otro negocio', function (): void {
+    $tenant = $this->serviceTenant('Ferreteria');
+    $otherTenant = $this->serviceTenant('Farmacia');
+    $branch = $this->serviceEstablishment($tenant);
+    $warehouse = $this->serviceWarehouse($tenant, $branch);
+    $worker = $this->serviceRoleUser($tenant, 'almacen');
+    asignarAlmacenDePrueba($tenant, $worker, $branch, $warehouse);
+
+    foreach (['productos', 'existencias', 'estado', 'ubicaciones'] as $opcion) {
+        $modulo = \App\Models\Modulo::query()->firstOrCreate(
+            ['clave' => 'inventario_'.$opcion],
+            ['nombre' => 'Opción '.$opcion, 'activo' => true],
+        );
+        \App\Models\ModuloTenant::query()->updateOrCreate(
+            ['tenant_id' => $tenant->id, 'modulo_id' => $modulo->id],
+            ['habilitado' => false],
+        );
+    }
+
+    $response = $this->actingAs($worker)
+        ->get(route('inventario.show', ['establecimiento' => $branch->id, 'almacen' => $warehouse->id]))
+        ->assertOk();
+    $response->assertDontSee('<th class="px-4 py-3">Producto</th>', false)
+        ->assertDontSee('<th class="px-4 py-3 text-right">Existencia</th>', false)
+        ->assertDontSee('<th class="px-4 py-3">Estado</th>', false)
+        ->assertDontSee('<th class="px-4 py-3">Ubicación</th>', false);
+    expect(\App\Models\ModuloTenant::query()->where('tenant_id', $otherTenant->id)->count())->toBe(0);
+});

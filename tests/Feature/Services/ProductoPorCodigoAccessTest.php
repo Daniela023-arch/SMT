@@ -21,6 +21,7 @@ it('devuelve el producto solo al usuario asignado al almacén de su tenant', fun
     $branch = $this->serviceEstablishment($tenant);
     $warehouse = $this->serviceWarehouse($tenant, $branch);
     $user = $this->serviceRoleUser($tenant, 'almacen');
+    $user->forceFill(['puede_ver_almacen' => true])->save();
     app(EstablecimientoService::class)->asignarUsuario($tenant->id, $user->id, $branch->id);
     DB::table('usuario_almacen')->insert([
         'tenant_id' => $tenant->id,
@@ -30,6 +31,14 @@ it('devuelve el producto solo al usuario asignado al almacén de su tenant', fun
         'updated_at' => now(),
     ]);
     $product = $this->serviceProduct($tenant, ['sku' => 'ACCESO-OK']);
+    DB::table('producto_almacen')->insert([
+        'tenant_id' => $tenant->id,
+        'producto_id' => $product->id,
+        'almacen_id' => $warehouse->id,
+        'activo' => true,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
     app(InventarioService::class)->registrarEntradaEnAlmacen($tenant->id, $product->id, $warehouse->id, 7);
 
     $this->actingAs($user)

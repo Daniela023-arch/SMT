@@ -42,7 +42,9 @@
             </div>
             @if($modulos->isNotEmpty())
                 <div class="grid gap-3 p-4 sm:grid-cols-2">
-                    @foreach($modulos as $modulo)
+                    @foreach($modulos->groupBy(fn ($modulo) => str_starts_with($modulo->clave, 'inventario_') ? 'Opciones de inventario' : 'Módulos y otras funciones') as $grupo => $elementos)
+                    <h3 class="col-span-full mt-2 px-1 text-sm font-bold text-slate-700 dark:text-zinc-200">{{ $grupo }}</h3>
+                    @foreach($elementos as $modulo)
                         <article wire:key="modulo-global-{{ $modulo->id }}" class="flex min-h-40 flex-col rounded-xl border border-slate-200 p-4 transition hover:border-indigo-200 hover:shadow-sm dark:border-zinc-700 dark:hover:border-indigo-900">
                             <div class="flex items-start justify-between gap-3">
                                 <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-700 dark:bg-zinc-800 dark:text-zinc-200"><svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4 7.5 8 4.6 8-4.6M12 12v9"/></svg></span>
@@ -55,6 +57,7 @@
                                 <button type="button" wire:click="cambiarActivoGlobal({{ $modulo->id }})" wire:confirm="¿Cambiar el estado global de este módulo?" wire:loading.attr="disabled" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800">{{ $modulo->activo ? 'Desactivar' : 'Activar' }}</button>
                             </div>
                         </article>
+                    @endforeach
                     @endforeach
                 </div>
             @else
@@ -80,11 +83,14 @@
                 @if($tenantId)
                     <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3 dark:border-zinc-800"><p class="text-xs text-slate-500 dark:text-zinc-400">Módulos activos autorizados</p><span class="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300">{{ count($autorizados) }}</span></div>
                     <div class="max-h-[28rem] divide-y divide-slate-100 overflow-y-auto dark:divide-zinc-800">
-                        @forelse($modulos->where('activo', true) as $modulo)
+                        @forelse($modulos->where('activo', true)->groupBy(fn ($modulo) => str_starts_with($modulo->clave, 'inventario_') ? 'Opciones de inventario' : 'Módulos y otras funciones') as $grupo => $elementos)
+                            <h3 class="bg-slate-50 px-5 py-3 text-xs font-bold uppercase tracking-wide text-slate-600 dark:bg-zinc-950 dark:text-zinc-300">{{ $grupo }}</h3>
+                            @foreach($elementos as $modulo)
                             <label wire:key="modulo-tenant-{{ $tenantId }}-{{ $modulo->id }}" class="flex cursor-pointer items-center justify-between gap-4 px-5 py-3.5 transition hover:bg-slate-50 dark:hover:bg-zinc-800/60">
-                                <span class="min-w-0"><span class="block truncate text-sm font-semibold text-slate-800 dark:text-zinc-100">{{ $modulo->nombre }}</span><span class="mt-0.5 block font-mono text-[11px] text-slate-500 dark:text-zinc-400">{{ $modulo->clave }}</span></span>
+                                <span class="min-w-0"><span class="block truncate text-sm font-semibold text-slate-800 dark:text-zinc-100">{{ $modulo->nombre }}</span><span class="mt-0.5 block font-mono text-[11px] text-slate-500 dark:text-zinc-400">{{ $modulo->clave }}</span>@if($modulo->clave === 'inventario_ubicaciones' && ! in_array($modulo->id, $opcionesConfiguradas))<span class="mt-1 block text-xs text-amber-700 dark:text-amber-300">Configuración anterior: selecciona una opción para definirla aquí.</span>@endif</span>
                                 <input type="checkbox" @checked(in_array($modulo->id, $autorizados)) @disabled(!$tenantId) wire:change="cambiarTenant({{ $modulo->id }}, $event.target.checked)" class="size-4 rounded border-slate-300 text-indigo-700 focus:ring-indigo-600 disabled:opacity-50 dark:border-zinc-600">
                             </label>
+                            @endforeach
                         @empty
                             <div class="p-7 text-center"><p class="text-sm font-semibold text-slate-800 dark:text-zinc-100">No hay módulos disponibles</p><p class="mt-1 text-xs text-slate-500 dark:text-zinc-400">Activa al menos un módulo en el catálogo global.</p></div>
                         @endforelse

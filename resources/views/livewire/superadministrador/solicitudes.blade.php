@@ -120,17 +120,28 @@
                             <fieldset class="rounded-2xl border border-slate-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-5">
                                 <legend class="px-1 text-sm font-bold text-slate-900 dark:text-white">Accesos del administrador</legend>
                                 <p class="text-xs leading-5 text-slate-500 dark:text-zinc-400">Selecciona los accesos del negocio. Las secciones incluidas están disponibles para el administrador.</p>
-                                <div class="mt-4 grid gap-2 sm:grid-cols-2">
+                                <h4 class="mt-4 text-sm font-bold text-slate-900 dark:text-white">Módulos principales</h4>
+                                <div class="mt-2 grid gap-2 sm:grid-cols-2">
                                     @foreach(['Mi negocio', 'Reportes', 'Compras'] as $seccion)
                                         <div class="flex min-h-12 items-center gap-3 rounded-xl border border-slate-200 px-3 dark:border-zinc-700"><span class="grid size-6 shrink-0 place-items-center rounded-full bg-emerald-50 text-xs font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" aria-hidden="true">✓</span><span class="flex-1 text-sm font-semibold text-slate-800 dark:text-zinc-100">{{ $seccion }}</span><span class="text-[11px] font-medium text-slate-500 dark:text-zinc-400">Incluido</span></div>
                                     @endforeach
-                                    @foreach($modulosDisponibles as $modulo)
+                                    @foreach($modulosDisponibles->filter(fn ($modulo) => ! str_starts_with($modulo->clave, 'inventario_')) as $modulo)
                                         <label @class(['flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border px-3 transition', 'border-indigo-300 bg-indigo-50/60 dark:border-indigo-700 dark:bg-indigo-950/30' => in_array($modulo->clave, $modulos, true), 'border-slate-200 hover:border-indigo-300 dark:border-zinc-700' => ! in_array($modulo->clave, $modulos, true)])>
                                             <input type="checkbox" wire:model.live="modulos" value="{{ $modulo->clave }}" class="size-4 rounded border-slate-300 text-indigo-700 focus:ring-indigo-500"><span class="text-sm font-semibold text-slate-800 dark:text-zinc-100">{{ match ($modulo->clave) { 'sucursales' => 'Sucursales', 'stock' => 'Inventario', 'ventas' => 'Punto de venta', default => $modulo->nombre } }}</span>
                                         </label>
                                     @endforeach
                                 </div>
-                                <p class="mt-3 text-xs leading-5 text-slate-500 dark:text-zinc-400">Inventario y punto de venta necesitan Sucursales. Las categorías, la carga CSV y las ubicaciones forman parte de inventario.</p>
+                                <div class="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-zinc-700 dark:bg-zinc-950">
+                                    <h4 class="text-sm font-bold text-slate-900 dark:text-white">Opciones de inventario</h4>
+                                    <p class="mt-1 text-xs text-slate-500 dark:text-zinc-400">Estas opciones pertenecen a Inventario.</p>
+                                    @foreach($modulosDisponibles->filter(fn ($modulo) => str_starts_with($modulo->clave, 'inventario_')) as $modulo)
+                                        <label class="mt-3 flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-3 dark:border-zinc-700 dark:bg-zinc-900">
+                                            <input type="checkbox" wire:model.live="modulos" value="{{ $modulo->clave }}" class="size-4 rounded border-slate-300 text-indigo-700 focus:ring-indigo-500">
+                                            <span class="text-sm font-semibold text-slate-800 dark:text-zinc-100">{{ $modulo->nombre }}</span>
+                                        </label>
+                                    @endforeach
+                                </div>
+                                <p class="mt-3 text-xs leading-5 text-slate-500 dark:text-zinc-400">Inventario y punto de venta necesitan Sucursales. Las categorías y la carga CSV forman parte de Inventario. La opción de ubicaciones permite registrar pasillos y estantes.</p>
                                 @error('modulos')<p class="mt-2 text-xs text-red-600">{{ $message }}</p>@enderror
                             </fieldset>
                         </section>

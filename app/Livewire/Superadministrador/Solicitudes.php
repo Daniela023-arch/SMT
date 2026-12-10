@@ -23,9 +23,9 @@ class Solicitudes extends Component
 
     public string $adminNombre = '';
 
-    private const MODULOS_SOLICITUD = ['sucursales', 'stock', 'ventas', 'usuarios', 'cortes'];
+    private const MODULOS_SOLICITUD = ['sucursales', 'stock', 'ventas', 'usuarios', 'cortes', 'inventario_ubicaciones', 'inventario_productos', 'inventario_categorias', 'inventario_existencias', 'inventario_estado'];
 
-    public array $modulos = ['sucursales', 'stock', 'ventas', 'usuarios', 'cortes'];
+    public array $modulos = [];
 
     public string $motivoRechazo = '';
 
@@ -54,6 +54,7 @@ class Solicitudes extends Component
     {
         $solicitud = SolicitudInventario::query()->with(['tipoInventario', 'planSuscripcion'])->findOrFail($solicitudId);
         $this->solicitudSeleccionada = $solicitudId;
+        $this->modulos = [];
         $this->adminNombre = $this->extraerResponsable($solicitud->observaciones) ?? '';
         $this->asignarPlanDeSolicitudAnterior($solicitud);
         $this->reset('passwordTemporal', 'credencialesEmail', 'tenantCredentialId', 'correoEstado', 'motivoRechazo');
@@ -179,7 +180,7 @@ class Solicitudes extends Component
             'solicitudActual' => $this->solicitudSeleccionada
                 ? SolicitudInventario::query()->with(['tipoInventario:id,nombre', 'planSuscripcion'])->find($this->solicitudSeleccionada)
                 : null,
-            'modulosDisponibles' => collect(['usuarios' => 'Personal', 'cortes' => 'Cortes de caja', 'sucursales' => 'Sucursales', 'stock' => 'Inventario', 'ventas' => 'Punto de venta'])->map(fn ($nombre, $clave) => (object) compact('nombre', 'clave'))->values(),
+            'modulosDisponibles' => collect(['usuarios' => 'Personal', 'cortes' => 'Cortes de caja', 'sucursales' => 'Sucursales', 'stock' => 'Inventario', 'ventas' => 'Punto de venta', 'inventario_ubicaciones' => 'Ubicaciones de inventario', 'inventario_productos' => 'Productos', 'inventario_categorias' => 'Categorías', 'inventario_existencias' => 'Existencias y stock', 'inventario_estado' => 'Estado'])->map(fn ($nombre, $clave) => (object) compact('nombre', 'clave'))->values(),
             'pendientes' => SolicitudInventario::query()->where('estado', 'pendiente')->count(),
         ])->layout('layouts.superadministrador');
     }

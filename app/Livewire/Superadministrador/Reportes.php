@@ -3,6 +3,9 @@
 namespace App\Livewire\Superadministrador;
 
 use App\Models\Auditoria;
+use App\Models\Rol;
+use App\Models\User;
+use Livewire\WithPagination;
 use App\Models\PagoSuscripcion;
 use App\Models\SuscripcionTenant;
 use App\Models\Tenant;
@@ -13,6 +16,20 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 #[Title('Reportes globales | MULTIVERSE')]
 class Reportes extends Component
 {
+    use WithPagination;
+
+    public string $tenantId = '';
+    public string $buscarUsuario = '';
+    public string $filtroRolUsuario = '';
+    public string $filtroEstadoUsuario = 'todos';
+
+    public function updated(string $property): void
+    {
+        if (in_array($property, ['tenantId', 'buscarUsuario', 'filtroRolUsuario', 'filtroEstadoUsuario', 'desde', 'hasta'], true)) {
+            $this->resetPage('usuariosPage');
+            $this->resetPage('auditoriasPage');
+        }
+    }
     public string $desde;
     public string $hasta;
     public string $estadoTenant = '';
@@ -78,6 +95,19 @@ class Reportes extends Component
         $pagos = PagoSuscripcion::query()->where('estado', 'pagado')->where('origen', '!=', 'simulado')->whereBetween('pagado_at', [$desde, $hasta]);
 
         return view('livewire.superadministrador.reportes', [
+            'tenants' => Tenant::query()->orderBy('nombre')->get(['id', 'nombre']),
+            'rolesUsuario' => Rol::query()->whereNotNull('tenant_id')->select(['slug', 'nombre'])->distinct()->orderBy('nombre')->get(),
+            'usuarios' => User::on('central')->whereNotNull('tenant_id')
+                ->when($this->tenantId !== '', fn ($q) => $q->where('tenant_id', (int) $this->tenantId))
+                ->when($this->filtroEstadoUsuario === 'activo', fn ($q) => $q->where('activo', true))
+                ->when($this->filtroEstadoUsuario === 'inactivo', fn ($q) => $q->where('activo', false))
+                ->when($this->filtroRolUsuario !== '', fn ($q) => $q->whereHas('roles', fn ($roles) => $roles->whereColumn('roles.tenant_id', 'users.tenant_id')->where('roles.slug', $this->filtroRolUsuario)))
+                ->when(trim($this->buscarUsuario) !== '', fn ($q) => $q->where(fn ($users) => $users->whereRaw('LOWER(name) LIKE ?', ['%'.mb_strtolower(trim($this->buscarUsuario)).'%'])->orWhereRaw('LOWER(email) LIKE ?', ['%'.mb_strtolower(trim($this->buscarUsuario)).'%'])))
+                ->with(['tenant:id,nombre', 'roles', 'establecimientos:id,nombre', 'almacenesAsignados:id,nombre'])
+                ->orderBy('tenant_id')->orderBy('name')->paginate(15, pageName: 'usuariosPage'),
+            'auditorias' => Auditoria::query()->with(['tenant:id,nombre', 'usuario:id,name'])
+                ->when($this->tenantId !== '', fn ($q) => $q->where('tenant_id', (int) $this->tenantId))
+                ->whereBetween('created_at', [$desde, $hasta])->latest('created_at')->paginate(15, pageName: 'auditoriasPage'),
             'tenantsNuevos' => $tenantsNuevos,
             'ingresos' => (float) (clone $pagos)->sum('monto'),
             'pagosRegistrados' => (clone $pagos)->count(),

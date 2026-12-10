@@ -50,7 +50,7 @@ Route::middleware(['auth', 'tenant.context', 'active', 'verified', 'tenant.onboa
         Route::livewire('/usuarios', SuperadminUsuarios::class)->name('superadmin.usuarios');
         Route::livewire('/promociones', SuperadminPromociones::class)->name('superadmin.promociones');
         Route::livewire('/reportes', SuperadminReportes::class)->name('superadmin.reportes');
-        Route::livewire('/actividad', SuperadminActividad::class)->name('superadmin.actividad');
+        Route::redirect('/actividad', '/superadmin/reportes')->name('superadmin.actividad');
         Route::livewire('/configuracion', SuperadminConfiguracion::class)->name('superadmin.configuracion');
     });
 

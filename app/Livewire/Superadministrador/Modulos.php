@@ -22,6 +22,9 @@ class Modulos extends Component
 
     public function mount(): void
     {
+        foreach (['inventario_productos' => 'Productos de inventario', 'inventario_categorias' => 'Categorías de inventario', 'inventario_existencias' => 'Existencias y stock', 'inventario_estado' => 'Estado de inventario', 'inventario_ubicaciones' => 'Ubicaciones de inventario'] as $clave => $nombre) {
+            Modulo::query()->firstOrCreate(['clave' => $clave], ['nombre' => $nombre, 'activo' => true]);
+        }
         $this->tenantId = Tenant::query()->where('estado', 'activo')->orderBy('nombre')->value('id');
     }
 
@@ -74,12 +77,24 @@ class Modulos extends Component
         $autorizados = $this->tenantId
             ? ModuloTenant::query()->where('tenant_id', $this->tenantId)->where('habilitado', true)->pluck('modulo_id')->map(fn ($id) => (int) $id)->all()
             : [];
+        if ($this->tenantId) {
+            foreach ($modulos->whereIn('clave', ['inventario_productos', 'inventario_categorias', 'inventario_existencias', 'inventario_estado']) as $opcion) {
+                $configurada = ModuloTenant::query()->where('tenant_id', $this->tenantId)->where('modulo_id', $opcion->id)->exists();
+                if (! $configurada) {
+                    $autorizados[] = (int) $opcion->id;
+                }
+            }
+        }
+        $opcionesConfiguradas = $this->tenantId
+            ? ModuloTenant::query()->where('tenant_id', $this->tenantId)->pluck('modulo_id')->map(fn ($id) => (int) $id)->all()
+            : [];
         $tenantSeleccionado = $tenants->firstWhere('id', $this->tenantId);
 
         return view('livewire.superadministrador.modulos', [
             'modulos' => $modulos,
             'tenants' => $tenants,
             'autorizados' => $autorizados,
+            'opcionesConfiguradas' => $opcionesConfiguradas,
             'tenantSeleccionado' => $tenantSeleccionado,
             'modulosActivos' => $modulos->where('activo', true)->count(),
             'modulosInactivos' => $modulos->where('activo', false)->count(),

@@ -6,6 +6,7 @@ use App\Models\Almacen;
 use App\Models\CodigoIdentificacion;
 use App\Models\Categoria;
 use App\Models\ConfiguracionTenant;
+use App\Models\ModuloTenant;
 use App\Models\Existencia;
 use App\Models\Producto;
 use App\Models\StockMovimiento;
@@ -105,23 +106,16 @@ class Show extends Component
 
     private function usaUbicaciones(): bool
     {
-        $config = ConfiguracionTenant::query()->where('tenant_id', auth()->user()->tenant_id)->first();
-        return (bool) data_get($config?->preferencias, 'inventario.usar_ubicaciones', true);
-    }
+        $tenantId = auth()->user()->tenant_id;
+        $seleccion = ModuloTenant::query()->where('tenant_id', $tenantId)
+            ->whereHas('modulo', fn ($query) => $query->where('clave', 'inventario_ubicaciones'))
+            ->value('habilitado');
+        if ($seleccion !== null) {
+            return (bool) $seleccion;
+        }
 
-    public function cambiarUsoUbicaciones(): void
-    {
-        $this->autorizarOperador();
-        $user = auth()->user();
-        abort_unless($user->roles()->where('roles.slug', 'admin')->wherePivot('tenant_id', $user->tenant_id)->exists(), 403);
-        $config = ConfiguracionTenant::query()->firstOrCreate(['tenant_id' => $user->tenant_id]);
-        $preferencias = $config->preferencias ?? [];
-        data_set($preferencias, 'inventario.usar_ubicaciones', ! $this->usaUbicaciones());
-        $config->update(['preferencias' => $preferencias]);
-        $this->filtroUbicacion = '';
-        $this->ubicacionNombre = 'Principal';
-        $this->resetPage();
-        Flux::toast(variant: 'success', text: 'Configuración de ubicaciones actualizada.');
+        $config = ConfiguracionTenant::query()->where('tenant_id', $tenantId)->first();
+        return (bool) data_get($config?->preferencias, 'inventario.usar_ubicaciones', true);
     }
 
     public function registrarEntrada(InventarioService $service): void
@@ -814,11 +808,17 @@ class Show extends Component
             ->whereIn('tipo', ['baja_manual', 'salida_manual'])->with('producto:id,sku,nombre')->latest('id')->limit(50)->get();
         $productos = Producto::query()->where('tenant_id', $tenantId)->where('activo', true)->orderBy('nombre')->get(['id', 'sku', 'nombre']);
         $categorias = Categoria::query()->where('tenant_id', $tenantId)->orderBy('nombre')->get(['id', 'nombre']);
+        $opcionesInventario = collect(['productos', 'categorias', 'existencias', 'estado'])->mapWithKeys(function ($opcion) use ($tenantId) {
+            $valor = ModuloTenant::query()->where('tenant_id', $tenantId)
+                ->whereHas('modulo', fn ($query) => $query->where('clave', 'inventario_'.$opcion))
+                ->value('habilitado');
+            return [$opcion => $valor === null ? true : (bool) $valor];
+        });
         $usarUbicaciones = $this->usaUbicaciones();
         $ubicaciones = Ubicacion::query()->where('tenant_id', $tenantId)->where('almacen_id', $this->almacen)->orderBy('nombre')->get(['id', 'nombre']);
         $productoEscaneado = $this->productoEscaneadoId ? Producto::query()->where('tenant_id', $tenantId)->whereKey($this->productoEscaneadoId)->with('categoria:id,nombre')->withSum(['existencias as stock_almacen' => fn ($stocks) => $stocks->where('tenant_id', $tenantId)->where('almacen_id', $this->almacen)], 'cantidad')->with(['existencias' => fn ($stocks) => $stocks->where('tenant_id', $tenantId)->where('almacen_id', $this->almacen)->with('ubicacion:id,nombre')])->first() : null;
         $productoDetalle = $this->productoSeleccionado ? Producto::query()->where('tenant_id', $tenantId)->whereKey($this->productoSeleccionado)->with('categoria:id,nombre')->withSum(['existencias as stock_almacen' => fn ($stocks) => $stocks->where('tenant_id', $tenantId)->where('almacen_id', $this->almacen)], 'cantidad')->first() : null;
 
-        return view('livewire.inventario.show', compact('productosInventario', 'productosSuspendidos', 'movimientos', 'bajas', 'productos', 'categorias', 'ubicaciones', 'usarUbicaciones', 'productoEscaneado', 'productoDetalle'))->layout('layouts.app');
+        return view('livewire.inventario.show', compact('productosInventario', 'productosSuspendidos', 'movimientos', 'bajas', 'productos', 'categorias', 'ubicaciones', 'usarUbicaciones', 'opcionesInventario', 'productoEscaneado', 'productoDetalle'))->layout('layouts.app');
     }
 }
