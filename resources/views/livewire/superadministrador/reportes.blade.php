@@ -80,13 +80,32 @@
             <label class="grid gap-1.5 text-xs font-semibold text-slate-600 dark:text-zinc-300">Buscar en el registro<input wire:model.live.debounce.300ms="buscarEvento" type="search" maxlength="100" placeholder="Acción, entidad o usuario" class="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-950"></label>
             <label class="grid gap-1.5 text-xs font-semibold text-slate-600 dark:text-zinc-300">Tipo de acción<select wire:model.live="tipoEvento" class="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-950"><option value="">Todas las acciones</option>@foreach($tiposEvento as $tipo)<option value="{{ $tipo }}">{{ str_replace('_', ' ', $tipo) }}</option>@endforeach</select></label>
         </div>
-        <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div class="divide-y divide-slate-100">
-                @forelse($auditorias as $evento)
-                    <article class="grid gap-2 px-5 py-4 sm:grid-cols-[1fr_auto] sm:items-center"><div><p class="font-semibold text-slate-900">{{ str_replace('_', ' ', $evento->accion) }} <span class="font-normal text-slate-500">· {{ $evento->entidad ?? 'Evento' }}</span></p><p class="mt-1 text-xs text-slate-500">{{ $evento->tenant?->nombre ?? 'Plataforma' }} · {{ $evento->usuario?->name ?? 'Sistema' }}</p></div><time class="text-xs text-slate-500">{{ $evento->created_at?->format('d/m/Y H:i') }}</time></article>
-                @empty<p class="p-6 text-center text-sm text-slate-500">Sin eventos para los filtros seleccionados.</p>@endforelse
+        <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+            <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-zinc-800">
+                <p class="text-sm font-semibold text-slate-800 dark:text-zinc-100">Movimientos registrados</p>
+                <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600 dark:bg-zinc-800 dark:text-zinc-300">{{ number_format($auditorias->total()) }} registros</span>
             </div>
-            <div class="border-t border-slate-100 p-4">{{ $auditorias->links(data: ['scrollTo' => false]) }}</div>
+            <div class="overflow-x-auto">
+                <table class="w-full min-w-[760px] text-left text-sm">
+                    <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:bg-zinc-950 dark:text-zinc-400">
+                        <tr><th scope="col" class="px-5 py-3">Fecha y hora</th><th scope="col" class="px-5 py-3">Acción</th><th scope="col" class="px-5 py-3">Entidad</th><th scope="col" class="px-5 py-3">Negocio</th><th scope="col" class="px-5 py-3">Usuario</th></tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-zinc-800">
+                        @forelse($auditorias as $evento)
+                            <tr wire:key="evento-administrativo-{{ $evento->id }}" class="transition hover:bg-slate-50/70 dark:hover:bg-zinc-800/50">
+                                <td class="whitespace-nowrap px-5 py-4 text-slate-600 dark:text-zinc-300"><span class="block font-medium">{{ $evento->created_at?->format('d/m/Y') ?? '—' }}</span><span class="text-xs text-slate-400">{{ $evento->created_at?->format('H:i') }}</span></td>
+                                <td class="px-5 py-4"><span class="inline-flex rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">{{ ucfirst(str_replace('_', ' ', $evento->accion)) }}</span></td>
+                                <td class="px-5 py-4 text-slate-700 dark:text-zinc-300">{{ $evento->entidad ?? 'Evento' }}@if($evento->entidad_id)<span class="ml-1 text-xs text-slate-400">#{{ $evento->entidad_id }}</span>@endif</td>
+                                <td class="px-5 py-4 font-medium text-slate-700 dark:text-zinc-200">{{ $evento->tenant?->nombre ?? 'Plataforma' }}</td>
+                                <td class="px-5 py-4 text-slate-600 dark:text-zinc-300">{{ $evento->usuario?->name ?? 'Sistema' }}</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="5" class="px-5 py-10 text-center text-sm text-slate-500 dark:text-zinc-400">No hay registros para los filtros seleccionados.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+            <div class="border-t border-slate-100 p-4 dark:border-zinc-800">{{ $auditorias->links(data: ['scrollTo' => false]) }}</div>
         </div>
     </section>
 
