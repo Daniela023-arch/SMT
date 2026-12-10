@@ -288,16 +288,22 @@
     const lookupTimers = new WeakMap();
     const lookupControllers = new WeakMap();
 
+    function lookupResultPanel(root) {
+        return root.closest('section')?.querySelector('[data-barcode-lookup-panel]') ?? root;
+    }
+
     function resetProductLookup(root) {
-        root.querySelector('[data-barcode-lookup-product]')?.classList.add('hidden');
-        root.querySelector('[data-barcode-lookup-error]')?.classList.add('hidden');
-        const empty = root.querySelector('[data-barcode-lookup-empty]');
+        const panel = lookupResultPanel(root);
+        panel.querySelector('[data-barcode-lookup-product]')?.classList.add('hidden');
+        panel.querySelector('[data-barcode-lookup-error]')?.classList.add('hidden');
+        const empty = panel.querySelector('[data-barcode-lookup-empty]');
         empty?.classList.remove('hidden');
-        const message = root.querySelector('[data-barcode-lookup-message]');
+        const message = panel.querySelector('[data-barcode-lookup-message]');
         if (message) message.textContent = 'Listo para escanear';
     }
 
     async function lookupProduct(root, code) {
+        const panel = lookupResultPanel(root);
         const oldController = lookupControllers.get(root);
         oldController?.abort();
 
@@ -306,11 +312,11 @@
             return;
         }
 
-        const empty = root.querySelector('[data-barcode-lookup-empty]');
+        const empty = panel.querySelector('[data-barcode-lookup-empty]');
         empty?.classList.remove('hidden');
-        root.querySelector('[data-barcode-lookup-product]')?.classList.add('hidden');
-        root.querySelector('[data-barcode-lookup-error]')?.classList.add('hidden');
-        const message = root.querySelector('[data-barcode-lookup-message]');
+        panel.querySelector('[data-barcode-lookup-product]')?.classList.add('hidden');
+        panel.querySelector('[data-barcode-lookup-error]')?.classList.add('hidden');
+        const message = panel.querySelector('[data-barcode-lookup-message]');
         if (message) message.textContent = 'Consultando código…';
 
         const controller = new AbortController();
@@ -333,16 +339,16 @@
             }
 
             const product = body.data;
-            const productPanel = root.querySelector('[data-barcode-lookup-product]');
-            const error = root.querySelector('[data-barcode-lookup-error]');
-            const image = root.querySelector('[data-barcode-product-image]');
-            const placeholder = root.querySelector('[data-barcode-product-placeholder]');
+            const productPanel = panel.querySelector('[data-barcode-lookup-product]');
+            const error = panel.querySelector('[data-barcode-lookup-error]');
+            const image = panel.querySelector('[data-barcode-product-image]');
+            const placeholder = panel.querySelector('[data-barcode-product-placeholder]');
             const setText = (selector, value) => {
-                const element = root.querySelector(selector);
+                const element = panel.querySelector(selector);
                 if (element) element.textContent = value ?? '';
             };
             const showOptional = (selector, value) => {
-                const element = root.querySelector(selector);
+                const element = panel.querySelector(selector);
                 if (!element) return;
                 element.textContent = value ?? '';
                 element.classList.toggle('hidden', !value);
@@ -371,7 +377,7 @@
                 placeholder?.classList.remove('hidden');
             }
 
-            const status = root.querySelector('[data-barcode-product-status]');
+            const status = panel.querySelector('[data-barcode-product-status]');
             status.textContent = product.estado;
             status.className = `rounded-full px-3 py-1 text-xs font-bold ${product.estado === 'Disponible' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200' : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200'}`;
             empty?.classList.add('hidden');
@@ -380,14 +386,14 @@
             root.querySelector('[data-barcode-status]').textContent = 'Producto encontrado en este almacén.';
         } catch (lookupError) {
             if (lookupError.name === 'AbortError') return;
-            const error = root.querySelector('[data-barcode-lookup-error]');
+            const error = panel.querySelector('[data-barcode-lookup-error]');
             const errorMessage = lookupError.message || 'No se pudo consultar el producto. Revisa tu conexión.';
             if (error) {
                 error.textContent = errorMessage;
                 error.classList.remove('hidden');
             }
             empty?.classList.add('hidden');
-            root.querySelector('[data-barcode-lookup-product]')?.classList.add('hidden');
+            panel.querySelector('[data-barcode-lookup-product]')?.classList.add('hidden');
             root.querySelector('[data-barcode-status]').textContent = errorMessage;
         }
     }
@@ -397,6 +403,7 @@
         const input = event.target.closest('[data-barcode-lookup-input]');
         const root = input?.closest('[data-barcode-lookup]');
         if (!input || !root) return;
+        const panel = lookupResultPanel(root);
 
         clearTimeout(lookupTimers.get(root));
         lookupControllers.get(root)?.abort();
@@ -405,10 +412,10 @@
             lookupProduct(root, '');
             return;
         }
-        root.querySelector('[data-barcode-lookup-product]')?.classList.add('hidden');
-        root.querySelector('[data-barcode-lookup-error]')?.classList.add('hidden');
-        root.querySelector('[data-barcode-lookup-empty]')?.classList.remove('hidden');
-        const message = root.querySelector('[data-barcode-lookup-message]');
+        panel.querySelector('[data-barcode-lookup-product]')?.classList.add('hidden');
+        panel.querySelector('[data-barcode-lookup-error]')?.classList.add('hidden');
+        panel.querySelector('[data-barcode-lookup-empty]')?.classList.remove('hidden');
+        const message = panel.querySelector('[data-barcode-lookup-message]');
         if (message) message.textContent = 'Leyendo código…';
         lookupTimers.set(root, setTimeout(() => lookupProduct(root, code), 250));
     });

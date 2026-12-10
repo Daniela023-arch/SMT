@@ -206,5 +206,16 @@ it('aplica las columnas seleccionadas sin modificar otro negocio', function (): 
         ->assertDontSee('<th class="px-4 py-3 text-right">Existencia</th>', false)
         ->assertDontSee('<th class="px-4 py-3">Estado</th>', false)
         ->assertDontSee('<th class="px-4 py-3">Ubicación</th>', false);
+    $response->assertSee('data-barcode-product-image', false)
+        ->assertSee('data-barcode-product-name', false)
+        ->assertSee('data-barcode-product-status', false);
+    Livewire::actingAs($worker)->test(InventarioShow::class, ['establecimiento' => $branch->id, 'almacen' => $warehouse->id])
+        ->set('pestana', 'productos')
+        ->assertDontSee('<th class="px-4 py-3">Producto</th>', false)
+        ->assertDontSee('<th class="px-4 py-3 text-right">Existencia conservada</th>', false)
+        ->assertDontSee('<th class="px-4 py-3">Estado</th>', false)
+        ->set('pestana', 'bajas')
+        ->assertDontSee('<th class="px-4 py-3">Producto</th>', false)
+        ->assertDontSee('<th class="px-4 py-3 text-right">Cantidad</th>', false);
     expect(\App\Models\ModuloTenant::query()->where('tenant_id', $otherTenant->id)->count())->toBe(0);
 });
