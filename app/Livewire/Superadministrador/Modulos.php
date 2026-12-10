@@ -8,6 +8,9 @@ use App\Models\Tenant;
 use App\Models\TipoInventario;
 use App\Services\AuditoriaService;
 use App\Services\ModuloTenantService;
+use App\Services\TenantDatabaseService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Flux\Flux;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -92,6 +95,27 @@ class Modulos extends Component
         $opcionesConfiguradas = $this->tenantId
             ? ModuloTenant::query()->where('tenant_id', $this->tenantId)->pluck('modulo_id')->map(fn ($id) => (int) $id)->all()
             : [];
+        $ubicacionesDesconocidas = false;
+        $opcionUbicaciones = $modulos->firstWhere('clave', 'inventario_ubicaciones');
+        if ($this->tenantId && $opcionUbicaciones && ! in_array((int) $opcionUbicaciones->id, $opcionesConfiguradas, true)) {
+            try {
+                $tenant = Tenant::on('central')->findOrFail($this->tenantId);
+                $leerPreferencia = static function ($conexion) use ($tenant): bool {
+                    $json = $conexion->table('configuraciones_tenant')->where('tenant_id', $tenant->id)->value('preferencias');
+                    $preferencias = is_string($json) ? json_decode($json, true, 512, JSON_THROW_ON_ERROR) : $json;
+                    return (bool) data_get($preferencias, 'inventario.usar_ubicaciones', true);
+                };
+                $activa = $tenant->provisioning_status === 'legacy_shared'
+                    ? $leerPreferencia(DB::connection('central'))
+                    : app(TenantDatabaseService::class)->withTenantConnection($tenant, $leerPreferencia);
+                if ($activa) {
+                    $autorizados[] = (int) $opcionUbicaciones->id;
+                }
+            } catch (\Throwable $exception) {
+                $ubicacionesDesconocidas = true;
+                Log::warning('No fue posible consultar la preferencia de ubicaciones.', ['tenant_id' => $this->tenantId, 'exception_class' => $exception::class]);
+            }
+        }
         $autorizados = array_values(array_intersect($autorizados, $modulos->where('activo', true)->pluck('id')->map(fn ($id) => (int) $id)->all()));
         $tenantSeleccionado = $tenants->firstWhere('id', $this->tenantId);
 
@@ -101,7 +125,7 @@ class Modulos extends Component
             'tiposInventario' => TipoInventario::query()->orderBy('nombre')->get(['id', 'nombre']),
             'modulosPersonalizados' => Modulo::query()->where('clave', 'like', 'personalizado_%')->orderBy('nombre')->get(['id', 'nombre', 'clave']),
             'autorizados' => $autorizados,
-            'opcionesConfiguradas' => $opcionesConfiguradas,
+            'ubicacionesDesconocidas' => $ubicacionesDesconocidas,
             'tenantSeleccionado' => $tenantSeleccionado,
             'modulosActivos' => $modulos->where('activo', true)->count(),
             'modulosInactivos' => $modulos->where('activo', false)->count(),

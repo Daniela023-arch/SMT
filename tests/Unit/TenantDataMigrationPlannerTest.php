@@ -58,5 +58,5 @@ it('blocks child tables without an explicit copy rule and cross-tenant foreign k
 
     expect($plan['ready'])->toBeFalse()
         ->and($plan['blockers'])->toContain('detalles_historicos: detalle sin tenant_id; agregar una regla de copia por ventas.venta_id.')
-        ->and($plan['blockers'])->toContain('existencias: hay 1 relaciones cuyo padre pertenece a otro tenant.');
+        ->and($plan['blockers'])->toContain('existencias: hay 1 relaciones cuyo padre es global o pertenece a otro tenant.');
 });

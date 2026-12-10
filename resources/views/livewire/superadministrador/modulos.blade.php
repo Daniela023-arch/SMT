@@ -59,9 +59,9 @@
             <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 @foreach($modulos->filter(fn ($modulo) => str_starts_with($modulo->clave, 'inventario_')) as $modulo)
                     <label wire:key="opcion-{{ $tenantId }}-{{ $modulo->id }}" @class(['flex min-h-20 cursor-pointer items-start gap-3 rounded-2xl border p-4 transition hover:shadow-sm', 'border-violet-200 bg-violet-50/50 dark:border-violet-800 dark:bg-violet-950/30' => in_array($modulo->id, $autorizados), 'border-slate-200 bg-white hover:border-violet-200 dark:border-zinc-700 dark:bg-zinc-900' => ! in_array($modulo->id, $autorizados)])>
-                        <input type="checkbox" @checked(in_array($modulo->id, $autorizados)) @disabled(!$modulo->activo) wire:change="cambiarTenant({{ $modulo->id }}, $event.target.checked)" class="mt-0.5 size-4 rounded border-slate-300 text-indigo-700 focus:ring-indigo-600">
+                        <input type="checkbox" @checked(in_array($modulo->id, $autorizados)) @disabled(!$modulo->activo || ($modulo->clave === 'inventario_ubicaciones' && $ubicacionesDesconocidas)) wire:change="cambiarTenant({{ $modulo->id }}, $event.target.checked)" class="mt-0.5 size-4 rounded border-slate-300 text-indigo-700 focus:ring-indigo-600">
                         <span class="flex-1 text-sm font-semibold text-slate-800 dark:text-zinc-100">{{ match ($modulo->clave) { 'inventario_productos' => 'Productos', 'inventario_categorias' => 'Categorías', 'inventario_existencias' => 'Existencias y stock', 'inventario_estado' => 'Estado', 'inventario_ubicaciones' => 'Ubicaciones' } }}
-                            @if($modulo->clave === 'inventario_ubicaciones' && ! in_array($modulo->id, $opcionesConfiguradas))<span class="mt-1 block text-xs font-normal text-amber-700">Se conserva la configuración anterior. Márcala para activar ubicaciones.</span>@endif
+                            @if($modulo->clave === 'inventario_ubicaciones' && $ubicacionesDesconocidas)<span class="mt-1 block text-xs font-normal text-amber-700">No se pudo consultar la configuración. Revisa la conexión del negocio e inténtalo de nuevo.</span>@endif
                         </span>
                         @unless($modulo->activo)<span class="text-xs text-amber-700">No disponible</span>@endunless
                     </label>

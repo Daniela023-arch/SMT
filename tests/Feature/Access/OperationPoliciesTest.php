@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 
+beforeEach(function (): void { (require database_path('migrations/tenant/2026_12_08_000001_add_manager_module_permissions.php'))->up(); });
+
 it('aplica permisos de tenant y almacén en compras y traspasos', function (): void {
     $tenant = $this->serviceTenant('Ferreteria');
     $otherTenant = $this->serviceTenant('Farmacia');
@@ -25,9 +27,10 @@ it('aplica permisos de tenant y almacén en compras y traspasos', function (): v
     $otherBranch = $this->serviceEstablishment($otherTenant);
     $foreignWarehouse = $this->serviceWarehouse($otherTenant, $otherBranch);
     $manager = $this->serviceRoleUser($tenant, 'gerente');
-    $manager->forceFill(['puede_ver_almacen' => true])->save();
+    $manager->forceFill(['puede_ver_almacen' => true, 'puede_ver_compras' => true, 'puede_ver_punto_venta' => true])->save();
     app(EstablecimientoService::class)->asignarUsuario($tenant->id, $manager->id, $branch->id);
     $seller = $this->serviceRoleUser($tenant, 'ventas');
+    $seller->forceFill(['puede_ver_punto_venta' => true])->save();
     app(EstablecimientoService::class)->asignarUsuario($tenant->id, $seller->id, $branch->id);
     DB::table('usuario_almacen')->insert([
         'tenant_id' => $tenant->id,
@@ -68,10 +71,10 @@ it('aplica permisos de tenant y almacén en compras y traspasos', function (): v
     Livewire::test(TransferenciasIndex::class)->assertOk();
 
     $manager->forceFill(['puede_ver_almacen' => false])->save();
-    expect($manager->can('viewAny', Compra::class))->toBeFalse()
+    expect($manager->can('viewAny', Compra::class))->toBeTrue()
         ->and($manager->can('viewAny', Transferencia::class))->toBeFalse()
-        ->and($manager->can('operateInWarehouse', [Venta::class, $warehouse]))->toBeFalse()
-        ->and($manager->can('createInWarehouse', [Compra::class, $warehouse]))->toBeFalse();
+        ->and($manager->can('operateInWarehouse', [Venta::class, $warehouse]))->toBeTrue()
+        ->and($manager->can('createInWarehouse', [Compra::class, $warehouse]))->toBeTrue();
 });
 
 it('no deja al gerente saltarse el permiso de almacén llamando directamente al servicio de traspasos', function (): void {

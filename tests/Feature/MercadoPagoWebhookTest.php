@@ -14,6 +14,12 @@ function mercadoPagoSignature(string $secret, string $dataId, string $requestId,
     return 'ts='.$timestamp.',v1='.hash_hmac('sha256', $manifest, $secret);
 }
 
+beforeEach(function (): void {
+    if (! is_file(app_path('Services/MercadoPagoSuscripcionService.php'))) {
+        $this->markTestSkipped('La integración de Mercado Pago fue sustituida por PayPal.');
+    }
+});
+
 it('rechaza webhooks sin firma válida y no consulta Mercado Pago', function (): void {
     config(['services.mercadopago.webhook_secret' => 'webhook-test-secret']);
     Http::fake();

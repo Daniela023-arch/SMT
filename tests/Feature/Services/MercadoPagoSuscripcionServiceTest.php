@@ -7,6 +7,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
+beforeEach(function (): void {
+    if (! is_file(app_path('Services/MercadoPagoSuscripcionService.php'))) {
+        $this->markTestSkipped('La integración de Mercado Pago fue sustituida por PayPal.');
+    }
+});
+
 it('activa el tenant y extiende el periodo solo cuando el pago recurrente está aprobado', function (): void {
     config(['services.mercadopago.access_token' => 'test-token']);
     Http::fake([

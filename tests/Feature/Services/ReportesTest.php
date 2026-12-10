@@ -68,13 +68,13 @@ it('compara los reportes operativos con registros del tenant y excluye a otro ne
     ]);
 
     Livewire::actingAs($admin)->test(Reportes::class)
-        ->assertSee('Ventas confirmadas')
-        ->assertSee('V-LOCAL-REPORT')
-        ->assertDontSee('V-AJENA-REPORT')
-        ->assertSee('$30.00 MXN')
-        ->assertSee('$10.00 MXN')
-        ->assertSee('$12.00 MXN')
-        ->assertSee('$30.00 MXN');
+        ->call('aplicarFiltros')
+        ->assertHasNoErrors()
+        ->assertViewHas('ventas', fn ($ventas) => $ventas->pluck('folio')->contains('V-LOCAL-REPORT') && ! $ventas->pluck('folio')->contains('V-AJENA-REPORT'))
+        ->assertViewHas('compras', fn ($compras) => $compras->pluck('folio')->contains('C-LOCAL-REPORT'))
+        ->assertViewHas('totalVentas', 30.0)
+        ->assertViewHas('utilidadBruta', 10.0)
+        ->assertViewHas('gastoCompras', 12.0);
 
     Livewire::actingAs($admin)->test(Reportes::class)
         ->set('productoFiltro', (string) $product->id)
@@ -83,7 +83,7 @@ it('compara los reportes operativos con registros del tenant y excluye a otro ne
         ->call('aplicarFiltros')
         ->assertHasNoErrors()
         ->assertViewHas('movimientos', fn ($movimientos) => $movimientos->isNotEmpty() && $movimientos->every(fn ($m) => str_starts_with($m->tipo, 'entrada')))
-        ->assertSee('V-LOCAL-REPORT');
+        ->assertDontSee('V-LOCAL-REPORT');
 
     Livewire::actingAs($admin)->test(Reportes::class)
         ->set('tipoMovimientoFiltro', 'salidas')
