@@ -5,6 +5,7 @@ namespace App\Livewire\Superadministrador;
 use App\Models\Auditoria;
 use App\Models\Rol;
 use App\Models\Tenant;
+use App\Models\TenantUserDirectory;
 use App\Models\User;
 use App\Services\AuditoriaService;
 use Flux\Flux;
@@ -30,21 +31,25 @@ class Usuarios extends Component
     public function updatedBuscar(): void
     {
         $this->resetPage();
+        $this->resetPage('cuentasPage');
     }
 
     public function updatedFiltroEstado(): void
     {
         $this->resetPage();
+        $this->resetPage('cuentasPage');
     }
 
     public function updatedFiltroTenant(): void
     {
         $this->resetPage();
+        $this->resetPage('cuentasPage');
     }
 
     public function updatedFiltroRol(): void
     {
         $this->resetPage();
+        $this->resetPage('cuentasPage');
     }
 
     public function limpiarFiltros(): void
@@ -52,6 +57,7 @@ class Usuarios extends Component
         $this->reset('buscar', 'filtroTenant', 'filtroRol');
         $this->filtroEstado = 'todos';
         $this->resetPage();
+        $this->resetPage('cuentasPage');
     }
 
     public function solicitarCambioActivo(int $userId): void
@@ -141,6 +147,23 @@ class Usuarios extends Component
             ->orderBy('name')
             ->paginate(15);
 
+        // Las cuentas aisladas viven en la base de su negocio; el directorio
+        // central permite listarlas sin consultar datos operativos del tenant.
+        $cuentasAisladas = TenantUserDirectory::query()->with('tenant:id,nombre')
+            ->whereNotExists(function ($query): void {
+                $query->selectRaw('1')->from('users')
+                    ->whereColumn('users.id', 'tenant_user_directory.tenant_user_id')
+                    ->whereColumn('users.tenant_id', 'tenant_user_directory.tenant_id');
+            })
+            ->when($this->filtroEstado === 'activo', fn ($query) => $query->where('activo', true))
+            ->when($this->filtroEstado === 'inactivo', fn ($query) => $query->where('activo', false))
+            ->when($this->filtroTenant === 'global' || $this->filtroRol !== '', fn ($query) => $query->whereRaw('1 = 0'))
+            ->when($this->filtroTenant !== '' && $this->filtroTenant !== 'global', fn ($query) => $query->where('tenant_id', (int) $this->filtroTenant))
+            ->when($this->buscar !== '', fn ($query) => $query->where(fn ($cuentas) => $cuentas
+                ->where('email', 'like', '%'.$this->buscar.'%')
+                ->orWhereHas('tenant', fn ($tenant) => $tenant->where('nombre', 'like', '%'.$this->buscar.'%'))))
+            ->orderBy('tenant_id')->orderBy('email')->paginate(15, pageName: 'cuentasPage');
+
         $totalActivos = User::query()->where('id', '<>', (int) auth()->id())->where('activo', true)->count();
         $totalGlobales = User::query()->where('id', '<>', (int) auth()->id())->whereHas('roles', fn ($query) => $query->where('roles.slug', 'superadmin')->whereNull('roles.tenant_id'))->count();
         $tenants = Tenant::query()->orderBy('nombre')->get(['id', 'nombre']);
@@ -149,6 +172,6 @@ class Usuarios extends Component
             ? User::query()->find($this->usuarioCambioPendienteId)
             : null;
 
-        return view('livewire.superadministrador.usuarios', compact('usuarios', 'totalActivos', 'totalGlobales', 'tenants', 'roles', 'usuarioCambioPendiente'))->layout('layouts.superadministrador');
+        return view('livewire.superadministrador.usuarios', compact('usuarios', 'cuentasAisladas', 'totalActivos', 'totalGlobales', 'tenants', 'roles', 'usuarioCambioPendiente'))->layout('layouts.superadministrador');
     }
 }

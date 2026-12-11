@@ -49,6 +49,26 @@
         </div>
         <div class="p-4">{{ $usuarios->links(data: ['scrollTo' => false]) }}</div>
     </section>
+    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+        <div class="border-b border-slate-100 p-4 dark:border-zinc-800">
+            <h2 class="font-bold text-slate-900 dark:text-white">Cuentas de los negocios</h2>
+            <p class="mt-1 text-sm text-slate-500 dark:text-zinc-400">Cuentas registradas en las bases independientes. El administrador de cada negocio gestiona su acceso y contraseña.</p>
+            @if($filtroRol !== '')<p class="mt-2 text-xs text-slate-500">El filtro por rol solo aplica a las cuentas de la tabla anterior.</p>@endif
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full min-w-[600px] text-left text-sm">
+                <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-zinc-800 dark:text-zinc-400"><tr><th class="p-4">Correo</th><th class="p-4">Negocio</th><th class="p-4">Acceso</th></tr></thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-zinc-800">
+                    @forelse($cuentasAisladas as $cuenta)
+                        <tr wire:key="directorio-tenant-{{ $cuenta->id }}"><td class="p-4 font-semibold">{{ $cuenta->email }}</td><td class="p-4">{{ $cuenta->tenant?->nombre ?? 'Negocio no disponible' }}</td><td class="p-4"><span class="rounded-full px-2.5 py-1 text-xs font-bold {{ $cuenta->activo ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700' }}">{{ $cuenta->activo ? 'Activo' : 'Inactivo' }}</span></td></tr>
+                    @empty
+                        <tr><td colspan="3" class="p-8 text-center text-slate-500">No se encontraron cuentas de negocios con estos filtros.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+        <div class="p-4">{{ $cuentasAisladas->links(data: ['scrollTo' => false]) }}</div>
+    </section>
     @if($usuarioCambioPendiente)
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm" wire:click.self="cancelarCambioActivo" wire:keydown.escape="cancelarCambioActivo" role="dialog" aria-modal="true" aria-labelledby="confirmar-acceso-titulo">
             <section class="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-zinc-700 dark:bg-zinc-900">

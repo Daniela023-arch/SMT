@@ -11,7 +11,10 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
 
-        config(['database.testing_central_connection' => config('database.default')]);
+        config([
+            'database.testing_central_connection' => config('database.default'),
+            'auth.passwords.users.connection' => config('database.default'),
+        ]);
         $this->withoutVite();
     }
 
