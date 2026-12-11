@@ -10,12 +10,24 @@
                 <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-14 5h3"/></svg>
                 Precios en MXN
             </span>
-            <button type="button" wire:click="crear" class="inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-indigo-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">
-                <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-                Crear plan
-            </button>
         </div>
     </header>
+
+    @if($cambiosEnProceso)
+        <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="status">Hay un cambio de precio en proceso de confirmación. Si este mensaje permanece, revisa el estado en PayPal antes de reintentarlo.</div>
+    @endif
+    @foreach($cambiosPendientes as $cambio)
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert">
+            <p>Un cambio de precio está pendiente de confirmación. Se verificará nuevamente antes de reintentar.</p>
+            <button type="button" wire:click="reintentarCambio({{ $cambio->id }})" wire:loading.attr="disabled" class="rounded-lg bg-rose-800 px-4 py-2 text-xs font-bold text-white">Reintentar cambio</button>
+        </div>
+    @endforeach
+    @foreach($avisosPendientes as $cambio)
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="status">
+            <p>Hay {{ $cambio->pendientes_count }} aviso(s) pendientes para un cambio de precio confirmado.</p>
+            <button type="button" wire:click="reintentarAvisos({{ $cambio->id }})" wire:loading.attr="disabled" class="rounded-lg bg-amber-800 px-4 py-2 text-xs font-bold text-white">Reintentar envío</button>
+        </div>
+    @endforeach
 
     @php
         $familias = collect(['Básico', 'Ultra', 'Promax'])->mapWithKeys(function ($familia) use ($planes) {
@@ -48,7 +60,6 @@
                             </div>
                             <div class="mt-3 flex flex-wrap gap-2">
                                 <button type="button" wire:click="editar({{ $plan->id }})" class="rounded-lg border border-indigo-200 px-3 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-50 dark:border-indigo-900 dark:text-indigo-300 dark:hover:bg-indigo-950/40">Editar {{ $plan->periodicidad }}</button>
-                                <button type="button" wire:click="cambiarActivo({{ $plan->id }})" wire:confirm="¿Cambiar la disponibilidad de este periodo?" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800">{{ $plan->activo ? 'Desactivar' : 'Activar' }}</button>
                             </div>
                         </div>
                     @endforeach
@@ -62,13 +73,13 @@
                 <p class="mt-3 text-sm text-slate-500 dark:text-zinc-400">{{ ucfirst($plan->periodicidad) }} · {{ $plan->suscripciones_count }} suscripciones</p>
                 <p class="mt-4 text-xl font-extrabold text-slate-950 dark:text-white">${{ number_format((float) $plan->precio, 2) }} <span class="text-xs text-slate-500">MXN</span></p>
                 <p class="mt-2 flex-1 text-xs text-slate-500">{{ $plan->limite_sucursales ? 'Hasta '.number_format($plan->limite_sucursales).' sucursales' : 'Sucursales sin límite' }} · {{ $plan->limite_usuarios ? number_format($plan->limite_usuarios).' usuarios' : 'Usuarios sin límite' }} · {{ $plan->limite_productos ? number_format($plan->limite_productos).' productos' : 'Productos sin límite' }}</p>
-                <div class="mt-4 flex gap-2"><button type="button" wire:click="editar({{ $plan->id }})" class="rounded-lg border border-indigo-200 px-3 py-2 text-xs font-bold text-indigo-700">Editar plan</button><button type="button" wire:click="cambiarActivo({{ $plan->id }})" wire:confirm="¿Desactivar este plan?" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600">Desactivar</button></div>
+                <div class="mt-4 flex gap-2"><button type="button" wire:click="editar({{ $plan->id }})" class="rounded-lg border border-indigo-200 px-3 py-2 text-xs font-bold text-indigo-700">Editar plan</button></div>
             </article>
         @endforeach
     </section>
 
     @if($familias->isEmpty() && $otrosActivos->isEmpty())
-        <div class="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center dark:border-zinc-700 dark:bg-zinc-900"><h2 class="font-bold text-slate-900 dark:text-white">Aún no hay planes</h2><p class="mt-1 text-sm text-slate-500">Crea el primero para ofrecer suscripciones.</p><button type="button" wire:click="crear" class="mt-5 rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-bold text-white">Crear primer plan</button></div>
+        <div class="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center dark:border-zinc-700 dark:bg-zinc-900"><h2 class="font-bold text-slate-900 dark:text-white">Aún no hay planes</h2><p class="mt-1 text-sm text-slate-500">Crea el primero para ofrecer suscripciones.</p></div>
     @endif
 
     @if($mostrarFormulario)
@@ -103,7 +114,7 @@
                             <label class="grid gap-2 text-sm font-semibold text-slate-800 dark:text-zinc-100">Nombre del plan<input wire:model="nombre" class="rounded-xl border-slate-300 bg-white px-3.5 py-3 text-sm shadow-sm placeholder:text-slate-400 focus:border-indigo-500 focus:ring-indigo-500 dark:border-zinc-700 dark:bg-zinc-950" placeholder="Ej. Plan mensual">@error('nombre')<span class="text-xs font-medium text-rose-600">{{ $message }}</span>@enderror</label>
                             <div class="grid gap-5 sm:grid-cols-2">
                                 <label class="grid content-start gap-2 text-sm font-semibold text-slate-800 dark:text-zinc-100">Costo del plan <span class="text-xs font-medium text-slate-500 dark:text-zinc-400">MXN por periodo</span><span class="flex items-center rounded-xl border border-slate-300 bg-white shadow-sm transition focus-within:border-indigo-500 focus-within:ring-4 focus-within:ring-indigo-100 dark:border-zinc-700 dark:bg-zinc-950 dark:focus-within:ring-indigo-950"><span class="pl-3.5 text-lg font-bold text-slate-400">$</span><input wire:model="precio" type="number" min="0" step="0.01" inputmode="decimal" class="w-full rounded-xl border-0 bg-transparent px-2 py-3 text-lg font-bold text-slate-900 focus:ring-0 dark:bg-transparent dark:text-white"></span>@error('precio')<span class="text-xs font-medium text-rose-600">{{ $message }}</span>@enderror</label>
-                                <label class="grid content-start gap-2 text-sm font-semibold text-slate-800 dark:text-zinc-100">Periodicidad <span class="text-xs font-medium text-slate-500 dark:text-zinc-400">Cada cuándo se cobra</span><select wire:model="periodicidad" class="rounded-xl border-slate-300 bg-white px-3.5 py-3 text-sm shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:border-zinc-700 dark:bg-zinc-950"><option value="mensual">Mensual</option><option value="trimestral">Trimestral</option><option value="anual">Anual</option></select>@error('periodicidad')<span class="text-xs font-medium text-rose-600">{{ $message }}</span>@enderror</label>
+                                <label class="grid content-start gap-2 text-sm font-semibold text-slate-800 dark:text-zinc-100">Periodicidad <span class="text-xs font-medium text-slate-500 dark:text-zinc-400">Cada cuándo se cobra · no se puede modificar</span><span class="flex min-h-11 items-center rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm font-semibold text-slate-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">{{ ucfirst($periodicidad) }}</span>@error('periodicidad')<span class="text-xs font-medium text-rose-600">{{ $message }}</span>@enderror</label>
                             </div>
                             <div class="flex items-center gap-3 rounded-2xl border border-indigo-100 bg-gradient-to-r from-indigo-50 to-sky-50 p-4 dark:border-indigo-900/60 dark:from-indigo-950/40 dark:to-slate-900"><span class="grid size-10 shrink-0 place-items-center rounded-xl bg-white text-indigo-700 shadow-sm dark:bg-zinc-800 dark:text-indigo-300"><svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-14 5h3"/></svg></span><p class="text-xs leading-5 text-indigo-950 dark:text-indigo-100"><strong class="block text-sm">Precio en pesos mexicanos</strong>El costo se mostrará junto con la frecuencia de cobro seleccionada.</p></div>
                         </div>

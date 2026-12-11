@@ -78,6 +78,66 @@ class PayPalSuscripcionService
         return $this->api('get', '/v1/billing/subscriptions/'.rawurlencode($id))->json();
     }
 
+    /** Comprueba la vinculación antes de proponer cambios de precio en PayPal. */
+    public function verificarVinculoPlan(SuscripcionTenant $suscripcion): bool
+    {
+        if ($suscripcion->proveedor !== 'paypal' || blank($suscripcion->suscripcion_externa_id)) {
+            return false;
+        }
+
+        $suscripcion->loadMissing('plan');
+        $field = config('services.paypal.mode', 'sandbox') === 'live' ? 'paypal_live_plan_id' : 'paypal_sandbox_plan_id';
+        $esperado = $suscripcion->plan?->{$field};
+        if (blank($esperado)) {
+            return false;
+        }
+
+        $remoto = $this->sincronizarSuscripcion($suscripcion->suscripcion_externa_id);
+        return ! ($remoto['plan_overridden'] ?? false) && isset($remoto['plan_id']) && hash_equals((string) $esperado, (string) $remoto['plan_id']);
+    }
+
+    /** Actualiza el precio de un plan remoto verificado; reintentar el mismo precio no crea otro cambio. */
+    public function actualizarPrecioPlan(string $planId, string $precio, string $moneda, ?string $precioAnterior = null): void
+    {
+        if (! preg_match('/^P-[A-Za-z0-9]+$/', $planId) || ! is_numeric($precio) || bccomp($precio, '0', 2) <= 0) {
+            throw ValidationException::withMessages(['precio' => 'El plan de PayPal o el precio no son válidos.']);
+        }
+        $plan = $this->api('get', '/v1/billing/plans/'.rawurlencode($planId))->json();
+        $ciclos = collect($plan['billing_cycles'] ?? [])->where('tenure_type', 'REGULAR')->values();
+        if ($ciclos->count() !== 1) {
+            throw ValidationException::withMessages(['precio' => 'El plan de PayPal tiene ciclos que requieren revisión manual.']);
+        }
+        $ciclo = $ciclos->first();
+        $actual = data_get($ciclo, 'pricing_scheme.fixed_price');
+        if (! is_array($actual) || mb_strtoupper((string) ($actual['currency_code'] ?? '')) !== mb_strtoupper($moneda)
+            || ! is_numeric($actual['value'] ?? null) || ! isset($ciclo['sequence'])) {
+            throw ValidationException::withMessages(['precio' => 'No se pudo verificar el precio o la moneda del plan de PayPal.']);
+        }
+        if (bccomp((string) $actual['value'], $precio, 2) === 0) {
+            return;
+        }
+        if ($precioAnterior !== null && bccomp((string) $actual['value'], $precioAnterior, 2) !== 0) {
+            throw ValidationException::withMessages(['precio' => 'El precio en PayPal cambió por separado. Revisa el plan remoto antes de continuar.']);
+        }
+        $this->api('post', '/v1/billing/plans/'.rawurlencode($planId).'/update-pricing-schemes', [
+            'pricing_schemes' => [[
+                'billing_cycle_sequence' => (int) $ciclo['sequence'],
+                'pricing_scheme' => ['fixed_price' => [
+                    'value' => number_format((float) $precio, 2, '.', ''),
+                    'currency_code' => mb_strtoupper($moneda),
+                ]],
+            ]],
+        ]);
+        $confirmado = $this->api('get', '/v1/billing/plans/'.rawurlencode($planId))->json();
+        $cicloConfirmado = collect($confirmado['billing_cycles'] ?? [])->firstWhere('sequence', $ciclo['sequence']);
+        $precioConfirmado = data_get($cicloConfirmado, 'pricing_scheme.fixed_price.value');
+        $monedaConfirmada = data_get($cicloConfirmado, 'pricing_scheme.fixed_price.currency_code');
+        if (! is_numeric($precioConfirmado) || bccomp((string) $precioConfirmado, $precio, 2) !== 0
+            || mb_strtoupper((string) $monedaConfirmada) !== mb_strtoupper($moneda)) {
+            throw ValidationException::withMessages(['precio' => 'PayPal aún no confirma el nuevo precio. Revisa y reintenta el cambio pendiente.']);
+        }
+    }
+
     public function verificarWebhook(array $evento, array $headers): bool
     {
         $webhookId = (string) config('services.paypal.webhook_id');
