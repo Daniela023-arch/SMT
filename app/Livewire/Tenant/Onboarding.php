@@ -4,7 +4,6 @@ namespace App\Livewire\Tenant;
 
 use App\Models\ConfiguracionTenant;
 use App\Models\SuscripcionTenant;
-use App\Services\ImportadorCatalogoTenantService;
 use App\Services\PayPalSuscripcionService;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rules\Password;
@@ -39,17 +38,13 @@ class Onboarding extends Component
 
     public $logo;
 
-    public $archivoCsv;
-
     public ?string $logoActual = null;
-
-    public ?array $resultadoImportacion = null;
 
     public ?string $estadoPago = null;
 
     public ?string $errorPago = null;
 
-    public function avanzar(ImportadorCatalogoTenantService $importador): void
+    public function avanzar(): void
     {
         if (auth()->user()->debe_cambiar_password) {
             $this->addError('password', 'Cambia tu contraseña temporal para continuar.');
@@ -62,14 +57,7 @@ class Onboarding extends Component
                 'logo' => ['nullable', 'image', 'max:3072'],
             ]);
 
-            $this->aplicarPaletaSeleccionada();
-
-            $this->paso = 3;
-            return;
-        }
-
-        if ($this->paso === 3) {
-            $this->guardarPersonalizacion($importador);
+            $this->guardarPersonalizacion();
             $this->paso = 4;
         }
     }
@@ -97,6 +85,9 @@ class Onboarding extends Component
 
     public function regresarPaso(): void
     {
+        if ($this->paso === 4) {
+            return;
+        }
         $pasoMinimo = auth()->user()->debe_cambiar_password ? 1 : 2;
         $this->paso = max($pasoMinimo, $this->paso - 1);
     }
@@ -140,9 +131,26 @@ class Onboarding extends Component
 
         $subscription = SuscripcionTenant::query()->where('tenant_id', $user->tenant_id)->latest('id')->first();
         $this->estadoPago = $subscription?->estado;
+        if (! $user->debe_cambiar_password && ($configuracion->preferencias['personalizacion_inicial_guardada'] ?? false)
+            && $subscription?->proveedor === 'paypal' && $subscription?->suscripcion_externa_id) {
+            $this->paso = 4;
+            if (request()->query('paypal') === 'cancelled') {
+                $this->errorPago = 'El pago no se completó. Puedes volver a intentarlo con PayPal.';
+            }
+            $this->verificarActivacion();
+        }
     }
 
-    public function guardarPersonalizacion(ImportadorCatalogoTenantService $importador): void
+    public function verificarActivacion(): void
+    {
+        $user = auth()->user();
+        if ($this->paso === 4 && $user && ! $user->debe_cambiar_password
+            && app(\App\Services\TenantBienvenidaService::class)->pagoConfirmado((int) $user->tenant_id)) {
+            $this->redirectRoute('tenant.bienvenida');
+        }
+    }
+
+    public function guardarPersonalizacion(): void
     {
         abort_if(auth()->user()->debe_cambiar_password, 403);
 
@@ -151,12 +159,10 @@ class Onboarding extends Component
             'colorPrimario' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'colorSecundario' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'logo' => ['nullable', 'image', 'max:3072'],
-            'archivoCsv' => ['nullable', 'file', 'mimes:csv,txt', 'max:10240'],
         ], [
             'colorPrimario.regex' => 'Selecciona un color hexadecimal válido.',
             'colorSecundario.regex' => 'Selecciona un color hexadecimal válido.',
             'logo.max' => 'El logotipo no puede superar 3 MB.',
-            'archivoCsv.max' => 'El CSV no puede superar 10 MB.',
         ]);
 
         $this->aplicarPaletaSeleccionada();
@@ -178,23 +184,14 @@ class Onboarding extends Component
         ])->save();
         $this->logoActual = $logoPath;
 
-        if ($this->archivoCsv) {
-            $importacion = $importador->importar((int) $tenant->getKey(), auth()->user(), $this->archivoCsv);
-            $this->resultadoImportacion = [
-                'total' => $importacion->filas_totales,
-                'exitosas' => $importacion->filas_exitosas,
-                'fallidas' => $importacion->filas_fallidas,
-                'errores' => array_slice($importacion->errores ?? [], 0, 10),
-            ];
-            $this->reset('archivoCsv');
-        }
+
     }
 
-    public function iniciarPago(PayPalSuscripcionService $paypal, ImportadorCatalogoTenantService $importador)
+    public function iniciarPago(PayPalSuscripcionService $paypal)
     {
         abort_if(auth()->user()->debe_cambiar_password, 403);
 
-        $this->guardarPersonalizacion($importador);
+        $this->guardarPersonalizacion();
         $subscription = SuscripcionTenant::query()->with('plan')
             ->where('tenant_id', auth()->user()->tenant_id)->latest('id')->firstOrFail();
 
@@ -233,7 +230,6 @@ class Onboarding extends Component
             $remote = $paypal->sincronizarSuscripcion($subscription->suscripcion_externa_id);
             $this->estadoPago = $remote['status'] ?? $subscription->estado;
             if (($remote['status'] ?? null) === 'ACTIVE') {
-                $subscription->forceFill(['estado' => 'pago_autorizado'])->save();
                 $this->estadoPago = 'Autorización recibida; esperando confirmación del primer pago.';
             }
             $this->errorPago = null;

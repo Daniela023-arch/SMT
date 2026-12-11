@@ -54,6 +54,7 @@ class Solicitudes extends Component
     {
         $solicitud = SolicitudInventario::query()->with(['tipoInventario', 'planSuscripcion'])->findOrFail($solicitudId);
         $this->solicitudSeleccionada = $solicitudId;
+        $this->resetValidation();
         $this->modulos = [];
         $this->adminNombre = $this->extraerResponsable($solicitud->observaciones) ?? '';
         $this->asignarPlanDeSolicitudAnterior($solicitud);
@@ -189,11 +190,18 @@ class Solicitudes extends Component
             ->latest('id')
             ->paginate(12);
 
+        $solicitudActual = $this->solicitudSeleccionada
+            ? SolicitudInventario::query()->with(['tipoInventario:id,nombre', 'planSuscripcion'])->find($this->solicitudSeleccionada)
+            : null;
+        $email = mb_strtolower(trim((string) $solicitudActual?->email_contacto));
+        $correoYaRegistrado = $solicitudActual?->estado === 'pendiente' && $email !== ''
+            && (\App\Models\User::query()->whereRaw('lower(email) = ?', [$email])->exists()
+                || \App\Models\TenantUserDirectory::query()->where('email', $email)->exists());
+
         return view('livewire.superadministrador.solicitudes', [
             'solicitudes' => $solicitudes,
-            'solicitudActual' => $this->solicitudSeleccionada
-                ? SolicitudInventario::query()->with(['tipoInventario:id,nombre', 'planSuscripcion'])->find($this->solicitudSeleccionada)
-                : null,
+            'solicitudActual' => $solicitudActual,
+            'correoYaRegistrado' => $correoYaRegistrado,
             'datosSolicitud' => $this->datosSolicitud($this->solicitudSeleccionada ? SolicitudInventario::query()->whereKey($this->solicitudSeleccionada)->value('observaciones') : null),
             'modulosDisponibles' => collect(['usuarios' => 'Personal', 'cortes' => 'Cortes de caja', 'sucursales' => 'Sucursales', 'stock' => 'Inventario', 'ventas' => 'Punto de venta', 'inventario_ubicaciones' => 'Ubicaciones de inventario', 'inventario_productos' => 'Productos', 'inventario_categorias' => 'Categorías', 'inventario_existencias' => 'Existencias y stock', 'inventario_estado' => 'Estado'])->map(fn ($nombre, $clave) => (object) compact('nombre', 'clave'))->values(),
             'pendientes' => SolicitudInventario::query()->where('estado', 'pendiente')->count(),

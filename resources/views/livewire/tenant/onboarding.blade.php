@@ -3,19 +3,19 @@
         <header class="mb-8">
             <p class="text-sm font-semibold uppercase tracking-[.18em] text-blue-700 dark:text-blue-300">Primer acceso</p>
             <h1 class="mt-2 text-3xl font-bold">{{ auth()->user()->debe_cambiar_password ? 'Protege tu cuenta' : 'Personaliza '.$tenant->nombre }}</h1>
-            <p class="mt-2 max-w-2xl text-slate-600 dark:text-slate-300">{{ auth()->user()->debe_cambiar_password ? 'Antes de configurar tu espacio y continuar al pago, cambia la contraseña temporal de tu cuenta.' : 'Configura la identidad visual, importa tu catálogo si ya lo tienes y termina con el pago del plan para activar el espacio.' }}</p>
+            <p class="mt-2 max-w-2xl text-slate-600 dark:text-slate-300">{{ auth()->user()->debe_cambiar_password ? 'Antes de configurar tu espacio y continuar al pago, cambia la contraseña temporal de tu cuenta.' : 'Configura la identidad visual y termina con el pago del plan para activar el espacio.' }}</p>
         </header>
 
         <div class="mb-8 px-1" aria-label="Pasos de configuración">
             <div class="relative flex flex-row justify-between">
-                <div class="absolute left-[12.5%] right-[12.5%] top-5 h-1 rounded-full bg-slate-200 dark:bg-slate-700" aria-hidden="true">
-                    <div class="h-full rounded-full bg-blue-600 transition-[width] duration-500 ease-out dark:bg-blue-400" style="width: {{ (($paso - 1) / 3) * 100 }}%"></div>
+                <div class="absolute left-[16.67%] right-[16.67%] top-5 h-1 rounded-full bg-slate-200 dark:bg-slate-700" aria-hidden="true">
+                    <div class="h-full rounded-full bg-blue-600 transition-[width] duration-500 ease-out dark:bg-blue-400" style="width: {{ ((($paso === 4 ? 3 : $paso) - 1) / 2) * 100 }}%"></div>
                 </div>
-                @foreach ([1 => 'Seguridad', 2 => 'Personalización', 3 => 'Catálogo', 4 => 'Pago y activación'] as $numero => $etiqueta)
+                @foreach ([1 => 'Seguridad', 2 => 'Personalización', 4 => 'Pago y activación'] as $numero => $etiqueta)
                     @php($completado = $paso > $numero)
                     @php($actual = $paso === $numero)
-                    <div class="relative flex w-1/4 flex-col items-center gap-2 text-center" @if($actual) aria-current="step" @endif>
-                        <span class="grid size-10 place-items-center rounded-full border-2 text-sm font-bold transition-all duration-300 {{ $completado || $actual ? 'border-blue-700 bg-blue-700 text-white shadow-md shadow-blue-700/20 dark:border-blue-400 dark:bg-blue-500' : 'border-slate-300 bg-slate-50 text-slate-500 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400' }}">{{ $numero }}</span>
+                    <div class="relative flex w-1/3 flex-col items-center gap-2 text-center" @if($actual) aria-current="step" @endif>
+                        <span class="grid size-10 place-items-center rounded-full border-2 text-sm font-bold transition-all duration-300 {{ $completado || $actual ? 'border-blue-700 bg-blue-700 text-white shadow-md shadow-blue-700/20 dark:border-blue-400 dark:bg-blue-500' : 'border-slate-300 bg-slate-50 text-slate-500 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-400' }}">{{ $numero === 4 ? 3 : $numero }}</span>
                         <span class="text-xs font-semibold sm:text-sm {{ $actual ? 'text-blue-800 dark:text-blue-300' : ($completado ? 'text-slate-700 dark:text-slate-200' : 'text-slate-500 dark:text-slate-400') }}">{{ $etiqueta }}</span>
                     </div>
                 @endforeach
@@ -86,28 +86,8 @@
                 </div>
                 @endif
 
-                @if ($paso === 3)
-                <div class="border-t border-slate-100 pt-6 dark:border-slate-800">
-                    <h2 class="text-lg font-semibold">Carga masiva de productos <span class="text-sm font-normal text-slate-500">(opcional)</span></h2>
-                    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Sube un CSV de hasta 5,000 filas. SKU existente se actualiza en este tenant; filas inválidas se reportan sin detener las demás.</p>
-                    <p class="mt-2 text-xs text-slate-500">Encabezados: <code class="rounded bg-slate-100 px-1 py-0.5 dark:bg-slate-800">sku,nombre,categoria,unidad_medida,especificacion_medida,unidad_empaque,cantidad_por_empaque,precio_venta,stock_minimo,descripcion</code></p>
-                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">La categoría es opcional. Escribe exactamente una de las categorías oficiales de ferretería; si aún no existe en este negocio, se agregará automáticamente. Acepta mayúsculas y acentos aunque los escribas distinto.</p>
-                    <details class="mt-2 text-xs text-slate-600 dark:text-slate-300"><summary class="cursor-pointer font-semibold">Ver categorías permitidas</summary><p class="mt-1">Adhesivos y selladores · Brocas y accesorios · Cables y extensiones · Cerrajería y seguridad · Discos abrasivos · Herramientas eléctricas · Herramientas manuales · Material eléctrico · Materiales de construcción · Medición y trazado · Niveles y medición · Pinturas · Plomería y llaves · Seguridad industrial · Sujeción y corte · Tornillería</p></details>
-                    <input type="file" wire:model="archivoCsv" accept=".csv,text/csv" class="mt-3 block w-full rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-700 dark:bg-slate-950">
-                    @error('archivoCsv') <span class="mt-1 block text-xs text-red-600">{{ $message }}</span> @enderror
-                    @if ($resultadoImportacion)
-                        <div class="mt-3 rounded-lg bg-blue-50 p-4 text-sm text-blue-950 dark:bg-blue-950 dark:text-blue-100">
-                            Importación: {{ $resultadoImportacion['exitosas'] }} de {{ $resultadoImportacion['total'] }} filas procesadas correctamente; {{ $resultadoImportacion['fallidas'] }} con error.
-                            @if ($resultadoImportacion['errores'])
-                                <ul class="mt-2 list-inside list-disc text-xs">@foreach ($resultadoImportacion['errores'] as $error)<li>Fila {{ $error['fila'] }}: {{ $error['mensaje'] }}</li>@endforeach</ul>
-                            @endif
-                        </div>
-                    @endif
-                </div>
-                @endif
-
                 @if ($paso === 4)
-                <div class="border-t border-slate-100 pt-6 dark:border-slate-800">
+                <div wire:poll.5s="verificarActivacion" class="border-t border-slate-100 pt-6 dark:border-slate-800">
                     <div class="flex flex-wrap items-start justify-between gap-4">
                         <div>
                             <h2 class="text-lg font-semibold">Activar el plan {{ $suscripcion->plan->nombre }}</h2>
@@ -127,15 +107,14 @@
                     @if ($suscripcion->proveedor === 'paypal' && $suscripcion->suscripcion_externa_id && ! ($suscripcion->estado === 'activa' && $tenant->estado === 'activo'))
                         <div class="mt-4 rounded-lg bg-amber-50 p-4 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">
                             El pago está en proceso. PayPal confirmará automáticamente el primer cobro y las renovaciones.
-                            <button type="button" wire:click="revisarPago" class="ml-2 font-semibold underline">Revisar estado</button>
-                            @if ($estadoPago)<span class="ml-2 text-xs">Estado reportado: {{ $estadoPago }}</span>@endif
+                            <span class="mt-1 block text-xs">Esta pantalla se actualizará automáticamente cuando se confirme el pago.</span>
                         </div>
                     @endif
                 </div>
                 @endif
 
                 <div class="flex items-center justify-between gap-3 border-t border-slate-100 pt-6 dark:border-slate-800">
-                    @if ($paso > 2)
+                    @if ($paso > 2 && $paso < 4)
                         <button type="button" wire:click="regresarPaso" class="rounded-lg border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800">Anterior</button>
                     @else
                         <span></span>

@@ -35,7 +35,7 @@
                 </div>
                 @if($puedeEditarIcono)
                     <footer class="flex justify-end border-t border-slate-200 bg-slate-50 px-5 py-4 dark:border-slate-800 dark:bg-slate-950/50">
-                        <button type="submit" wire:loading.attr="disabled" wire:target="guardarIcono,icono" @disabled(!$icono) class="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">Guardar ícono</button>
+                        <button type="submit" wire:loading.attr="disabled" wire:target="guardarIcono,icono" class="rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">Guardar ícono</button>
                     </footer>
                 @endif
             </form>

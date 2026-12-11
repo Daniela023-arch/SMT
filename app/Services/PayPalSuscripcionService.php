@@ -205,6 +205,13 @@ class PayPalSuscripcionService
             'BILLING.SUBSCRIPTION.CANCELLED' => 'cancelada',
             'BILLING.SUBSCRIPTION.EXPIRED' => 'vencida',
         ];
+        if ($tipo === 'BILLING.SUBSCRIPTION.ACTIVATED') {
+            // La autorización no debe revertir un pago que ya se confirmó.
+            SuscripcionTenant::query()->whereKey($subscription->getKey())
+                ->whereIn('estado', ['pago_pendiente', 'pago_autorizado', 'personalizacion_pendiente'])
+                ->update(['estado' => 'pago_autorizado']);
+            return;
+        }
         if (isset($states[$tipo])) {
             $subscription->forceFill([
                 'estado' => $states[$tipo],

@@ -38,6 +38,7 @@ Route::post('/webhooks/paypal', PayPalWebhookController::class)
 
 Route::middleware(['auth', 'tenant.context', 'active', 'verified', 'tenant.onboarding'])->group(function (): void {
     Route::livewire('/configuracion-inicial', Onboarding::class)->name('onboarding.show');
+    Route::get('/bienvenida', \App\Http\Controllers\TenantBienvenidaController::class)->middleware(['tenant', 'password.changed'])->name('tenant.bienvenida');
     Route::get('dashboard', TenantDashboardController::class)->middleware('password.changed')->name('dashboard');
 
     Route::prefix('superadmin')->middleware(['password.changed', 'role:superadmin'])->group(function (): void {

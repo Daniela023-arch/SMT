@@ -86,6 +86,10 @@
                 </header>
 
                 <div class="space-y-5 overflow-y-auto p-5 sm:p-7">
+                    @if($correoYaRegistrado)
+                        <div role="alert" class="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"><strong class="block">El correo ya está registrado</strong>Este correo ya pertenece a otra cuenta. Para crear un negocio nuevo, solicita otra dirección de correo y envía una nueva solicitud.</div>
+                    @endif
+                    @error('adminEmail')<div role="alert" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/30 dark:text-rose-300">{{ $message }}</div>@enderror
                     @php($camposSolicitud = $datosSolicitud['campos'])
                     <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
                         <div class="border-b border-slate-100 px-5 py-4 dark:border-zinc-800">
@@ -157,8 +161,13 @@
                         <details class="rounded-xl border border-rose-200 bg-rose-50/50 p-4 dark:border-rose-900/70 dark:bg-rose-950/15">
                             <summary class="cursor-pointer text-sm font-bold text-rose-800 dark:text-rose-300">Rechazar solicitud</summary>
                             <div class="mt-3 space-y-3">
-                                <label class="grid gap-1.5 text-sm font-semibold text-slate-800 dark:text-zinc-200">Motivo<textarea wire:model="motivoRechazo" rows="2" class="rounded-xl border-slate-300 bg-white text-sm dark:border-zinc-700 dark:bg-zinc-950" placeholder="Explica brevemente el motivo del rechazo"></textarea>@error('motivoRechazo')<span class="text-xs text-red-600">{{ $message }}</span>@enderror</label>
-                                <button type="button" wire:click="rechazar" wire:confirm="¿Marcar esta solicitud como rechazada?" class="w-full rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-bold text-rose-700 transition hover:bg-rose-100 dark:border-rose-900 dark:bg-zinc-950 dark:text-rose-300">Confirmar rechazo</button>
+                                <div>
+                                    <label for="motivo-rechazo" class="block text-sm font-semibold text-slate-800 dark:text-zinc-200">Motivo del rechazo</label>
+                                    <p id="ayuda-motivo-rechazo" class="mt-1 text-xs leading-5 text-slate-500 dark:text-zinc-400">Indica por qué no se puede aprobar esta solicitud.</p>
+                                    <textarea id="motivo-rechazo" wire:model="motivoRechazo" rows="3" aria-describedby="ayuda-motivo-rechazo" class="mt-2 block w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm leading-6 text-slate-900 placeholder:text-slate-400 focus:border-rose-400 focus:outline-none focus:ring-2 focus:ring-rose-100 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white" placeholder="Escribe aquí el motivo del rechazo"></textarea>
+                                    @error('motivoRechazo')<p role="alert" class="mt-2 text-xs text-red-600">{{ $message }}</p>@enderror
+                                </div>
+                                <button type="button" wire:click="rechazar" wire:confirm="¿Marcar esta solicitud como rechazada?" class="rounded-xl border border-rose-200 bg-white px-5 py-2.5 text-sm font-bold text-rose-700 transition hover:bg-rose-100 dark:border-rose-900 dark:bg-zinc-950 dark:text-rose-300">Confirmar rechazo</button>
                             </div>
                         </details>
                     @else
@@ -169,7 +178,7 @@
                 @if($solicitudActual->estado === 'pendiente')
                     <footer class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-white px-5 py-4 dark:border-zinc-800 dark:bg-zinc-900 sm:px-7">
                         <button type="button" wire:click="cerrarDetalle" class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800">Cancelar</button>
-                        <button type="button" wire:click="aprobar" wire:confirm="¿Aprobar la solicitud con el plan que eligió el negocio y crear su acceso?" class="rounded-xl bg-indigo-700 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-50" @disabled(! $solicitudActual->planSuscripcion || $modulosDisponibles->isEmpty())>Aprobar y crear tenant</button>
+                        <button type="button" wire:click="aprobar" wire:confirm="¿Aprobar la solicitud con el plan que eligió el negocio y crear su acceso?" class="rounded-xl bg-indigo-700 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-50" @disabled(! $solicitudActual->planSuscripcion || $modulosDisponibles->isEmpty() || $correoYaRegistrado)>Aprobar y crear tenant</button>
                     </footer>
                 @endif
             </section>
