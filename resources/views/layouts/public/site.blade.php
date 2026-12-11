@@ -11,22 +11,27 @@
     @livewireStyles
 </head>
 <body class="public-site min-h-screen font-sans text-slate-900 antialiased">
-    <header class="sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur">
-        <div class="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-4 md:px-8">
-            <a href="{{ route('home') }}" class="flex items-center gap-2 font-extrabold tracking-tight text-slate-900" wire:navigate>
-                <x-multiverse-logo class="h-9 w-auto" />
+    <header class="relative z-40 border-b border-white/10 bg-[#20194e] text-white">
+        <div class="mx-auto flex min-h-[76px] max-w-7xl items-center justify-between gap-5 px-5 md:px-8">
+            <a href="{{ route('home') }}" class="inline-flex shrink-0 items-center gap-2.5 text-xl font-extrabold tracking-tight text-white" wire:navigate>
+                <x-app-logo-icon class="size-9 shrink-0" /><span>MULTIVERSE</span>
             </a>
-            <nav class="hidden items-center gap-1 lg:flex" aria-label="Navegación principal">
-                <a class="rounded-full px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100" href="{{ route('home') }}#inicio">Inicio</a>
-                <a class="rounded-full px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100" href="{{ route('home') }}#funcionalidades">Funcionalidades</a>
-                <a class="rounded-full px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100" href="{{ route('home') }}#ferreteria">Solución ferretera</a>
-                <a class="rounded-full px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100" href="{{ route('home') }}#planes">Planes</a>
-                <a class="rounded-full px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100" href="{{ route('public.solicitar') }}" wire:navigate>Solicitar sistema</a>
+            <nav class="hidden items-center gap-8 text-sm font-semibold text-violet-100 lg:flex" aria-label="Navegación principal">
+                <a class="transition hover:text-white" href="{{ route('home') }}#inicio">Inicio</a>
+                <a class="transition hover:text-white" href="{{ route('home') }}#funcionalidades">Características</a>
+                <a class="transition hover:text-white" href="{{ route('home') }}#planes">Planes</a>
+                <a class="transition hover:text-white" href="{{ route('home') }}#ferreteria">Acerca de</a>
             </nav>
-            <div class="flex items-center gap-2">
-                <a class="inline-flex rounded-full px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100" href="{{ route('login') }}" wire:navigate>Iniciar sesión</a>
-                <a class="rounded-full bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 lg:hidden" href="{{ route('public.solicitar') }}" wire:navigate>Solicitar</a>
+            <div class="hidden items-center gap-3 lg:flex">
+                <a href="{{ route('login') }}" wire:navigate class="rounded-full border border-white/70 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-white/10">Iniciar sesión</a>
+                <a href="{{ route('public.solicitar') }}" wire:navigate class="rounded-full bg-violet-500 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-violet-950/20 transition hover:bg-violet-400">Solicitar acceso</a>
             </div>
+            <details class="relative lg:hidden">
+                <summary class="flex size-11 cursor-pointer list-none items-center justify-center rounded-xl border border-white/25 text-white [&::-webkit-details-marker]:hidden" aria-label="Abrir menú de navegación"><svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary>
+                <nav class="absolute right-0 top-14 grid w-64 gap-1 rounded-2xl border border-white/10 bg-[#29205f] p-3 text-sm font-semibold shadow-2xl" aria-label="Navegación móvil">
+                    <a class="rounded-lg px-3 py-2.5 hover:bg-white/10" href="{{ route('home') }}#inicio">Inicio</a><a class="rounded-lg px-3 py-2.5 hover:bg-white/10" href="{{ route('home') }}#funcionalidades">Características</a><a class="rounded-lg px-3 py-2.5 hover:bg-white/10" href="{{ route('home') }}#planes">Planes</a><a class="rounded-lg px-3 py-2.5 hover:bg-white/10" href="{{ route('home') }}#ferreteria">Acerca de</a><a class="rounded-lg px-3 py-2.5 hover:bg-white/10" href="{{ route('login') }}" wire:navigate>Iniciar sesión</a><a class="rounded-xl bg-violet-500 px-3 py-2.5 text-center" href="{{ route('public.solicitar') }}" wire:navigate>Solicitar acceso</a>
+                </nav>
+            </details>
         </div>
     </header>
     {{ $slot }}
