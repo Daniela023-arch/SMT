@@ -12,6 +12,9 @@
             </section>
         </div>
     @endif
+    @if($negociosSinConsultar > 0)
+        <p role="alert" class="rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">No se pudieron consultar los roles de {{ $negociosSinConsultar }} {{ $negociosSinConsultar === 1 ? 'negocio' : 'negocios' }}. Los resultados pueden estar incompletos; inténtalo de nuevo.</p>
+    @endif
     @error('usuario')<p role="alert" class="rounded-xl bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/30 dark:text-red-300">{{ $message }}</p>@enderror
     <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
         <div class="border-b border-slate-100 bg-slate-50/60 p-4 dark:border-zinc-800 dark:bg-zinc-900">
@@ -33,12 +36,12 @@
                         @php($tenantGrupo = $usuariosTenant->first()->tenant)
                         <tr wire:key="grupo-tenant-{{ $tenantGrupo?->id ?? 'global' }}" class="bg-slate-50/80 dark:bg-zinc-800/60"><th colspan="5" class="px-4 py-3 text-left"><div class="flex flex-wrap items-center justify-between gap-2"><span class="flex items-center gap-2 font-bold text-slate-800 dark:text-zinc-100"><span class="grid size-8 place-items-center rounded-lg bg-white text-indigo-700 shadow-sm dark:bg-zinc-900 dark:text-indigo-300"><svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg></span>{{ $tenantGrupo?->nombre ?? 'Plataforma global' }}</span><span class="rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-500 dark:bg-zinc-900 dark:text-zinc-400">{{ $usuariosTenant->count() }} {{ $usuariosTenant->count() === 1 ? 'usuario' : 'usuarios' }}</span></div></th></tr>
                         @foreach($usuariosTenant as $usuario)
-                            <tr wire:key="usuario-global-{{ $usuario->id }}">
+                            <tr wire:key="usuario-{{ $usuario->cuenta_aislada ? 'tenant' : 'central' }}-{{ $usuario->id }}">
                                 <td class="p-4"><strong class="block">{{ $usuario->name }}</strong><span class="text-xs text-slate-500">{{ $usuario->email }}</span></td>
-                                <td class="p-4">{{ $usuario->roles->pluck('nombre')->join(', ') ?: 'Sin rol asignado' }}</td>
+                                <td class="p-4">{{ $usuario->cuenta_aislada ? ($usuario->rol_mostrado ?: 'Gestionado por el negocio') : ($usuario->roles->pluck('nombre')->join(', ') ?: 'Sin rol asignado') }}</td>
                                 <td class="p-4">{{ $tenantGrupo?->nombre ?? 'Plataforma global' }}</td>
                                 <td class="p-4"><span class="rounded-full px-2.5 py-1 text-xs font-bold {{ $usuario->activo ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300' }}">{{ $usuario->activo ? 'Activo' : 'Bloqueado' }}</span></td>
-                                <td class="p-4"><div class="flex items-center gap-2"><button wire:click="generarEnlaceRestablecimiento({{ $usuario->id }})" class="rounded-lg border border-indigo-200 px-3 py-2 text-xs font-bold text-indigo-800 dark:border-indigo-900 dark:text-indigo-300">Restablecer acceso</button>@if((int) $usuario->id === (int) auth()->id())<span title="No puedes bloquear tu propia cuenta" class="rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-500 dark:bg-zinc-800 dark:text-zinc-400">Tu cuenta</span>@else<button wire:click="solicitarCambioActivo({{ $usuario->id }})" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold transition hover:bg-slate-50 dark:border-zinc-700 dark:hover:bg-zinc-800">{{ $usuario->activo ? 'Bloquear' : 'Activar' }}</button>@endif</div></td>
+                                <td class="p-4">@if($usuario->cuenta_aislada)<div class="flex items-center gap-2"><button type="button" wire:click="generarEnlaceAislado({{ $usuario->id }})" class="rounded-lg border border-indigo-200 px-3 py-2 text-xs font-bold text-indigo-800 dark:border-indigo-900 dark:text-indigo-300">Restablecer acceso</button><button type="button" wire:click="solicitarCambioAccesoAislado({{ $usuario->id }})" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold transition hover:bg-slate-50 dark:border-zinc-700 dark:hover:bg-zinc-800">{{ $usuario->activo ? 'Bloquear' : 'Activar' }}</button></div>@else<div class="flex items-center gap-2"><button wire:click="generarEnlaceRestablecimiento({{ $usuario->id }})" class="rounded-lg border border-indigo-200 px-3 py-2 text-xs font-bold text-indigo-800 dark:border-indigo-900 dark:text-indigo-300">Restablecer acceso</button>@if((int) $usuario->id === (int) auth()->id())<span title="No puedes bloquear tu propia cuenta" class="rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-500 dark:bg-zinc-800 dark:text-zinc-400">Tu cuenta</span>@else<button wire:click="solicitarCambioActivo({{ $usuario->id }})" class="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold transition hover:bg-slate-50 dark:border-zinc-700 dark:hover:bg-zinc-800">{{ $usuario->activo ? 'Bloquear' : 'Activar' }}</button>@endif</div>@endif</td>
                             </tr>
                         @endforeach
                     @empty
@@ -48,26 +51,6 @@
             </table>
         </div>
         <div class="p-4">{{ $usuarios->links(data: ['scrollTo' => false]) }}</div>
-    </section>
-    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-        <div class="border-b border-slate-100 p-4 dark:border-zinc-800">
-            <h2 class="font-bold text-slate-900 dark:text-white">Cuentas de los negocios</h2>
-            <p class="mt-1 text-sm text-slate-500 dark:text-zinc-400">Cuentas registradas en las bases independientes. El administrador de cada negocio gestiona su acceso y contraseña.</p>
-            @if($filtroRol !== '')<p class="mt-2 text-xs text-slate-500">El filtro por rol solo aplica a las cuentas de la tabla anterior.</p>@endif
-        </div>
-        <div class="overflow-x-auto">
-            <table class="w-full min-w-[600px] text-left text-sm">
-                <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-500 dark:bg-zinc-800 dark:text-zinc-400"><tr><th class="p-4">Correo</th><th class="p-4">Negocio</th><th class="p-4">Acceso</th></tr></thead>
-                <tbody class="divide-y divide-slate-100 dark:divide-zinc-800">
-                    @forelse($cuentasAisladas as $cuenta)
-                        <tr wire:key="directorio-tenant-{{ $cuenta->id }}"><td class="p-4 font-semibold">{{ $cuenta->email }}</td><td class="p-4">{{ $cuenta->tenant?->nombre ?? 'Negocio no disponible' }}</td><td class="p-4"><span class="rounded-full px-2.5 py-1 text-xs font-bold {{ $cuenta->activo ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700' }}">{{ $cuenta->activo ? 'Activo' : 'Inactivo' }}</span></td></tr>
-                    @empty
-                        <tr><td colspan="3" class="p-8 text-center text-slate-500">No se encontraron cuentas de negocios con estos filtros.</td></tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-        <div class="p-4">{{ $cuentasAisladas->links(data: ['scrollTo' => false]) }}</div>
     </section>
     @if($usuarioCambioPendiente)
         <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm" wire:click.self="cancelarCambioActivo" wire:keydown.escape="cancelarCambioActivo" role="dialog" aria-modal="true" aria-labelledby="confirmar-acceso-titulo">

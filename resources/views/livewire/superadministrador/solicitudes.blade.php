@@ -49,7 +49,7 @@
         </div>
         <div class="divide-y divide-slate-100 dark:divide-zinc-800">
             @forelse($solicitudes as $solicitud)
-                <button type="button" wire:key="solicitud-{{ $solicitud->id }}" wire:click="seleccionar({{ $solicitud->id }})" class="grid w-full gap-3 p-4 text-left transition hover:bg-indigo-50/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-600 dark:hover:bg-indigo-950/20 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center sm:px-6">
+                <div wire:key="solicitud-{{ $solicitud->id }}" class="grid w-full gap-3 p-4 text-left transition hover:bg-indigo-50/60 dark:hover:bg-indigo-950/20 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center sm:px-6">
                     <span class="min-w-0">
                         <strong class="block truncate text-sm text-slate-950 dark:text-white">{{ $solicitud->nombre_negocio }}</strong>
                         <span class="mt-1 block truncate text-xs text-slate-500 dark:text-zinc-400">{{ $solicitud->email_contacto }} · {{ $solicitud->tipoInventario?->nombre }}</span>
@@ -58,8 +58,8 @@
                         @endif
                     </span>
                     <span @class(['w-fit rounded-full px-3 py-1 text-xs font-bold', 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300' => $solicitud->estado === 'pendiente', 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' => $solicitud->estado === 'aprobada', 'bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-300' => $solicitud->estado === 'rechazada'])>{{ ucfirst($solicitud->estado) }}</span>
-                    <span class="flex items-center justify-between gap-3 text-xs text-slate-500 dark:text-zinc-400 sm:justify-end">{{ $solicitud->created_at?->format('d/m/Y') }} <span class="font-bold text-indigo-700 dark:text-indigo-300">Ver solicitud →</span></span>
-                </button>
+                    <div class="flex items-center justify-between gap-3 text-xs text-slate-500 dark:text-zinc-400 sm:justify-end"><span>{{ $solicitud->created_at?->format('d/m/Y') }}</span><button type="button" wire:click="seleccionar({{ $solicitud->id }})" class="rounded-xl bg-indigo-700 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-indigo-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2">Ver solicitud <span aria-hidden="true">→</span></button></div>
+                </div>
             @empty
                 <p class="p-10 text-center text-sm text-slate-500 dark:text-zinc-400">No hay solicitudes con estos filtros.</p>
             @endforelse
