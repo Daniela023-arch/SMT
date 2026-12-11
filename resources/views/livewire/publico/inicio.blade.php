@@ -44,11 +44,48 @@
     </section>
 
     <section id="planes" class="bg-[#f7f5ff] px-5 py-20 sm:px-8"><div class="mx-auto max-w-7xl"><div class="mx-auto max-w-2xl text-center"><p class="text-xs font-extrabold uppercase tracking-[.2em] text-violet-700">Planes de suscripción</p><h2 class="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">Una solución para tu negocio</h2><p class="mt-4 leading-7 text-slate-600">Elige el plan y la periodicidad que mejor se adapten a tu ferretería.</p></div>
-        <div class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            @forelse($planes as $plan)
-                <article class="flex flex-col rounded-3xl border border-violet-100 bg-white p-6 shadow-sm sm:p-7"><h3 class="text-xl font-extrabold">{{ $plan->nombre }}</h3><p class="mt-4 text-3xl font-extrabold text-violet-800">{{ (float) $plan->precio > 0 ? '$'.number_format((float) $plan->precio, 2) : 'Precio por confirmar' }} <span class="text-sm font-medium text-slate-500">{{ $plan->periodicidad === 'mensual' ? 'MXN / mes' : ($plan->periodicidad === 'trimestral' ? 'MXN / trimestre' : 'MXN / año') }}</span></p><ul class="mt-6 flex-1 space-y-3 text-sm text-slate-600"><li>✓ {{ $plan->limite_sucursales ? 'Hasta '.$plan->limite_sucursales.' '.($plan->limite_sucursales === 1 ? 'sucursal' : 'sucursales') : 'Sucursales sin límite' }}</li><li>✓ {{ $plan->limite_usuarios ? $plan->limite_usuarios.' usuarios' : 'Usuarios sin límite' }}</li><li>✓ {{ $plan->limite_productos ? number_format($plan->limite_productos).' productos' : 'Productos sin límite' }}</li><li>✓ Accesos para tu equipo</li></ul><a href="{{ route('public.solicitar', ['plan_id' => $plan->id]) }}" wire:navigate class="mt-7 rounded-full border border-violet-200 px-5 py-3 text-center text-sm font-bold text-violet-800 transition hover:bg-violet-50">Solicitar plan</a></article>
+        @php
+            $gruposPlanes = $planes->groupBy(function ($plan) {
+                if (preg_match('/^(.+)\s+(mensual|trimestral|anual)$/iu', trim($plan->nombre), $partes)
+                    && mb_strtolower($partes[2]) === mb_strtolower($plan->periodicidad)) {
+                    return mb_strtolower(trim($partes[1]));
+                }
+                return 'plan-'.$plan->id;
+            });
+            $ordenPeriodos = ['mensual' => 0, 'trimestral' => 1, 'anual' => 2];
+        @endphp
+        <div class="mt-10 grid items-stretch gap-5 lg:grid-cols-3">
+            @forelse($gruposPlanes as $claveGrupo => $grupo)
+                @php
+                    $opciones = $grupo->sortBy(fn ($plan) => $ordenPeriodos[mb_strtolower($plan->periodicidad)] ?? 3);
+                    $primero = $opciones->first();
+                    $nombrePlan = preg_match('/^plan-\d+$/', (string) $claveGrupo) ? $primero->nombre : preg_replace('/\s+(mensual|trimestral|anual)$/iu', '', $primero->nombre);
+                    $mismosLimites = $opciones->map(fn ($plan) => implode('|', [$plan->limite_sucursales ?? 'sin', $plan->limite_usuarios ?? 'sin', $plan->limite_productos ?? 'sin']))->unique()->count() === 1;
+                @endphp
+                <article class="flex h-full flex-col overflow-hidden rounded-[1.75rem] border border-violet-100 bg-white shadow-sm transition hover:border-violet-200 hover:shadow-xl hover:shadow-violet-900/5">
+                    <div class="border-b border-violet-100 bg-gradient-to-br from-white to-violet-50/70 px-6 py-6 sm:px-7">
+                        <div class="flex items-start justify-between gap-3"><div><p class="text-[11px] font-extrabold uppercase tracking-[.18em] text-violet-600">Plan para tu ferretería</p><h3 class="mt-2 text-2xl font-extrabold tracking-tight text-[#21194b]">{{ $nombrePlan }}</h3></div><span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-violet-100 text-violet-700" aria-hidden="true"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 5v8l9 5 9-5V8M12 13v8"/></svg></span></div>
+                        @if($mismosLimites)
+                            <p class="mt-4 text-sm leading-6 text-slate-600">{{ $primero->limite_sucursales ? 'Hasta '.$primero->limite_sucursales.' '.($primero->limite_sucursales === 1 ? 'sucursal' : 'sucursales') : 'Sucursales sin límite' }} · {{ $primero->limite_usuarios ? $primero->limite_usuarios.' usuarios' : 'Usuarios sin límite' }}</p>
+                        @else
+                            <p class="mt-4 text-sm leading-6 text-slate-600">Las capacidades disponibles dependen de la periodicidad seleccionada.</p>
+                        @endif
+                    </div>
+                    <div class="flex flex-1 flex-col px-6 py-5 sm:px-7">
+                        <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Elige cómo pagar</p>
+                        <div class="mt-3 flex-1 space-y-2">
+                            @foreach($opciones as $plan)
+                                <a href="{{ route('public.solicitar', ['plan_id' => $plan->id]) }}" wire:navigate class="group flex min-h-[76px] items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 px-4 py-3 transition hover:border-violet-300 hover:bg-violet-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600" aria-label="Solicitar {{ $plan->nombre }} por {{ (float) $plan->precio > 0 ? '$'.number_format((float) $plan->precio, 2).' '.$plan->moneda : 'precio por confirmar' }}">
+                                    <span class="min-w-0"><span class="block text-sm font-bold text-slate-800">{{ ucfirst($plan->periodicidad) }}</span><span class="mt-0.5 block text-xs text-slate-500">{{ match(mb_strtolower($plan->periodicidad)) { 'mensual' => 'Cada mes', 'trimestral' => 'Cada 3 meses', 'anual' => 'Cada año', default => 'Por periodo' } }}</span>@if(! $mismosLimites)<span class="mt-1 block text-xs text-slate-500">{{ $plan->limite_sucursales ? 'Hasta '.$plan->limite_sucursales.' sucursales' : 'Sucursales sin límite' }} · {{ $plan->limite_usuarios ? $plan->limite_usuarios.' usuarios' : 'Usuarios sin límite' }} · {{ $plan->limite_productos ? number_format($plan->limite_productos).' productos' : 'Productos sin límite' }}</span>@endif</span>
+                                    <span class="shrink-0 text-right"><span class="block text-base font-extrabold text-violet-800">{{ (float) $plan->precio > 0 ? '$'.number_format((float) $plan->precio, 2) : 'Consultar' }}</span><span class="mt-0.5 block text-xs font-semibold text-violet-600 group-hover:text-violet-800">{{ $plan->moneda }} · Elegir →</span></span>
+                                </a>
+                            @endforeach
+                        </div>
+                        @if($mismosLimites)<div class="mt-5 border-t border-slate-100 pt-4 text-xs leading-6 text-slate-500"><span class="font-semibold text-violet-700">✓</span> {{ $primero->limite_productos ? number_format($primero->limite_productos).' productos' : 'Productos sin límite' }} <span class="mx-2 text-slate-300">·</span> <span class="font-semibold text-violet-700">✓</span> Accesos para tu equipo</div>@endif
+                    </div>
+                </article>
             @empty
-                <p class="rounded-2xl border border-dashed border-violet-200 bg-white p-8 text-center text-slate-600 sm:col-span-2 lg:col-span-3">Los planes están en actualización. <a href="{{ route('public.solicitar') }}" class="font-bold text-violet-700 underline">Solicita información</a>.</p>
+                <p class="rounded-2xl border border-dashed border-violet-200 bg-white p-8 text-center text-slate-600 lg:col-span-3">Los planes están en actualización. <a href="{{ route('public.solicitar') }}" class="font-bold text-violet-700 underline">Solicita información</a>.</p>
             @endforelse
         </div>
         <div class="mt-8 grid gap-4 md:grid-cols-2"><article class="rounded-2xl border border-violet-100 bg-white p-6"><h3 class="font-extrabold">¿Necesitas cambiar tu suscripción?</h3><p class="mt-2 text-sm leading-6 text-slate-600">Solicita el cambio de plan o periodicidad por correo y te ayudaremos a gestionarlo.</p><a href="mailto:multiversgpt@gmail.com?subject=Solicitud%20de%20cambio%20de%20suscripci%C3%B3n" class="mt-3 inline-flex break-all text-sm font-bold text-violet-700 underline underline-offset-4">multiversgpt@gmail.com</a></article><article class="rounded-2xl border border-violet-100 bg-white p-6"><h3 class="font-extrabold">Requiere conexión a internet</h3><p class="mt-2 text-sm leading-6 text-slate-600">MULTIVERSE funciona en línea. Necesitas una conexión activa para iniciar sesión y usar el sistema.</p></article></div>
