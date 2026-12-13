@@ -13,7 +13,7 @@ class PagoVentaService
             $venta = Venta::query()->findOrFail($ventaId);
             $turno = TurnoCaja::query()->where('tenant_id', $venta->tenant_id)
                 ->whereKey($venta->turno_caja_id)->lockForUpdate()->first();
-            if ($turno === null || $turno->estado !== 'abierta') {
+            if ($turno === null || $turno->estado !== 'abierta' || $turno->pausada_at !== null) {
                 throw ValidationException::withMessages(['pago' => 'El turno de caja de esta venta ya no está abierto.']);
             }
 

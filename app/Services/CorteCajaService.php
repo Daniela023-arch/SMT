@@ -60,7 +60,7 @@ class CorteCajaService
     {
         return DB::transaction(function () use ($turno, $usuarioId): SolicitudCierreCaja {
             $turno = TurnoCaja::query()->where('tenant_id', $turno->tenant_id)->lockForUpdate()->findOrFail($turno->getKey());
-            if ((int) $turno->usuario_id !== $usuarioId || $turno->estado !== 'abierta') {
+            if ((int) $turno->usuario_id !== $usuarioId || $turno->estado !== 'abierta' || $turno->pausada_at !== null) {
                 throw ValidationException::withMessages(['cierreCaja' => 'Este turno no está disponible para solicitar un corte.']);
             }
 

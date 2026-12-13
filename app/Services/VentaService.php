@@ -17,7 +17,7 @@ class VentaService
         return DB::transaction(function () use ($venta): Venta {
             $turno = TurnoCaja::query()->where('tenant_id', $venta->tenant_id)
                 ->whereKey($venta->turno_caja_id)->lockForUpdate()->first();
-            if ($turno === null || $turno->estado !== 'abierta') {
+            if ($turno === null || $turno->estado !== 'abierta' || $turno->pausada_at !== null) {
                 throw ValidationException::withMessages(['venta' => 'Abre un turno de caja antes de confirmar ventas.']);
             }
 

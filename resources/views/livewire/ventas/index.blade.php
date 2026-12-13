@@ -25,7 +25,15 @@
             <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Escanea los artículos, revisa el carrito y registra el cobro de esta caja.</p>
         </div>
         @if($turnoCaja?->estado === 'abierta')
-            <button type="button" wire:click="abrirConfirmacionCorte" class="rounded-lg bg-indigo-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-800">Solicitar corte de caja</button>
+            <div class="flex flex-wrap gap-2">
+                @if(!$puedeGestionarVentas && $rolesPuntoVenta->contains('ventas'))
+                    <button type="button" wire:click="pausarCaja" wire:loading.attr="disabled"
+                        class="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-800 hover:bg-slate-100 disabled:opacity-60 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-slate-800">
+                        Pausar caja
+                    </button>
+                @endif
+                <button type="button" wire:click="abrirConfirmacionCorte" class="rounded-lg bg-indigo-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-800">Solicitar corte de caja</button>
+            </div>
         @endif
     </header>
 

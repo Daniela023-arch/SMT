@@ -213,7 +213,7 @@
 
     document.addEventListener('submit', (event) => {
         const form = event.target;
-        if (!(form instanceof HTMLFormElement) || event.defaultPrevented) return;
+        if (!(form instanceof HTMLFormElement) || event.defaultPrevented || form.hasAttribute('data-no-page-loader')) return;
         if ([...form.attributes].some(({ name }) => name.startsWith('wire:submit'))) return;
         beginPageWait();
     }, true);

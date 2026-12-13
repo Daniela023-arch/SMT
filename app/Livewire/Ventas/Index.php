@@ -91,6 +91,78 @@ class Index extends Component
         $this->almacen = $almacen;
     }
 
+    public function pausarCaja(): void
+    {
+        $this->autorizarVentas(true);
+        abort_unless($this->esEncargadoVentas(), 403);
+
+        $datos = $this->validate([
+            'lineas' => ['array'],
+            'lineas.*' => ['array:producto_id,cantidad,lote_id,unidad_inventario_id'],
+            'lineas.*.producto_id' => ['nullable', 'integer', 'min:1'],
+            'lineas.*.cantidad' => ['nullable', 'numeric'],
+            'lineas.*.lote_id' => ['nullable', 'integer', 'min:1'],
+            'lineas.*.unidad_inventario_id' => ['nullable', 'integer', 'min:1'],
+        ]);
+
+        DB::transaction(function () use ($datos): void {
+            $turno = $this->turnoCajaActual(true);
+            abort_unless($turno?->estado === 'abierta', 409);
+
+            if ($turno->pausada_at === null) {
+                $turno->forceFill([
+                    'pausada_at' => now(),
+                    'carrito_pausado' => array_values($datos['lineas']),
+                ])->save();
+            }
+        });
+
+        $this->limpiarPantallaPausada();
+        $this->resetValidation();
+    }
+
+    public function reanudarCaja(#[\SensitiveParameter] string $contrasena): void
+    {
+        $this->autorizarVentas(true);
+        abort_unless($this->esEncargadoVentas(), 403);
+
+        $usuario = auth()->user();
+        $limite = 'reanudar-caja:'.$usuario->tenant_id.':'.$usuario->getKey();
+        if (RateLimiter::tooManyAttempts($limite, 5)) {
+            throw ValidationException::withMessages(['reanudarCaja' => 'Espera un minuto antes de volver a intentar.']);
+        }
+
+        RateLimiter::hit($limite, 60);
+        if ($contrasena === '' || strlen($contrasena) > 255 || ! Hash::check($contrasena, $usuario->getAuthPassword())) {
+            throw ValidationException::withMessages(['reanudarCaja' => 'La contraseña no es correcta.']);
+        }
+
+        $lineas = DB::transaction(function (): array {
+            $turno = $this->turnoCajaActual(true);
+            abort_unless($turno?->estado === 'abierta' && $turno->pausada_at !== null, 409);
+
+            $guardadas = $turno->carrito_pausado ?? [];
+            $turno->forceFill(['pausada_at' => null, 'carrito_pausado' => null])->save();
+
+            return $guardadas;
+        });
+
+        RateLimiter::clear($limite);
+        $this->resetValidation();
+        if ($lineas !== []) {
+            $this->lineas = $lineas;
+        }
+        $this->dispatch('barcode-ready');
+    }
+
+    private function limpiarPantallaPausada(): void
+    {
+        $this->reset('lineas', 'codigoEscaneado', 'importeRecibido', 'referenciaPago', 'metodoPago',
+            'ventaCompletada', 'mostrarConfirmacionCorte', 'mostrarOperaciones', 'mostrarAutorizacionRetiro',
+            'lineaRetiroIndice', 'productoRetiroId', 'cantidadRetiro', 'correoGerente', 'contrasenaGerente',
+            'motivoRetiroLinea', 'totalCortePropio');
+    }
+
     public function abrirTurnoCaja(CorteCajaService $cortes): void
     {
         $this->autorizarVentas();
@@ -105,6 +177,7 @@ class Index extends Component
 
     public function solicitarCorteCaja(CorteCajaService $cortes): void
     {
+        $this->autorizarVentas();
         $turno = $this->turnoCajaActual();
         if ($turno === null || $turno->estado !== 'abierta') {
             throw ValidationException::withMessages(['cierreCaja' => 'No hay un turno abierto para solicitar el corte.']);
@@ -168,8 +241,8 @@ class Index extends Component
         DB::transaction(function () use ($ventaId, $turno): void {
             $turno = TurnoCaja::query()->where('tenant_id', auth()->user()->tenant_id)
                 ->lockForUpdate()->findOrFail($turno->getKey());
-            if ($turno->estado !== 'abierta') {
-                throw ValidationException::withMessages(['caja' => 'El turno está en revisión y no admite cambios.']);
+            if ($turno->estado !== 'abierta' || $turno->pausada_at !== null) {
+                throw ValidationException::withMessages(['caja' => 'El turno está pausado o en revisión y no admite cambios.']);
             }
             $venta = Venta::query()->where('tenant_id', auth()->user()->tenant_id)
                 ->where('almacen_id', $this->almacen)->where('turno_caja_id', $turno->getKey())
@@ -191,15 +264,19 @@ class Index extends Component
         return $user->roles()->whereIn('roles.slug', ['admin', 'gerente'])->wherePivot('tenant_id', $user->tenant_id)->exists();
     }
 
-    private function turnoCajaActual(): ?TurnoCaja
+    private function turnoCajaActual(bool $bloquear = false): ?TurnoCaja
     {
         return TurnoCaja::query()->where('tenant_id', auth()->user()->tenant_id)
             ->where('almacen_id', $this->almacen)->where('usuario_id', auth()->id())
-            ->whereIn('estado', ['abierta', 'solicitada'])->latest('id')->first();
+            ->where('establecimiento_id', $this->establecimiento)
+            ->whereIn('estado', ['abierta', 'solicitada'])
+            ->when($bloquear, fn ($query) => $query->lockForUpdate())
+            ->latest('id')->first();
     }
 
     private function turnoCajaAbiertoRequerido(): TurnoCaja
     {
+        $this->autorizarVentas();
         $turno = $this->turnoCajaActual();
         if ($turno === null || $turno->estado !== 'abierta') {
             throw ValidationException::withMessages(['caja' => 'Abre un turno de caja antes de registrar ventas.']);
@@ -209,6 +286,7 @@ class Index extends Component
 
     public function agregarLinea(): void
     {
+        $this->autorizarVentas();
         $this->lineas[] = ['producto_id' => '', 'cantidad' => '1', 'lote_id' => '', 'unidad_inventario_id' => ''];
     }
 
@@ -500,6 +578,9 @@ class Index extends Component
         return DB::transaction(function () use ($lineas, $tenantId): Venta {
             $turno = TurnoCaja::query()->where('tenant_id', $tenantId)->where('almacen_id', $this->almacen)
                 ->where('usuario_id', auth()->id())->where('estado', 'abierta')->lockForUpdate()->firstOrFail();
+            if ($turno->pausada_at !== null) {
+                throw ValidationException::withMessages(['caja' => 'Reanuda la caja antes de registrar una venta.']);
+            }
             $venta = Venta::query()->create([
                 'tenant_id' => $tenantId,
                 'establecimiento_id' => $this->establecimiento,
@@ -611,9 +692,12 @@ class Index extends Component
         Gate::authorize('manageInWarehouse', [Venta::class, $this->almacenActual()]);
     }
 
-    private function autorizarVentas(): void
+    private function autorizarVentas(bool $permitirPausa = false): void
     {
         Gate::authorize('operateInWarehouse', [Venta::class, $this->almacenActual()]);
+        if (! $permitirPausa && $this->turnoCajaActual()?->pausada_at !== null) {
+            throw ValidationException::withMessages(['caja' => 'Reanuda la caja antes de continuar.']);
+        }
     }
 
     private function almacenActual(): Almacen
@@ -628,9 +712,14 @@ class Index extends Component
 
     public function render()
     {
-        $this->autorizarVentas();
+        $this->autorizarVentas(true);
         $tenantId = (int) auth()->user()->tenant_id;
         $turnoCaja = $this->turnoCajaActual();
+        if ($turnoCaja?->pausada_at !== null) {
+            $this->limpiarPantallaPausada();
+
+            return view('livewire.ventas.caja-pausada')->layout('layouts.app');
+        }
         $ventas = Venta::query()->where('tenant_id', $tenantId)
             ->where('establecimiento_id', $this->establecimiento)->where('almacen_id', $this->almacen)
             ->where('turno_caja_id', $turnoCaja?->getKey() ?? 0)
