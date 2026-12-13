@@ -29,6 +29,8 @@ use App\Livewire\Tenant\Usuarios as TenantUsuarios;
 use Illuminate\Support\Facades\Route;
 
 Route::livewire('/', PublicInicio::class)->name('home');
+Route::get('/ayuda/tornillo', \App\Http\Controllers\TornilloPublicoController::class)->middleware('throttle:30,1')->name('tornillo.publico.opciones');
+Route::post('/ayuda/tornillo', \App\Http\Controllers\TornilloPublicoController::class)->middleware('throttle:20,1')->name('tornillo.publico.responder');
 Route::livewire('/solicitar', PublicSolicitud::class)->name('public.solicitar');
 Route::livewire('/contacto', PublicContacto::class)->name('public.contacto');
 Route::livewire('/aviso-de-privacidad', PublicAvisoPrivacidad::class)->name('public.privacidad');
@@ -56,6 +58,10 @@ Route::middleware(['auth', 'tenant.context', 'active', 'verified', 'tenant.onboa
     });
 
     Route::middleware(['password.changed', 'tenant', 'tenant.active', 'subscription.active'])->group(function (): void {
+        Route::post('tornillo', \App\Http\Controllers\TornilloController::class)->middleware('throttle:20,1')->name('tornillo.responder');
+        Route::get('tornillo/opciones', \App\Http\Controllers\TornilloController::class)->middleware('throttle:30,1')->name('tornillo.opciones');
+        Route::post('tornillo/sugerencias', \App\Http\Controllers\TornilloController::class)->middleware('throttle:60,1')->name('tornillo.sugerencias');
+
         Route::livewire('personal', TenantUsuarios::class)
             ->middleware(['role:admin,gerente', 'module:usuarios', 'manager.module:personal'])
             ->name('tenant.usuarios');

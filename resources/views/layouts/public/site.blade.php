@@ -43,6 +43,9 @@
         </div>
         <div class="border-t border-white/10 px-4 py-5 text-center text-xs text-slate-500">© {{ date('Y') }} MULTIVERSE. Todos los derechos reservados.</div>
     </footer>
+    @if (request()->routeIs('home'))
+        <x-tornillo :publico="true" />
+    @endif
     @livewireScripts
     <x-page-loader />
 </body>
