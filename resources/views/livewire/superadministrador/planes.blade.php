@@ -36,7 +36,9 @@
             ), true))->sortBy(fn ($plan) => array_search($plan->periodicidad, ['mensual', 'trimestral', 'anual'], true));
             return [$familia => $opciones];
         })->filter(fn ($opciones) => $opciones->isNotEmpty());
-        $otrosActivos = $planes->whereNotIn('id', $familias->flatten()->pluck('id'))->where('activo', true);
+        $otrosActivos = $planes->whereNotIn('id', $familias->flatten()->pluck('id'))
+            ->where('activo', true)
+            ->reject(fn ($plan) => in_array(mb_strtolower(trim($plan->nombre)), ['mensual', 'trimestral', 'anual'], true));
     @endphp
 
     <section class="grid gap-5 lg:grid-cols-2 2xl:grid-cols-3" aria-label="Planes disponibles">
