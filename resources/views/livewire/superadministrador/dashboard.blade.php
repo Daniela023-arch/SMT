@@ -6,19 +6,25 @@
         </div>
         <a href="{{ route('superadmin.solicitudes') }}" wire:navigate class="inline-flex min-h-11 items-center justify-center gap-2 self-start rounded-xl border border-blue-700 bg-blue-700 px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-blue-900/20 transition hover:border-blue-800 hover:bg-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 md:self-auto">
             <svg viewBox="0 0 24 24" class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 5h11a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V8m0 0H3m2 0V5m0 3 3-3M9 12h7m-7 4h7"/></svg> Revisar solicitudes
-            @if($solicitudesPendientes > 0)<span class="rounded-full bg-white/20 px-2 py-0.5 text-xs">{{ $solicitudesPendientes }}</span>@endif
+            @if($solicitudesPendientesTotales > 0)<span class="rounded-full bg-white/20 px-2 py-0.5 text-xs">{{ $solicitudesPendientesTotales }}</span>@endif
         </a>
     </header>
 
+    <div class="flex flex-wrap gap-2" role="group" aria-label="Filtrar dashboard por periodo">
+        @foreach(['hoy' => 'Hoy', 'semana' => 'Últimos 7 días', 'mes' => 'Este mes', 'todos' => 'Todo el tiempo'] as $valor => $nombre)
+            <button type="button" wire:click="seleccionarPeriodo('{{ $valor }}')" aria-pressed="{{ $periodo === $valor ? 'true' : 'false' }}" class="rounded-full border px-4 py-2.5 text-sm font-semibold transition {{ $periodo === $valor ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700' }}">{{ $nombre }}</button>
+        @endforeach
+    </div>
+
     <section aria-label="Resumen de la plataforma" class="grid grid-cols-2 gap-4 lg:grid-cols-4 xl:grid-cols-7">
         @foreach ([
-            ['Tenants activos', number_format($tenantsActivos), 'registrados en la plataforma', '▣', 'bg-blue-50 text-blue-800'],
-            ['Solicitudes pendientes', number_format($solicitudesPendientes), 'requieren revisión', '◷', 'bg-amber-50 text-amber-700'],
-            ['Suscripciones activas', number_format($suscripcionesActivas), $planesActivos.' planes disponibles', '✓', 'bg-emerald-50 text-emerald-700'],
+            ['Tenants activos', number_format($tenantsActivos), 'registrados: '.$etiquetaPeriodo, '▣', 'bg-blue-50 text-blue-800'],
+            ['Solicitudes pendientes', number_format($solicitudesPendientes), 'recibidas: '.$etiquetaPeriodo, '◷', 'bg-amber-50 text-amber-700'],
+            ['Suscripciones activas', number_format($suscripcionesActivas), 'iniciadas: '.$etiquetaPeriodo, '✓', 'bg-emerald-50 text-emerald-700'],
             ['Próximas a vencer', number_format($porVencer), 'en los siguientes 15 días', '!', 'bg-rose-50 text-rose-700'],
-            ['Usuarios totales', number_format($usuariosTotalesLista), 'cuentas en el listado de usuarios', '♙', 'bg-sky-50 text-sky-700'],
-            ['Cuentas activas', number_format($usuariosActivosLista), 'cuentas con acceso habilitado', '✓', 'bg-emerald-50 text-emerald-700'],
-            ['Ingresos (mes)', '$'.number_format($ingresosMes, 0).' MXN', (app()->environment('local') ? 'pagos simulados de demostración' : 'pagos confirmados'), '$', 'bg-emerald-50 text-emerald-700'],
+            ['Usuarios totales', number_format($usuariosTotalesLista), 'registrados: '.$etiquetaPeriodo, '♙', 'bg-sky-50 text-sky-700'],
+            ['Cuentas activas', number_format($usuariosActivosLista), 'registradas: '.$etiquetaPeriodo, '✓', 'bg-emerald-50 text-emerald-700'],
+            ['Ingresos ('.$etiquetaPeriodo.')', '$'.number_format($ingresosPeriodo, 0).' MXN', (app()->environment('local') ? 'pagos simulados de demostración' : 'pagos confirmados'), '$', 'bg-emerald-50 text-emerald-700'],
         ] as [$label, $value, $hint, $icon, $tone])
             <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md">
                 <div class="flex items-center justify-between gap-2"><span class="text-sm text-slate-500">{{ $label }}</span><span class="grid size-9 shrink-0 place-items-center rounded-xl text-lg font-bold {{ $tone }}">{{ $icon }}</span></div>
@@ -117,12 +123,12 @@
                     <li class="flex gap-3 rounded-xl bg-emerald-50 p-3 text-emerald-950"><span class="text-emerald-700">✓</span><span class="text-xs">No hay suscripciones próximas a vencer.</span></li>
                 @endforelse
                 @if($pagosRechazados > 0)<li class="flex gap-3 rounded-xl bg-rose-50 p-3 text-rose-950"><span class="text-rose-700">!</span><span class="text-xs"><strong>{{ $pagosRechazados }} pagos</strong> rechazados por el proveedor.</span></li>@endif
-                @if($solicitudesPendientes > 0)<li class="flex gap-3 rounded-xl bg-blue-50 p-3 text-blue-950"><span class="text-blue-700">↗</span><span class="text-xs"><strong>{{ $solicitudesPendientes }} solicitudes</strong> esperan revisión.</span></li>@endif
+                @if($solicitudesPendientesTotales > 0)<li class="flex gap-3 rounded-xl bg-blue-50 p-3 text-blue-950"><span class="text-blue-700">↗</span><span class="text-xs"><strong>{{ $solicitudesPendientesTotales }} solicitudes</strong> esperan revisión.</span></li>@endif
             </ul>
         </article>
 
         <article class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm lg:col-span-2">
-            <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6"><div><h2 class="font-semibold text-slate-900">Solicitudes pendientes</h2><p class="mt-1 text-xs text-slate-500">Solicitudes recientes recibidas desde el sitio público</p></div><a href="{{ route('superadmin.solicitudes') }}" wire:navigate class="rounded-lg px-3 py-2 text-xs font-semibold text-blue-800 transition hover:bg-blue-50">Ver todas →</a></div>
+            <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6"><div><h2 class="font-semibold text-slate-900">Solicitudes recientes</h2><p class="mt-1 text-xs text-slate-500">Solicitudes recibidas: {{ $etiquetaPeriodo }}</p></div><a href="{{ route('superadmin.solicitudes') }}" wire:navigate class="rounded-lg px-3 py-2 text-xs font-semibold text-blue-800 transition hover:bg-blue-50">Ver todas →</a></div>
             <div class="overflow-x-auto"><table class="w-full min-w-[600px] text-left text-sm"><thead class="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500"><tr><th class="px-5 py-3 font-semibold sm:px-6">Negocio</th><th class="px-4 py-3 font-semibold">Tipo</th><th class="px-4 py-3 font-semibold">Estado</th><th class="px-5 py-3 font-semibold sm:px-6">Fecha</th></tr></thead><tbody class="divide-y divide-slate-100">
                 @forelse($solicitudes as $solicitud)
                     <tr class="transition hover:bg-slate-50"><td class="px-5 py-3.5 sm:px-6"><p class="font-semibold text-slate-900">{{ $solicitud->nombre_negocio }}</p><p class="mt-0.5 text-xs text-slate-500">{{ $solicitud->email_contacto }}</p></td><td class="px-4 py-3.5 text-slate-600">{{ $solicitud->tipoInventario?->nombre ?? '—' }}</td><td class="px-4 py-3.5"><span @class(['inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold', 'bg-amber-50 text-amber-700' => $solicitud->estado === 'pendiente', 'bg-emerald-50 text-emerald-700' => $solicitud->estado === 'aprobada', 'bg-slate-100 text-slate-600' => ! in_array($solicitud->estado, ['pendiente', 'aprobada'], true)])>{{ ucfirst($solicitud->estado) }}</span></td><td class="px-5 py-3.5 text-xs text-slate-500 sm:px-6">{{ $solicitud->created_at?->format('d/m/Y') }}</td></tr>
@@ -131,7 +137,7 @@
         </article>
 
         <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-            <div class="flex items-center justify-between gap-2"><div><h2 class="font-semibold text-slate-900">Actividad reciente</h2><p class="mt-1 text-xs text-slate-500">Registro administrativo de la plataforma</p></div><a href="{{ route('superadmin.reportes') }}" wire:navigate class="text-xs font-semibold text-blue-800">Ver reportes</a></div>
+            <div class="flex items-center justify-between gap-2"><div><h2 class="font-semibold text-slate-900">Actividad reciente</h2><p class="mt-1 text-xs text-slate-500">Registro administrativo: {{ $etiquetaPeriodo }}</p></div><a href="{{ route('superadmin.reportes') }}" wire:navigate class="text-xs font-semibold text-blue-800">Ver reportes</a></div>
             <ul class="mt-5 space-y-4">
                 @forelse($actividad as $evento)
                     <li class="flex gap-3 text-sm"><span class="mt-1.5 size-2 shrink-0 rounded-full bg-blue-700"></span><span class="min-w-0"><strong class="block truncate text-xs text-slate-800">{{ str($evento->accion)->replace('_', ' ')->ucfirst() }}</strong><span class="mt-0.5 block truncate text-[11px] text-slate-500">{{ $evento->usuario?->name ?? 'Sistema' }}@if($evento->tenant) · {{ $evento->tenant->nombre }}@endif</span><span class="mt-0.5 block text-[10px] text-slate-400">{{ $evento->created_at?->diffForHumans() }}</span></span></li>

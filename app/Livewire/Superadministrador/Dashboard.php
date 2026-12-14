@@ -17,6 +17,14 @@ use Illuminate\Support\Facades\Schema;
 #[Title('Superadministración | MULTIVERSE')]
 class Dashboard extends Component
 {
+    public string $periodo = 'mes';
+
+    public function seleccionarPeriodo(string $periodo): void
+    {
+        abort_unless(in_array($periodo, ['hoy', 'semana', 'mes', 'todos'], true), 422);
+        $this->periodo = $periodo;
+    }
+
     public function mount(): void
     {
         abort_unless(auth()->user()->roles()
@@ -28,13 +36,25 @@ class Dashboard extends Component
 
     public function render()
     {
-        $solicitudes = SolicitudInventario::query()
+        $ahora = now();
+        $desde = match ($this->periodo) {
+            'hoy' => $ahora->copy()->startOfDay(),
+            'semana' => $ahora->copy()->subDays(6)->startOfDay(),
+            'mes' => $ahora->copy()->startOfMonth(),
+            default => null,
+        };
+        $aplicarPeriodo = static fn ($query, string $columna = 'created_at') => $query
+            ->when($desde, fn ($q) => $q->whereBetween($columna, [$desde, $ahora]));
+        $etiquetaPeriodo = match ($this->periodo) {
+            'hoy' => 'hoy', 'semana' => 'últimos 7 días', 'mes' => 'este mes', default => 'todo el tiempo',
+        };
+        $solicitudes = $aplicarPeriodo(SolicitudInventario::query())
             ->with('tipoInventario:id,nombre')
             ->latest('id')
             ->limit(8)
             ->get();
 
-        $tenantsRecientes = Tenant::query()
+        $tenantsRecientes = $aplicarPeriodo(Tenant::query())
             ->latest('id')
             ->limit(6)
             ->get(['id', 'nombre', 'slug', 'estado', 'created_at']);
@@ -61,7 +81,7 @@ class Dashboard extends Component
                 ->whereNull('roles.tenant_id')
                 ->whereNull('usuario_rol.tenant_id'))
             ->select('users.id');
-        $actividad = Auditoria::query()
+        $actividad = $aplicarPeriodo(Auditoria::query())
             ->whereIn('usuario_id', $superadministradores)
             ->with(['usuario:id,name', 'tenant:id,nombre'])
             ->latest()->limit(5)->get();
@@ -87,29 +107,61 @@ class Dashboard extends Component
         $pagosMes = PagoSuscripcion::query()->where('estado', 'pagado')
             ->when(app()->environment('local'), fn ($query) => $query->where('origen', 'simulado'), fn ($query) => $query->where('origen', '!=', 'simulado'))
             ->whereBetween('pagado_at', [now()->startOfMonth(), now()->endOfMonth()]);
+        $pagosPeriodo = $aplicarPeriodo(PagoSuscripcion::query()->where('estado', 'pagado')
+            ->when(app()->environment('local'), fn ($query) => $query->where('origen', 'simulado'), fn ($query) => $query->where('origen', '!=', 'simulado')), 'pagado_at');
         $suscripcionesPorVencer = SuscripcionTenant::query()->with('tenant:id,nombre')
             ->whereIn('estado', ['activa', 'activo', 'prueba'])
             ->whereBetween('fin_at', [now(), now()->addDays(15)])
             ->orderBy('fin_at')->limit(5)->get();
 
+        $conexionCentral = app()->environment('testing')
+            ? (string) config('database.testing_central_connection', config('database.default')) : 'central';
+        $hayDirectorio = Schema::connection($conexionCentral)->hasTable('tenant_user_directory');
+        $usuariosCentrales = User::query()->where('id', '<>', (int) auth()->id());
+        $usuariosAislados = null;
+        if ($hayDirectorio) {
+            $usuariosCentrales->whereNotExists(function ($query): void {
+                $query->selectRaw('1')->from('tenant_user_directory as directorio')
+                    ->join('tenants as negocio', 'negocio.id', '=', 'directorio.tenant_id')
+                    ->whereColumn('directorio.tenant_user_id', 'users.id')
+                    ->whereColumn('directorio.tenant_id', 'users.tenant_id')
+                    ->where('negocio.provisioning_status', 'ready');
+            });
+            $usuariosAislados = TenantUserDirectory::query()->where(function ($query): void {
+                $query->whereHas('tenant', fn ($tenant) => $tenant->where('provisioning_status', 'ready'))
+                    ->orWhereNotExists(function ($central): void {
+                        $central->selectRaw('1')->from('users')
+                            ->whereColumn('users.id', 'tenant_user_directory.tenant_user_id')
+                            ->whereColumn('users.tenant_id', 'tenant_user_directory.tenant_id');
+                    });
+            });
+        }
+        $totalUsuarios = $aplicarPeriodo(clone $usuariosCentrales)->count()
+            + ($usuariosAislados ? $aplicarPeriodo(clone $usuariosAislados)->count() : 0);
+        $usuariosActivos = $aplicarPeriodo((clone $usuariosCentrales)->where('activo', true))->count()
+            + ($usuariosAislados ? $aplicarPeriodo((clone $usuariosAislados)->where('activo', true))->count() : 0);
+
         return view('livewire.superadministrador.dashboard', [
-            'usuariosTotalesLista' => User::query()->where('id', '<>', (int) auth()->id())->count(),
-            'usuariosActivosLista' => User::query()->where('id', '<>', (int) auth()->id())->where('activo', true)->count(),
+            'usuariosTotalesLista' => $totalUsuarios,
+            'usuariosActivosLista' => $usuariosActivos,
             'totalTenants' => Tenant::query()->count(),
-            'tenantsActivos' => Tenant::query()->where('estado', 'activo')->count(),
-            'solicitudesPendientes' => SolicitudInventario::query()->where('estado', 'pendiente')->count(),
-            'suscripcionesActivas' => SuscripcionTenant::query()
+            'tenantsActivos' => $aplicarPeriodo(Tenant::query()->where('estado', 'activo'))->count(),
+            'solicitudesPendientes' => $aplicarPeriodo(SolicitudInventario::query()->where('estado', 'pendiente'))->count(),
+            'solicitudesPendientesTotales' => SolicitudInventario::query()->where('estado', 'pendiente')->count(),
+            'suscripcionesActivas' => $aplicarPeriodo(SuscripcionTenant::query()
                 ->whereIn('estado', ['activa', 'activo', 'prueba'])
                 ->where('inicio_at', '<=', now())
                 ->where(fn ($query) => $query->whereNull('fin_at')->orWhere('fin_at', '>=', now()))
-                ->whereHas('plan', fn ($query) => $query->where('activo', true))
+                ->whereHas('plan', fn ($query) => $query->where('activo', true)), 'inicio_at')
                 ->count(),
             'planesActivos' => PlanSuscripcion::query()->where('activo', true)->count(),
             'usuariosRegistrados' => User::query()->whereNull('tenant_id')->count()
-                + (Schema::connection('central')->hasTable('tenant_user_directory') ? TenantUserDirectory::query()->count() : 0),
+                + (Schema::connection($conexionCentral)->hasTable('tenant_user_directory') ? TenantUserDirectory::query()->count() : 0),
             'porVencer' => SuscripcionTenant::query()->whereIn('estado', ['activa', 'activo', 'prueba'])
                 ->whereBetween('fin_at', [now(), now()->addDays(15)])->count(),
             'ingresosMes' => (float) (clone $pagosMes)->sum('monto'),
+            'ingresosPeriodo' => (float) $pagosPeriodo->sum('monto'),
+            'etiquetaPeriodo' => $etiquetaPeriodo,
             'pagosRechazados' => PagoSuscripcion::query()->where('estado', 'rechazado')->count(),
             'crecimiento' => $crecimiento,
             'ingresosPorMes' => $ingresosPorMes,
