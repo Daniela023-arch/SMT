@@ -29,6 +29,7 @@ class Index extends Component
     public string $folio = '';
     public string $fechaCompra = '';
     public string $notas = '';
+    public ?int $compraDetalleId = null;
     public array $lineas = [['producto_id' => '', 'cantidad' => '1', 'costo_unitario' => '0.00']];
 
     public function mount(): void
@@ -151,6 +152,31 @@ class Index extends Component
         Flux::toast(variant: 'success', text: "Compra {$compra->folio} recibida; existencias y costo promedio actualizados.");
     }
 
+    private function comprasAutorizadas()
+    {
+        $this->autorizar();
+        $user = auth()->user();
+        $tenantId = (int) $user->tenant_id;
+        $admin = $user->roles()->where('roles.slug', 'admin')
+            ->where('roles.tenant_id', $tenantId)->wherePivot('tenant_id', $tenantId)->exists();
+        $almacenes = Almacen::query()->where('tenant_id', $tenantId);
+        if (! $admin) {
+            $almacenes->whereIn('establecimiento_id', DB::table('usuario_establecimiento')
+                ->where('tenant_id', $tenantId)->where('usuario_id', $user->id)->select('establecimiento_id'));
+        }
+        return Compra::query()->where('tenant_id', $tenantId)->whereIn('almacen_id', $almacenes->select('id'));
+    }
+
+    public function verDetalle(int $compraId): void
+    {
+        $this->compraDetalleId = (int) $this->comprasAutorizadas()->findOrFail($compraId)->id;
+    }
+
+    public function cerrarDetalle(): void
+    {
+        $this->compraDetalleId = null;
+    }
+
     private function autorizar(): void
     {
         Gate::authorize('viewAny', Compra::class);
@@ -181,6 +207,8 @@ class Index extends Component
         }
         return view('livewire.compras.index', [
             'almacenes' => $almacenes,
+            'comprasRecientes' => $this->comprasAutorizadas()->with(['usuario:id,name', 'proveedor:id,nombre', 'almacen:id,nombre'])->latest('fecha_compra')->latest('id')->limit(10)->get(),
+            'compraDetalle' => $this->compraDetalleId === null ? null : $this->comprasAutorizadas()->with(['usuario:id,name', 'proveedor:id,nombre', 'almacen.establecimiento:id,nombre', 'detalles.producto:id,nombre,sku'])->findOrFail($this->compraDetalleId),
             'productos' => $productoQuery->get(['id', 'sku', 'nombre', 'unidad_medida', 'costo_unitario']),
             'proveedores' => Proveedor::query()->where('tenant_id', $tenantId)->orderBy('nombre')->get(['id', 'nombre']),
         ])->layout('layouts.app');

@@ -1,5 +1,5 @@
 <style>
-    .report-print-header, .report-print-footer { display: none; }
+    .report-print-header, .report-print-footer, .report-print-note { display: none; }
     .report-chart-data { display: none; }
     .report-close-print-only { display: none; }
     @media print {
@@ -9,20 +9,22 @@
             @bottom-left { content: "MULTIVERSE · Reporte operativo"; color: #64748b; font: 8pt sans-serif; }
             @bottom-right { content: "Página " counter(page); color: #64748b; font: 8pt sans-serif; }
         }
-        html, body { background: #fff !important; color: #172033 !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-        .multiverse-workspace-header, .no-print, [role="status"], .report-screen-header { display: none !important; }
+        html, body { background: #fff !important; color: #172033 !important; font-family: Arial, sans-serif !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+        .multiverse-workspace-header, .no-print, .tornillo-asistente, [role="status"], .report-screen-header { display: none !important; }
         .report-print-hide { display: none !important; }
         .report-close-screen-only { display: none !important; }
         .report-close-print-only { display: block !important; }
         .multiverse-workspace-main { max-width: none !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; }
         #tenant-report-content { max-width: none !important; display: block !important; color: #172033 !important; }
         #tenant-report-content > * + * { margin-top: 10px !important; }
-        .report-print-header { display: flex !important; align-items: center; justify-content: space-between; gap: 20px; border-bottom: 3px solid #244cce; padding: 0 0 11px; margin-bottom: 14px; }
+        .report-print-header { display: flex !important; align-items: center; justify-content: space-between; gap: 18px; border-bottom: 2px solid #244cce; padding: 0 0 10px; margin-bottom: 12px; }
         .report-print-brand { display: flex; align-items: center; gap: 14px; }
-        .report-print-brand img { width: 145px; height: auto; }
+        .report-print-brand img { width: 30px !important; height: 30px !important; object-fit: contain; }
+        .report-print-brand > span { white-space: nowrap; }
+        .report-print-brand > span > span { color: #101d38 !important; font-size: 10pt !important; }
         .report-print-tenant { border-left: 1px solid #d7deeb; padding-left: 14px; color: #334155 !important; font-size: 10pt !important; font-weight: 700; }
         .report-print-kicker { margin-bottom: 3px; color: #3157ca !important; font-size: 8pt !important; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
-        .report-print-title { color: #0f172a !important; font-size: 21pt !important; line-height: 1.1; letter-spacing: -.02em; }
+        .report-print-title { color: #0f172a !important; font-size: 16pt !important; font-weight: 700; line-height: 1.15; letter-spacing: -.02em; }
         .report-print-meta { display: block !important; margin-top: 5px; color: #475569 !important; font-size: 8.5pt !important; }
         .report-summary { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 10px !important; margin: 12px 0 !important; }
         .report-kpi { min-height: 80px; border: 1px solid #d8e0ed !important; border-top: 3px solid #244cce !important; border-radius: 9px !important; padding: 10px 13px !important; background: #f8faff !important; }
@@ -52,7 +54,10 @@
         .report-chart-bar.bg-emerald-600 { background: #07825c !important; }
         .report-chart-label { margin-top: 4px !important; color: #475569 !important; font-size: 7pt !important; }
         .report-chart-data { display: none !important; }
-        .report-card { break-inside: avoid; box-shadow: none !important; border: 1px solid #d8e0ed !important; border-radius: 9px !important; margin-top: 10px !important; background: #fff !important; }
+        .report-card { break-inside: auto; box-shadow: none !important; border: 1px solid #d8e0ed !important; border-radius: 8px !important; margin-top: 14px !important; background: #fff !important; overflow: visible !important; }
+        .report-card > div:first-child { break-after: avoid; }
+        .report-card thead { break-after: avoid; }
+        .report-card tbody tr { break-inside: avoid; }
         .report-card > div:first-child { padding: 8px 12px !important; border-color: #d8e0ed !important; background: #f6f8fc !important; }
         .report-card h2 { color: #10244d !important; font-size: 10pt !important; }
         .report-card > div:first-child p { margin-top: 2px !important; font-size: 7.5pt !important; }
@@ -63,7 +68,8 @@
         th { padding: 6px 8px !important; border-bottom: 1px solid #cbd5e1 !important; background: #edf2fa !important; color: #334155 !important; font-size: 7.5pt !important; }
         td { padding: 5px 8px !important; border-bottom: 1px solid #e6ebf2 !important; }
         tr { break-inside: avoid; }
-        .report-page-break { break-before: page; }
+        .report-page-break { break-before: auto; }
+        .report-print-note { display: block !important; margin: 10px 0 0; color: #64748b !important; font-size: 8pt !important; line-height: 1.45; }
         .report-period-line { display: none !important; }
         .report-print-footer { display: none !important; }
     }
@@ -82,6 +88,7 @@
             <p class="report-print-meta">{{ $almacenSeleccionado ? $almacenSeleccionado->establecimiento?->nombre.' · '.$almacenSeleccionado->nombre : 'Todos los almacenes permitidos' }} · {{ $resumenFiltros ?: 'Todas las operaciones' }} · Generado {{ now()->format('d/m/Y H:i') }}</p>
         </div>
     </div>
+    <p class="report-print-note">Este documento muestra las filas visibles de cada tabla con los filtros y páginas seleccionados.</p>
     <header class="report-screen-header flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
             <p class="text-sm font-semibold text-blue-700 dark:text-blue-300">{{ auth()->user()->tenant?->nombre ?? 'MULTIVERSE' }}</p>

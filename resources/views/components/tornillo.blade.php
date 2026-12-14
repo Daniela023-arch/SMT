@@ -1,6 +1,6 @@
 @props(['publico' => false])
 
-<div class="fixed bottom-3 right-3 z-40 sm:bottom-5 sm:right-5" x-data="{
+<div class="tornillo-asistente fixed bottom-3 right-3 z-40 sm:bottom-5 sm:right-5" x-data="{
     abierto: false,
     pregunta: '',
     ocupado: false,
