@@ -48,6 +48,13 @@ class PlanSuscripcion extends CentralModel
         ];
     }
 
+    /** Planes vigentes que pueden ofrecerse a nuevas solicitudes. */
+    public function scopeOfertables(\Illuminate\Database\Eloquent\Builder $query): void
+    {
+        $query->where('activo', true)
+            ->whereRaw('LOWER(TRIM(nombre)) NOT IN (?, ?, ?)', ['mensual', 'trimestral', 'anual']);
+    }
+
     // ─── Relaciones ───────────────────────────────────────────────────────────
 
     public function suscripciones(): HasMany

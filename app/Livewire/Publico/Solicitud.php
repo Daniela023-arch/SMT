@@ -25,13 +25,12 @@ class Solicitud extends Component
     {
         $planId = request()->integer('plan_id');
         $plan = $planId > 0
-            ? PlanSuscripcion::query()->where('activo', true)->find($planId)
+            ? PlanSuscripcion::query()->ofertables()->find($planId)
             : null;
 
         if ($plan === null && in_array(request()->query('plan'), ['Mensual', 'Trimestral', 'Anual'], true)) {
             $periodicidad = mb_strtolower((string) request()->query('plan'));
-            $plan = PlanSuscripcion::query()
-                ->where('activo', true)
+            $plan = PlanSuscripcion::query()->ofertables()
                 ->whereRaw('lower(periodicidad) = ?', [$periodicidad])
                 ->orderBy('precio')
                 ->first();
@@ -56,8 +55,7 @@ class Solicitud extends Component
             'privacidad.accepted' => 'Debes aceptar el aviso para enviar la solicitud.',
         ]);
 
-        $plan = PlanSuscripcion::query()
-            ->where('activo', true)
+        $plan = PlanSuscripcion::query()->ofertables()
             ->find($datos['planSuscripcionId']);
 
         if ($plan === null) {
@@ -93,9 +91,9 @@ class Solicitud extends Component
     public function render()
     {
         return view('livewire.publico.solicitud', [
-            'planes' => PlanSuscripcion::query()->where('activo', true)->orderBy('precio')->get(),
+            'planes' => PlanSuscripcion::query()->ofertables()->orderBy('precio')->get(),
             'planSeleccionado' => $this->planSuscripcionId
-                ? PlanSuscripcion::query()->where('activo', true)->find($this->planSuscripcionId)
+                ? PlanSuscripcion::query()->ofertables()->find($this->planSuscripcionId)
                 : null,
         ])->layout('layouts.public.site');
     }

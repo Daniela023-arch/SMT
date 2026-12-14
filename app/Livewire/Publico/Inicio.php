@@ -13,7 +13,7 @@ class Inicio extends Component
     public function render()
     {
         return view('livewire.publico.inicio', [
-            'planes' => PlanSuscripcion::query()->where('activo', true)->orderBy('precio')->get(),
+            'planes' => PlanSuscripcion::query()->ofertables()->orderBy('precio')->get(),
             'promociones' => PromocionPublica::query()
                 ->where('activo', true)
                 ->where(fn ($query) => $query->whereNull('vigencia_inicio')->orWhere('vigencia_inicio', '<=', now()))
