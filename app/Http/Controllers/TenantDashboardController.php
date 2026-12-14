@@ -36,14 +36,22 @@ class TenantDashboardController
         $esAlmacen = in_array('almacen', $rolesTenant, true);
         $puedeVerPuntoVenta = $esAdmin || (bool) $usuario->puede_ver_punto_venta;
         $puedeVerAlmacen = $esAdmin || (bool) $usuario->puede_ver_almacen;
-        if (in_array('ventas', $rolesTenant, true) && $puedeVerPuntoVenta) {
+        $esVentas = in_array('ventas', $rolesTenant, true);
+        if (! $esAdmin && ! $esGerente && ! $esAlmacen && (! $esVentas || ! $puedeVerPuntoVenta)) {
+            $mensajeAcceso = $esVentas
+                ? 'Tu cuenta no tiene habilitado el punto de venta. Pide al administrador de tu ferretería que revise tus permisos en Personal.'
+                : 'Tu cuenta no tiene un rol operativo asignado. Pide al administrador de tu ferretería que revise tu rol y tus permisos en Personal.';
+            return view('tenant.punto-venta-sin-asignar', compact('tenant', 'mensajeAcceso'));
+        }
+        if ($esVentas && $puedeVerPuntoVenta) {
             $puntoVenta = DB::table('usuario_almacen')->join('almacenes', 'almacenes.id', '=', 'usuario_almacen.almacen_id')
                 ->join('establecimientos', 'establecimientos.id', '=', 'almacenes.establecimiento_id')
                 ->where('usuario_almacen.tenant_id', $usuario->tenant_id)->where('usuario_almacen.usuario_id', $usuario->getKey())
                 ->where('almacenes.tenant_id', $usuario->tenant_id)->where('almacenes.activo', true)->where('establecimientos.activo', true)
                 ->first(['almacenes.id', 'almacenes.establecimiento_id']);
             if ($puntoVenta === null) {
-                return view('tenant.punto-venta-sin-asignar', compact('tenant'));
+                $mensajeAcceso = 'No tienes una sucursal y un punto de venta activos asignados. Pide al administrador de tu ferretería que los configure en Personal.';
+                return view('tenant.punto-venta-sin-asignar', compact('tenant', 'mensajeAcceso'));
             }
 
             return redirect()->route('ventas.index', ['establecimiento' => $puntoVenta->establecimiento_id, 'almacen' => $puntoVenta->id]);

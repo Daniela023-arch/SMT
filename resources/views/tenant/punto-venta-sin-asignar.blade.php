@@ -5,6 +5,7 @@
                 <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 2.8 20h18.4L12 3Z"/><path d="M12 9v5m0 3h.01"/></svg>
             </span>
             <h1 class="mt-5 text-2xl font-bold text-slate-950 dark:text-white">El punto de acceso no está configurado</h1>
+            <p class="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300">{{ $mensajeAcceso ?? 'Pide al administrador de tu ferretería que revise tu acceso en Personal.' }}</p>
 
             <form method="POST" action="{{ route('logout') }}" class="mt-6">
                 @csrf
