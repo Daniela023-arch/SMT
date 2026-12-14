@@ -1,0 +1,61 @@
+name: Pruebas y despliegue
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: produccion-multiverse
+  cancel-in-progress: false
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Preparar imagen PHP
+        run: docker build -t multiverse-pruebas -f docker/php/Dockerfile .
+      - name: Ejecutar pruebas aisladas
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -e COMPOSER_HOME=/tmp/composer \
+            -v "$PWD:/var/www/html" -w /var/www/html \
+            multiverse-pruebas php artisan test --compact --no-ansi
+
+  despliegue:
+    needs: pruebas
+    if: vars.AWS_DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Autenticar en AWS mediante OIDC
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-2
+      - name: Actualizar EC2 mediante Systems Manager
+        env:
+          INSTANCE_ID: ${{ vars.AWS_EC2_INSTANCE_ID }}
+          REVISION: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$INSTANCE_ID" =~ ^i-[0-9a-f]+$ ]]
+          [[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]
+          parametros=$(jq -nc --arg rev "$REVISION" '{commands:["/usr/sbin/runuser -u ubuntu -- /usr/local/sbin/multiverse-deploy " + $rev]}')
+          comando=$(aws ssm send-command --document-name AWS-RunShellScript --instance-ids "$INSTANCE_ID" --parameters "$parametros" --timeout-seconds 1200 --query 'Command.CommandId' --output text)
+          for intento in $(seq 1 120); do
+            estado=$(aws ssm get-command-invocation --command-id "$comando" --instance-id "$INSTANCE_ID" --query Status --output text 2>/dev/null || true)
+            case "$estado" in
+              Success) aws ssm get-command-invocation --command-id "$comando" --instance-id "$INSTANCE_ID" --query StandardOutputContent --output text; exit 0 ;;
+              Failed|Cancelled|TimedOut|Cancelling) aws ssm get-command-invocation --command-id "$comando" --instance-id "$INSTANCE_ID" --query '[StandardOutputContent,StandardErrorContent]' --output text; exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo 'El despliegue no terminó dentro del tiempo esperado; revisa Systems Manager.' >&2
+          exit 1
