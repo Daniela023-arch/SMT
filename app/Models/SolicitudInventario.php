@@ -30,6 +30,10 @@ class SolicitudInventario extends CentralModel
         'email_contacto',
         'estado',
         'observaciones',
+        'terminos_version',
+        'terminos_aceptados_at',
+        'terminos_aceptados_por',
+        'terminos_aceptados_email',
     ];
 
     // ─── Relaciones ───────────────────────────────────────────────────────────

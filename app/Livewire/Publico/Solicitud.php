@@ -19,6 +19,7 @@ class Solicitud extends Component
     public string $descripcion = '';
     public string $comentarios = '';
     public bool $privacidad = false;
+    public bool $terminos = false;
     public ?string $folio = null;
 
     public function mount(): void
@@ -50,9 +51,11 @@ class Solicitud extends Component
             'descripcion' => ['required', 'string', 'min:10', 'max:1000'],
             'comentarios' => ['nullable', 'string', 'max:1000'],
             'privacidad' => ['accepted'],
+            'terminos' => ['accepted'],
         ], [
             'telefono.regex' => 'Ingresa un teléfono válido.',
             'privacidad.accepted' => 'Debes aceptar el aviso para enviar la solicitud.',
+            'terminos.accepted' => 'Debes aceptar los términos y condiciones para enviar la solicitud.',
         ]);
 
         $plan = PlanSuscripcion::query()->ofertables()
@@ -75,6 +78,10 @@ class Solicitud extends Component
             'nombre_negocio' => $datos['negocio'],
             'email_contacto' => $datos['email'],
             'estado' => 'pendiente',
+            'terminos_version' => Terminos::VERSION,
+            'terminos_aceptados_at' => now(),
+            'terminos_aceptados_por' => $datos['responsable'],
+            'terminos_aceptados_email' => $datos['email'],
             'observaciones' => implode("\n", array_filter([
                 'Responsable: '.$datos['responsable'],
                 'Teléfono: '.$datos['telefono'],

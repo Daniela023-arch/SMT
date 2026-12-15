@@ -21,6 +21,8 @@
             </section>
         </div>
 
+        <section class="mt-6 rounded-3xl border border-slate-200 bg-white p-7 shadow-sm"><h2 class="text-lg font-bold text-slate-900">Reclamaciones de derechos de autor</h2><p class="mt-2 text-sm leading-6 text-slate-600">Si consideras que algún contenido del servicio infringe tus derechos de autor, envíanos los detalles y la ubicación del contenido.</p><a class="mt-3 inline-flex break-all text-sm font-semibold text-indigo-700 underline underline-offset-4" href="mailto:{{ $correo }}?subject=Reclamaci%C3%B3n%20de%20derechos%20de%20autor">{{ $correo }}</a></section>
+
         <div class="mt-6 rounded-3xl border border-slate-200 bg-white p-7 shadow-sm sm:flex sm:items-center sm:justify-between sm:gap-6">
             <div><h2 class="text-lg font-bold text-slate-900">¿Quieres solicitar el sistema?</h2><p class="mt-1 text-sm leading-6 text-slate-600">Completa el formulario y el equipo se pondrá en contacto contigo.</p></div>
             <a href="{{ route('public.solicitar') }}" wire:navigate class="mt-5 inline-flex shrink-0 items-center justify-center rounded-xl bg-indigo-700 px-5 py-3 text-sm font-bold text-white transition hover:bg-indigo-800 sm:mt-0">Ir al formulario</a>
