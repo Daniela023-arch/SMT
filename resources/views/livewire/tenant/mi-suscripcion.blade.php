@@ -18,4 +18,5 @@
             <p class="text-sm text-slate-600 dark:text-slate-300">No encontramos una suscripción para este negocio.</p>
         @endif
     </section>
+    <p class="text-sm text-slate-600 dark:text-slate-300">¿Necesitas solicitar un reembolso? Consulta nuestra <a href="{{ route('public.reembolsos') }}" class="font-semibold text-blue-700 underline underline-offset-4 dark:text-blue-300">política de reembolsos</a>.</p>
 </div>

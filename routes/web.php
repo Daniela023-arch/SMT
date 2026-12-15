@@ -6,6 +6,7 @@ use App\Livewire\Publico\Inicio as PublicInicio;
 use App\Livewire\Publico\Solicitud as PublicSolicitud;
 use App\Livewire\Publico\Contacto as PublicContacto;
 use App\Livewire\Publico\Terminos as PublicTerminos;
+use App\Livewire\Publico\Reembolsos as PublicReembolsos;
 use App\Livewire\Publico\PreguntasFrecuentes as PublicPreguntasFrecuentes;
 use App\Livewire\Publico\AvisoPrivacidad as PublicAvisoPrivacidad;
 use App\Livewire\Superadministrador\Dashboard as SuperadminDashboard;
@@ -36,6 +37,7 @@ Route::post('/ayuda/tornillo', \App\Http\Controllers\TornilloPublicoController::
 Route::livewire('/solicitar', PublicSolicitud::class)->name('public.solicitar');
 Route::livewire('/contacto', PublicContacto::class)->name('public.contacto');
 Route::livewire('/terminos-y-condiciones', PublicTerminos::class)->name('public.terminos');
+Route::livewire('/reembolsos', PublicReembolsos::class)->name('public.reembolsos');
 Route::livewire('/preguntas-frecuentes', PublicPreguntasFrecuentes::class)->name('public.preguntas');
 Route::livewire('/aviso-de-privacidad', PublicAvisoPrivacidad::class)->name('public.privacidad');
 Route::post('/webhooks/paypal', PayPalWebhookController::class)
