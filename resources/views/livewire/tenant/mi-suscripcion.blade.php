@@ -10,7 +10,7 @@
             @elseif ($suscripcion->proveedor === 'paypal' && $suscripcion->suscripcion_externa_id)
                 <p class="mt-4 text-sm leading-6 text-slate-600 dark:text-slate-300">Al cancelar se detendrán las próximas renovaciones. El periodo que ya hayas pagado se conservará hasta su fecha de fin.</p>
                 @error('pago')<p class="mt-4 text-sm text-red-700" role="alert">{{ $message }}</p>@enderror
-                <button type="button" wire:click="cancelar" wire:confirm="¿Quieres cancelar la renovación automática de tu suscripción?" wire:loading.attr="disabled" class="mt-5 rounded-xl bg-red-700 px-5 py-3 text-sm font-bold text-white hover:bg-red-800 disabled:opacity-50">Cancelar renovación</button>
+                <button type="button" wire:click="cancelar" wire:confirm="¿Quieres cancelar la renovación automática de tu suscripción?" wire:loading.attr="disabled" style="background-color: #be123c; color: #fff;" class="mt-5 rounded-xl bg-rose-700 px-5 py-3 text-sm font-bold text-white hover:bg-rose-800 disabled:opacity-50">Cancelar renovación</button>
             @else
                 <p class="mt-4 text-sm text-slate-600 dark:text-slate-300">Para consultar esta suscripción, contacta a soporte.</p>
             @endif
