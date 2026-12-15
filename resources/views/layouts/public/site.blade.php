@@ -47,6 +47,12 @@
     @if (request()->routeIs('home'))
         <x-tornillo :publico="true" />
     @endif
+    <aside x-data="{ visible: false, dismiss() { try { localStorage.setItem('multiverse.cookie_notice', '1') } catch (error) {} this.visible = false } }" x-init="try { visible = localStorage.getItem('multiverse.cookie_notice') !== '1' } catch (error) { visible = true }" x-show="visible" x-cloak role="region" aria-label="Aviso sobre cookies" class="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-4xl rounded-2xl border border-violet-100 bg-white p-5 text-slate-800 shadow-2xl sm:p-6">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div><h2 class="font-extrabold text-[#21194b]">Cookies y privacidad</h2><p class="mt-1 text-sm leading-6 text-slate-600">Usamos cookies necesarias para la sesión y la seguridad del sitio. Consulta nuestro <a href="{{ route('public.privacidad') }}" class="font-bold text-violet-700 underline underline-offset-4">aviso de privacidad</a> para conocer más.</p></div>
+            <button type="button" @click="dismiss()" class="shrink-0 rounded-full bg-violet-700 px-6 py-3 text-sm font-bold text-white transition hover:bg-violet-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-600 focus-visible:ring-offset-2">Entendido</button>
+        </div>
+    </aside>
     @livewireScripts
     <x-page-loader />
 </body>
