@@ -46,6 +46,7 @@ Route::middleware(['auth', 'tenant.context', 'active', 'verified', 'tenant.onboa
     Route::livewire('/configuracion-inicial', Onboarding::class)->name('onboarding.show');
     Route::get('/bienvenida', \App\Http\Controllers\TenantBienvenidaController::class)->middleware(['tenant', 'password.changed'])->name('tenant.bienvenida');
     Route::get('dashboard', TenantDashboardController::class)->middleware('password.changed')->name('dashboard');
+    Route::livewire('mi-suscripcion', \App\Livewire\Tenant\MiSuscripcion::class)->middleware(['password.changed', 'tenant', 'role:admin'])->name('tenant.mi-suscripcion');
 
     Route::prefix('superadmin')->middleware(['password.changed', 'role:superadmin'])->group(function (): void {
         Route::livewire('/', SuperadminDashboard::class)->name('superadmin.dashboard');

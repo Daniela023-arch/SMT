@@ -26,6 +26,10 @@
             @endif
         </header>
 
+        @if ($esAdmin)
+            <div><a href="{{ route('tenant.mi-suscripcion') }}" wire:navigate class="inline-flex rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-white">Administrar mi suscripción</a></div>
+        @endif
+
         @if ($esAdmin && $personalActivo === 0 && ($puedeVerAlmacen || $puedeVerPuntoVenta))
             <section class="flex flex-col justify-between gap-4 rounded-2xl border border-blue-200 bg-blue-50 p-5 dark:border-blue-900 dark:bg-blue-950/40 sm:flex-row sm:items-center">
                 <div><h2 class="font-bold text-blue-950 dark:text-blue-100">El administrador está a cargo de la operación</h2><p class="mt-1 text-sm text-blue-900 dark:text-blue-200">Abre el inventario para registrar existencias o entra al punto de venta para atender una compra. Puedes agregar gerente o encargados cuando lo necesites.</p></div>

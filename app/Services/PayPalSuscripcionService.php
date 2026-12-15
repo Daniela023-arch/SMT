@@ -73,6 +73,26 @@ class PayPalSuscripcionService
         return (string) $approval['href'];
     }
 
+    /** Cancela en PayPal y conserva la fecha hasta la que ya se pagó. */
+    public function cancelar(SuscripcionTenant $suscripcion): void
+    {
+        if ($suscripcion->estado === 'cancelada') {
+            return;
+        }
+        if ($suscripcion->proveedor !== 'paypal' || blank($suscripcion->suscripcion_externa_id)) {
+            throw ValidationException::withMessages(['pago' => 'Esta suscripción no tiene una cuenta de PayPal vinculada.']);
+        }
+
+        $this->api('post', '/v1/billing/subscriptions/'.rawurlencode($suscripcion->suscripcion_externa_id).'/cancel', [
+            'reason' => 'Cancelación solicitada por el administrador del negocio.',
+        ]);
+
+        SuscripcionTenant::query()->whereKey($suscripcion->getKey())->update([
+            'estado' => 'cancelada',
+            'cancelada_at' => now(),
+        ]);
+    }
+
     public function sincronizarSuscripcion(string $id): array
     {
         return $this->api('get', '/v1/billing/subscriptions/'.rawurlencode($id))->json();
@@ -287,7 +307,7 @@ class PayPalSuscripcionService
                 default => throw new RuntimeException('El plan tiene una periodicidad no compatible con PayPal.'),
             };
             $subscription->forceFill([
-                'estado' => 'activa',
+                'estado' => $subscription->estado === 'cancelada' ? 'cancelada' : 'activa',
                 'inicio_at' => $subscription->inicio_at ?? now(),
                 'fin_at' => $fechaFin,
             ])->save();
