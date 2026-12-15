@@ -5,6 +5,7 @@ use App\Livewire\Inventario\Show as InventarioShow;
 use App\Livewire\Publico\Inicio as PublicInicio;
 use App\Livewire\Publico\Solicitud as PublicSolicitud;
 use App\Livewire\Publico\Contacto as PublicContacto;
+use App\Livewire\Publico\PreguntasFrecuentes as PublicPreguntasFrecuentes;
 use App\Livewire\Publico\AvisoPrivacidad as PublicAvisoPrivacidad;
 use App\Livewire\Superadministrador\Dashboard as SuperadminDashboard;
 use App\Livewire\Superadministrador\Modulos as SuperadminModulos;
@@ -33,6 +34,7 @@ Route::get('/ayuda/tornillo', \App\Http\Controllers\TornilloPublicoController::c
 Route::post('/ayuda/tornillo', \App\Http\Controllers\TornilloPublicoController::class)->middleware('throttle:20,1')->name('tornillo.publico.responder');
 Route::livewire('/solicitar', PublicSolicitud::class)->name('public.solicitar');
 Route::livewire('/contacto', PublicContacto::class)->name('public.contacto');
+Route::livewire('/preguntas-frecuentes', PublicPreguntasFrecuentes::class)->name('public.preguntas');
 Route::livewire('/aviso-de-privacidad', PublicAvisoPrivacidad::class)->name('public.privacidad');
 Route::post('/webhooks/paypal', PayPalWebhookController::class)
     ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\PreventRequestForgery::class])
