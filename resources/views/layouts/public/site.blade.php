@@ -16,11 +16,12 @@
             <a href="{{ route('home') }}" class="inline-flex shrink-0 items-center gap-2.5 text-xl font-extrabold tracking-tight text-white" wire:navigate>
                 <x-app-logo-icon class="size-9 shrink-0" /><span>MULTIVERSE</span>
             </a>
-            <nav class="hidden items-center gap-8 text-sm font-semibold text-violet-100 lg:flex" aria-label="Navegación principal">
+            <nav class="hidden items-center gap-5 text-sm font-semibold text-violet-100 lg:flex xl:gap-8" aria-label="Navegación principal">
                 <a class="transition hover:text-white" href="{{ route('home') }}#inicio">Inicio</a>
                 <a class="transition hover:text-white" href="{{ route('home') }}#funcionalidades">Características</a>
                 <a class="transition hover:text-white" href="{{ route('home') }}#planes">Planes</a>
                 <a class="transition hover:text-white" href="{{ route('home') }}#ferreteria">Acerca de</a>
+                <a class="transition hover:text-white" href="{{ route('home') }}#preguntas-frecuentes">Preguntas frecuentes</a>
                 <a class="transition hover:text-white" href="{{ route('public.solicitar') }}" wire:navigate>Solicitar acceso</a>
             </nav>
             <div class="hidden items-center gap-3 lg:flex">
@@ -29,7 +30,7 @@
             <details class="relative lg:hidden">
                 <summary class="flex size-11 cursor-pointer list-none items-center justify-center rounded-xl border border-white/25 text-white [&::-webkit-details-marker]:hidden" aria-label="Abrir menú de navegación"><svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></summary>
                 <nav class="absolute right-0 top-14 grid w-64 gap-1 rounded-2xl border border-white/10 bg-[#29205f] p-3 text-sm font-semibold shadow-2xl" aria-label="Navegación móvil">
-                    <a class="rounded-lg px-3 py-2.5 hover:bg-white/10" href="{{ route('home') }}#inicio">Inicio</a><a class="rounded-lg px-3 py-2.5 hover:bg-white/10" href="{{ route('home') }}#funcionalidades">Características</a><a class="rounded-lg px-3 py-2.5 hover:bg-white/10" href="{{ route('home') }}#planes">Planes</a><a class="rounded-lg px-3 py-2.5 hover:bg-white/10" href="{{ route('home') }}#ferreteria">Acerca de</a><a class="rounded-lg px-3 py-2.5 hover:bg-white/10" href="{{ route('public.solicitar') }}" wire:navigate>Solicitar acceso</a><a class="rounded-lg px-3 py-2.5 hover:bg-white/10" href="{{ route('login') }}" wire:navigate>Iniciar sesión</a>
+                    <a class="rounded-lg px-3 py-2.5 hover:bg-white/10" href="{{ route('home') }}#inicio">Inicio</a><a class="rounded-lg px-3 py-2.5 hover:bg-white/10" href="{{ route('home') }}#funcionalidades">Características</a><a class="rounded-lg px-3 py-2.5 hover:bg-white/10" href="{{ route('home') }}#planes">Planes</a><a class="rounded-lg px-3 py-2.5 hover:bg-white/10" href="{{ route('home') }}#ferreteria">Acerca de</a><a class="rounded-lg px-3 py-2.5 hover:bg-white/10" href="{{ route('home') }}#preguntas-frecuentes">Preguntas frecuentes</a><a class="rounded-lg px-3 py-2.5 hover:bg-white/10" href="{{ route('public.solicitar') }}" wire:navigate>Solicitar acceso</a><a class="rounded-lg px-3 py-2.5 hover:bg-white/10" href="{{ route('login') }}" wire:navigate>Iniciar sesión</a>
                 </nav>
             </details>
         </div>
@@ -38,7 +39,7 @@
     <footer class="bg-slate-950 text-white">
         <div class="mx-auto grid max-w-7xl gap-8 px-4 py-12 md:grid-cols-3 md:px-8">
             <div><x-multiverse-logo class="h-9 w-auto rounded bg-white px-2 dark:bg-slate-900" /><p class="mt-3 max-w-sm text-sm leading-6 text-slate-400">Control de inventario, ventas y operación para ferreterías con una o varias sucursales.</p></div>
-            <div><h2 class="font-semibold">Explora</h2><div class="mt-3 grid gap-2 text-sm text-slate-400"><a href="{{ route('home') }}#funcionalidades">Funcionalidades</a><a href="{{ route('home') }}#planes">Planes</a><a href="{{ route('public.solicitar') }}" wire:navigate>Solicitar información</a><a href="{{ route('public.contacto') }}" wire:navigate>Contacto y horarios</a><a href="{{ route('public.privacidad') }}" wire:navigate>Aviso de privacidad</a></div></div>
+            <div><h2 class="font-semibold">Explora</h2><div class="mt-3 grid gap-2 text-sm text-slate-400"><a href="{{ route('home') }}#funcionalidades">Funcionalidades</a><a href="{{ route('home') }}#planes">Planes</a><a href="{{ route('home') }}#preguntas-frecuentes">Preguntas frecuentes</a><a href="{{ route('public.solicitar') }}" wire:navigate>Solicitar información</a><a href="{{ route('public.contacto') }}" wire:navigate>Contacto y horarios</a><a href="{{ route('public.privacidad') }}" wire:navigate>Aviso de privacidad</a></div></div>
             <p class="text-sm leading-6 text-slate-400">Atención: {{ \App\Models\ConfiguracionPlataforma::query()->where('clave', 'horario_atencion')->value('valor') ?: 'Lunes a viernes, 9:00 a.m. a 9:00 p.m.' }}<br><a class="underline underline-offset-4 hover:text-white" href="mailto:{{ \App\Models\ConfiguracionPlataforma::query()->where('clave', 'correo_soporte')->value('valor') ?: 'multiversgpt@gmail.com' }}">{{ \App\Models\ConfiguracionPlataforma::query()->where('clave', 'correo_soporte')->value('valor') ?: 'multiversgpt@gmail.com' }}</a><br><span class="mt-2 inline-block">Tu solicitud se revisa antes de activar un espacio de trabajo.</span></p>
         </div>
         <div class="border-t border-white/10 px-4 py-5 text-center text-xs text-slate-500">© {{ date('Y') }} MULTIVERSE. Todos los derechos reservados.</div>
