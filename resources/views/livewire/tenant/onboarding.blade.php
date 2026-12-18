@@ -31,7 +31,7 @@
                         <h2 class="mt-4 text-lg font-semibold">Crea tu contraseña personal</h2>
                         <p class="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">La contraseña temporal solo sirve para este primer acceso. Define una nueva para proteger tu cuenta antes de configurar y pagar el servicio.</p>
                     </div>
-                    <div class="grid gap-4 sm:grid-cols-2">
+                    <div class="grid items-start gap-4 sm:grid-cols-2">
                         <label class="grid gap-1.5 text-sm font-semibold">Nueva contraseña
                             <input type="password" wire:model="password" autocomplete="new-password" required class="min-h-11 rounded-xl border-slate-300 bg-white px-3.5 text-sm font-normal dark:border-slate-700 dark:bg-slate-950" placeholder="Escribe una contraseña segura">
                             @error('password')<span class="text-xs font-medium text-red-600">{{ $message }}</span>@enderror
