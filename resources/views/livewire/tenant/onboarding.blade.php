@@ -31,9 +31,22 @@
                         <h2 class="mt-4 text-lg font-semibold">Crea tu contraseña personal</h2>
                         <p class="mt-1 text-sm leading-6 text-slate-500 dark:text-slate-400">La contraseña temporal solo sirve para este primer acceso. Define una nueva para proteger tu cuenta antes de configurar y pagar el servicio.</p>
                     </div>
+                    <div id="requisitos-password" class="rounded-xl bg-slate-50 p-4 text-sm text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                        <p class="font-semibold text-slate-900 dark:text-slate-100">Tu contraseña debe cumplir estos requisitos:</p>
+                        <ul class="mt-2 list-disc space-y-1 pl-5">
+                            @if (app()->isProduction())
+                                <li>Tener al menos 12 caracteres.</li>
+                                <li>Incluir letras mayúsculas y minúsculas, al menos un número y un símbolo.</li>
+                                <li>No haber aparecido en filtraciones de contraseñas conocidas.</li>
+                            @else
+                                <li>Tener al menos 8 caracteres.</li>
+                            @endif
+                            <li>Coincidir con la confirmación de contraseña.</li>
+                        </ul>
+                    </div>
                     <div class="grid items-start gap-4 sm:grid-cols-2">
                         <label class="grid gap-1.5 text-sm font-semibold">Nueva contraseña
-                            <input type="password" wire:model="password" autocomplete="new-password" required class="min-h-11 rounded-xl border-slate-300 bg-white px-3.5 text-sm font-normal dark:border-slate-700 dark:bg-slate-950" placeholder="Escribe una contraseña segura">
+                            <input type="password" wire:model="password" autocomplete="new-password" aria-describedby="requisitos-password" required class="min-h-11 rounded-xl border-slate-300 bg-white px-3.5 text-sm font-normal dark:border-slate-700 dark:bg-slate-950" placeholder="Escribe una contraseña segura">
                             @error('password')<span class="text-xs font-medium text-red-600">{{ $message }}</span>@enderror
                         </label>
                         <label class="grid gap-1.5 text-sm font-semibold">Confirma la contraseña
