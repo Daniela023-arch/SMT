@@ -5,6 +5,7 @@ namespace App\Livewire\Superadministrador;
 use App\Models\PagoSuscripcion;
 use App\Models\PlanSuscripcion;
 use App\Models\SuscripcionTenant;
+use App\Models\SolicitudCancelacionSuscripcion;
 use App\Models\Tenant;
 use App\Services\AuditoriaService;
 use Flux\Flux;
@@ -96,6 +97,15 @@ class Suscripciones extends Component
         Flux::toast(variant: 'success', text: 'Suscripción actualizada.');
     }
 
+    public function atenderSolicitud(int $id): void
+    {
+        $usuario = auth()->user();
+        abort_unless($usuario && $usuario->roles()->where('roles.slug', 'superadmin')->whereNull('roles.tenant_id')->wherePivot('tenant_id', null)->exists(), 403);
+        $solicitud = SolicitudCancelacionSuscripcion::query()->where('estado', 'pendiente')->findOrFail($id);
+        $solicitud->update(['estado' => 'atendida', 'atendida_por' => $usuario->getKey(), 'atendida_at' => now()]);
+        Flux::toast(variant: 'success', text: 'Solicitud marcada como atendida. El estado de la suscripción no cambió.');
+    }
+
     public function crearSuscripcion(AuditoriaService $auditoria): void
     {
         $datos = $this->validate([
@@ -139,6 +149,7 @@ class Suscripciones extends Component
 
         return view('livewire.superadministrador.suscripciones', [
             'suscripciones' => $suscripciones,
+            'solicitudesCancelacion' => SolicitudCancelacionSuscripcion::query()->where('estado', 'pendiente')->with(['tenant:id,nombre', 'suscripcion.plan:id,nombre'])->orderBy('solicitada_at')->get(),
             'resumen' => [
                 'total' => SuscripcionTenant::query()->count(),
                 'activas' => SuscripcionTenant::query()->where('estado', 'activa')->count(),

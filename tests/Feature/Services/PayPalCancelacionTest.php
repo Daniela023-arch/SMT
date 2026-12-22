@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
 
 beforeEach(function (): void {
+    (require database_path('migrations/central/2026_12_22_000001_create_solicitudes_cancelacion_suscripcion.php'))->up();
     config(['services.paypal.client_id' => 'test', 'services.paypal.client_secret' => 'test', 'services.paypal.mode' => 'sandbox']);
 });
 

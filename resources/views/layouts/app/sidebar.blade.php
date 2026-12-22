@@ -98,6 +98,11 @@
                             <a href="{{ route('profile.edit') }}" wire:navigate class="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-600 transition hover:bg-blue-50 hover:text-blue-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white">
                                 <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Mi perfil</span>
                             </a>
+                            @if ($isAdmin)
+                                <a href="{{ route('tenant.mi-suscripcion') }}" wire:navigate class="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-600 transition hover:bg-blue-50 hover:text-blue-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white">
+                                    <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span>Mi suscripción</span>
+                                </a>
+                            @endif
                             <div class="my-1 border-t border-slate-100 dark:border-slate-700"></div>
                             <form method="POST" action="{{ route('logout') }}">
                                 @csrf

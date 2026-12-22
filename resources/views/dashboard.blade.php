@@ -8,7 +8,7 @@
             <div>
                 <p class="text-sm font-semibold" style="color: var(--tenant-primary)">
                     @if ($esGerente) Panel de gerente · {{ $sucursalesEnAlcance }} sucursal(es) asignada(s)
-                    @elseif ($esAdmin) Administración del tenant
+                    @elseif ($esAdmin) Administración del negocio
                     @elseif ($esAlmacen) Operación de almacén · {{ $almacenesOperativos->count() }} almacén(es) asignado(s)
                     @else Ferretería multisucursal @endif
                 </p>
@@ -16,19 +16,15 @@
                 <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">
                     @if ($esGerente) Supervisa personal, ventas e inventario únicamente en las sucursales que tienes asignadas.
                     @elseif ($esAdmin && $personalActivo === 0) No tienes personal operativo activo. Puedes encargarte directamente de ventas e inventario desde cada almacén.
-                    @elseif ($esAdmin) Supervisa el tenant y entra a ventas o inventario de cualquiera de tus almacenes.
+                    @elseif ($esAdmin) Consulta la actividad de tu negocio y accede a tus almacenes.
                     @elseif ($esAlmacen) Consulta y opera solo los almacenes que te asignaron.
                     @else Resumen de operación, inventario y actividad reciente. @endif
                 </p>
             </div>
-            @if ($esAdmin || $esGerente)
+            @if ($esGerente && ! $esAdmin)
                 <a href="{{ route('tenant.usuarios') }}" wire:navigate class="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800">{{ $personalActivo > 0 ? 'Administrar personal' : 'Agregar personal' }}</a>
             @endif
         </header>
-
-        @if ($esAdmin)
-            <div><a href="{{ route('tenant.mi-suscripcion') }}" wire:navigate class="inline-flex rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-white">Administrar mi suscripción</a></div>
-        @endif
 
         @if ($esAdmin && $personalActivo === 0 && ($puedeVerAlmacen || $puedeVerPuntoVenta))
             <section class="flex flex-col justify-between gap-4 rounded-2xl border border-blue-200 bg-blue-50 p-5 dark:border-blue-900 dark:bg-blue-950/40 sm:flex-row sm:items-center">
