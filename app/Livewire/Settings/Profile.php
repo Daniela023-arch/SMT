@@ -36,7 +36,7 @@ class Profile extends Component
     public function updateProfileInformation(): void
     {
         $user = Auth::user();
-        abort_if($user->tienePerfilDeVentasRestringido(), 403);
+        abort_unless($user->puedeEditarDatosPerfil(), 403);
 
         if ($user instanceof TenantUser && mb_strtolower($this->email) !== mb_strtolower((string) $user->email)
             && TenantUserDirectory::on('central')->where('email', mb_strtolower($this->email))

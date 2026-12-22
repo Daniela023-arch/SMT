@@ -23,3 +23,17 @@ it('oculta apariencia y rechaza su acceso directo para el gerente', function ():
     Livewire::actingAs($gerente)->test(Appearance::class)->assertForbidden();
     $this->actingAs($gerente)->get(route('appearance.edit'))->assertForbidden();
 });
+
+it('permite consultar pero no modificar el nombre ni correo del gerente', function (): void {
+    $tenant = $this->serviceTenant('Perfil gerente');
+    $gerente = $this->serviceRoleUser($tenant, 'gerente');
+    $nombre = $gerente->name;
+    $correo = $gerente->email;
+
+    Livewire::actingAs($gerente)->test(Profile::class)
+        ->assertSee($nombre)->assertSee($correo)->assertDontSee('Guardar')
+        ->set('name', 'Nombre modificado')->set('email', 'otro@example.com')
+        ->call('updateProfileInformation')->assertForbidden();
+
+    expect($gerente->fresh()->name)->toBe($nombre)->and($gerente->fresh()->email)->toBe($correo);
+});

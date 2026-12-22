@@ -78,6 +78,14 @@ class User extends Authenticatable implements MustVerifyEmail
         return ! $roles->contains('gerente') && ! ($roles->contains('ventas') && ! $roles->contains('admin'));
     }
 
+    public function puedeEditarDatosPerfil(): bool
+    {
+        if ($this->tenant_id === null) return true;
+        $roles = $this->roles()->wherePivot('tenant_id', $this->tenant_id)->where('roles.tenant_id', $this->tenant_id)->pluck('roles.slug');
+
+        return ! $roles->contains('gerente') && ! ($roles->contains('ventas') && ! $roles->contains('admin'));
+    }
+
     public function establecimientos(): BelongsToMany
     {
         return $this->belongsToMany(Establecimiento::class, 'usuario_establecimiento', 'usuario_id', 'establecimiento_id')
