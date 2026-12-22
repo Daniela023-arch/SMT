@@ -101,6 +101,6 @@ class Profile extends Component
     {
         $user = Auth::user();
 
-        return ! $user->tienePerfilDeVentasRestringido() && (! $user instanceof MustVerifyEmail || $user->hasVerifiedEmail());
+        return $user->puedeEliminarCuentaPropia() && (! $user instanceof MustVerifyEmail || $user->hasVerifiedEmail());
     }
 }

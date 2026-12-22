@@ -23,7 +23,7 @@ class Appearance extends Component
     public function mount(): void
     {
         $user = auth()->user();
-        abort_if($user?->tienePerfilDeVentasRestringido(), 403);
+        abort_unless($user?->puedeAccederApariencia(), 403);
         if ($user?->tenant_id === null) {
             return;
         }
@@ -40,7 +40,7 @@ class Appearance extends Component
     public function guardarIcono(): void
     {
         $user = auth()->user();
-        abort_unless($user?->tenant_id !== null && $user->roles()
+        abort_unless($user?->puedeAccederApariencia() && $user->tenant_id !== null && $user->roles()
             ->where('roles.slug', 'admin')
             ->wherePivot('tenant_id', $user->tenant_id)
             ->exists(), 403);

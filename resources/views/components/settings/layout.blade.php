@@ -6,9 +6,9 @@
                 <flux:navlist.item :href="route('tenant.mi-suscripcion')" wire:navigate>{{ __('Mi suscripción') }}</flux:navlist.item>
             @endif
             <flux:navlist.item :href="route('security.edit')" wire:navigate>{{ __('Seguridad') }}</flux:navlist.item>
-            @unless(auth()->user()->tienePerfilDeVentasRestringido())
+            @if(auth()->user()->puedeAccederApariencia())
             <flux:navlist.item :href="route('appearance.edit')" wire:navigate>{{ __('Apariencia') }}</flux:navlist.item>
-            @endunless
+            @endif
         </flux:navlist>
     </div>
 
