@@ -16,6 +16,7 @@ it('runs only additive central migrations on an isolated connection', function (
     $schema = Schema::connection('central');
     $schema->create('tenants', fn (Blueprint $table) => $table->id());
     $schema->create('suscripciones_tenant', fn (Blueprint $table) => $table->id());
+    $schema->create('solicitudes_inventario', fn (Blueprint $table) => $table->id());
     $schema->create('planes_suscripcion', function (Blueprint $table): void {
         $table->id();
         $table->string('nombre')->unique();
@@ -33,5 +34,7 @@ it('runs only additive central migrations on an isolated connection', function (
     expect($exitCode)->toBe(0)
         ->and(Schema::connection('central')->hasTable('tenant_user_directory'))->toBeTrue()
         ->and(Schema::connection('central')->hasTable('plan_cambios_precio'))->toBeTrue()
+        ->and(Schema::connection('central')->hasColumn('solicitudes_inventario', 'terminos_version'))->toBeTrue()
+        ->and(Schema::connection('central')->hasTable('avisos_renovacion'))->toBeTrue()
         ->and(DB::connection('central')->table('planes_suscripcion')->count())->toBe(9);
 });
