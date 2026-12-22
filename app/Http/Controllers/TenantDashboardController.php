@@ -148,17 +148,35 @@ class TenantDashboardController
 
         $resumenVentas = $resumenCancelaciones = $resumenCompras = 0;
         $importeVentas = $importeCancelaciones = $importeCompras = 0.0;
+        $periodo = $request->query('periodo', 'mes');
+        if (! is_string($periodo) || ! in_array($periodo, ['hoy', 'semana', 'mes', 'todos'], true)) {
+            $periodo = 'mes';
+        }
+        $ahora = now();
+        $desde = match ($periodo) {
+            'hoy' => $ahora->copy()->startOfDay(),
+            'semana' => $ahora->copy()->subDays(6)->startOfDay(),
+            'mes' => $ahora->copy()->startOfMonth(),
+            default => null,
+        };
+        $etiquetaPeriodo = match ($periodo) {
+            'hoy' => 'Hoy', 'semana' => 'Últimos 7 días', 'mes' => 'Este mes', default => 'Todo el tiempo',
+        };
+        $movimientosPeriodo = 0;
         $ultimoCorte = null;
         if ($esAdmin) {
-            $inicioMes = now()->startOfMonth()->toDateString();
-            $finMes = now()->toDateString();
-            $ventasMes = Venta::query()->where('tenant_id', $tenantId)->whereDate('created_at', '>=', $inicioMes)->whereDate('created_at', '<=', $finMes);
-            $confirmadas = (clone $ventasMes)->where('estado', 'confirmada');
-            $canceladas = (clone $ventasMes)->where('estado', 'cancelada');
-            $comprasMes = \App\Models\Compra::query()->where('tenant_id', $tenantId)->whereDate('fecha_compra', '>=', $inicioMes)->whereDate('fecha_compra', '<=', $finMes);
+            $ventasPeriodo = Venta::query()->where('tenant_id', $tenantId)
+                ->when($desde, fn ($query) => $query->whereBetween('created_at', [$desde, $ahora]));
+            $confirmadas = (clone $ventasPeriodo)->where('estado', 'confirmada');
+            $canceladas = (clone $ventasPeriodo)->where('estado', 'cancelada');
+            $comprasPeriodo = \App\Models\Compra::query()->where('tenant_id', $tenantId)
+                ->when($desde, fn ($query) => $query->whereDate('fecha_compra', '>=', $desde->toDateString())
+                    ->whereDate('fecha_compra', '<=', $ahora->toDateString()));
+            $movimientosPeriodo = StockMovimiento::query()->where('tenant_id', $tenantId)
+                ->when($desde, fn ($query) => $query->whereBetween('created_at', [$desde, $ahora]))->count();
             $resumenVentas = (clone $confirmadas)->count(); $importeVentas = (float) (clone $confirmadas)->sum('total');
             $resumenCancelaciones = (clone $canceladas)->count(); $importeCancelaciones = (float) (clone $canceladas)->sum('total');
-            $resumenCompras = (clone $comprasMes)->count(); $importeCompras = (float) (clone $comprasMes)->sum('subtotal');
+            $resumenCompras = (clone $comprasPeriodo)->count(); $importeCompras = (float) (clone $comprasPeriodo)->sum('subtotal');
             $ultimoCorte = \App\Models\SolicitudCierreCaja::query()->where('tenant_id', $tenantId)
                 ->whereHas('turno', fn ($query) => $query->where('tenant_id', $tenantId))
                 ->with(['turno.almacen:id,nombre', 'turno.usuario:id,name', 'revisor:id,name'])->latest('solicitada_at')->first();
@@ -176,6 +194,8 @@ class TenantDashboardController
             'resumenVentas' => $resumenVentas, 'importeVentas' => $importeVentas,
             'resumenCancelaciones' => $resumenCancelaciones, 'importeCancelaciones' => $importeCancelaciones,
             'resumenCompras' => $resumenCompras, 'importeCompras' => $importeCompras, 'ultimoCorte' => $ultimoCorte,
+            'periodo' => $periodo, 'desde' => $desde, 'ahora' => $ahora,
+            'etiquetaPeriodo' => $etiquetaPeriodo, 'movimientosPeriodo' => $movimientosPeriodo,
             'tenant' => $tenant,
             'esAdmin' => $esAdmin,
             'esGerente' => $esGerente,

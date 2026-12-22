@@ -44,7 +44,40 @@
             </section>
         @endif
 
-        @if($puedeVerAlmacen || ($puedeVerPuntoVenta && ! $esAlmacen))<section aria-label="Indicadores principales" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        @if($esAdmin)
+            <section class="space-y-4" aria-label="Resumen del negocio">
+                <div class="flex flex-wrap items-end justify-between gap-3">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-950 dark:text-white">Resumen del negocio</h2>
+                        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                            @if($desde) Del {{ $desde->format('d/m/Y') }} al {{ $ahora->format('d/m/Y') }} @else Todo el tiempo @endif · Todas las sucursales
+                        </p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-2" role="group" aria-label="Filtrar resumen por periodo">
+                    @foreach(['hoy' => 'Hoy', 'semana' => 'Últimos 7 días', 'mes' => 'Este mes', 'todos' => 'Todo el tiempo'] as $valor => $nombre)
+                        <a href="{{ route('dashboard', ['periodo' => $valor]) }}" wire:navigate @if($periodo === $valor) aria-current="true" @endif class="rounded-full border px-4 py-2.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 {{ $periodo === $valor ? 'border-blue-700 bg-blue-700 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800' }}">{{ $nombre }}</a>
+                    @endforeach
+                </div>
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+                    @foreach ([
+                        ['Productos activos', number_format($totalProductos), 'Catálogo actual', '▦'],
+                        ['Movimientos', number_format($movimientosPeriodo), $etiquetaPeriodo, '↗'],
+                        ['Ventas confirmadas', number_format($resumenVentas), '$'.number_format($importeVentas, 2).' MXN', '$'],
+                        ['Cancelaciones', number_format($resumenCancelaciones), '$'.number_format($importeCancelaciones, 2).' MXN', '×'],
+                        ['Compras', number_format($resumenCompras), '$'.number_format($importeCompras, 2).' MXN', '▣'],
+                    ] as [$label, $value, $caption, $icon])
+                        <article class="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                            <div class="flex items-start justify-between gap-2"><p class="text-sm font-medium text-slate-500 dark:text-slate-400">{{ $label }}</p><span class="grid size-9 shrink-0 place-items-center rounded-xl text-lg" style="background: color-mix(in srgb, var(--tenant-primary) 10%, white); color: var(--tenant-primary)" aria-hidden="true">{{ $icon }}</span></div>
+                            <p class="mt-3 text-2xl font-bold tracking-tight text-slate-950 dark:text-white">{{ $value }}</p>
+                            <p class="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">{{ $caption }}</p>
+                        </article>
+                    @endforeach
+                </div>
+            </section>
+        @endif
+
+        @if(!$esAdmin && ($puedeVerAlmacen || ($puedeVerPuntoVenta && ! $esAlmacen)))<section aria-label="Indicadores principales" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             @if($puedeVerAlmacen)
             @foreach ([
                 ['Registros en catálogo', number_format($totalProductos), 'Productos activos', '▦'],
@@ -70,14 +103,6 @@
         </section>@endif
 
         @if($esAdmin)
-            <section class="space-y-4" aria-label="Resumen del mes">
-                <div><h2 class="text-lg font-bold text-slate-950 dark:text-white">Resumen del mes</h2><p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Del {{ now()->startOfMonth()->format('d/m/Y') }} al {{ now()->format('d/m/Y') }} · Todas las sucursales</p></div>
-                <div class="grid gap-4 md:grid-cols-3">
-                    @foreach ([['Ventas confirmadas', $resumenVentas, $importeVentas, 'Total vendido'], ['Cancelaciones', $resumenCancelaciones, $importeCancelaciones, 'Total cancelado'], ['Compras de este mes', $resumenCompras, $importeCompras, 'Gasto registrado este mes']] as [$titulo, $cantidad, $importe, $etiqueta])
-                        <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"><p class="text-sm font-medium text-slate-500 dark:text-slate-400">{{ $titulo }}</p><p class="mt-2 text-2xl font-bold text-slate-950 dark:text-white">{{ number_format($cantidad) }}</p><p class="mt-1 text-sm font-semibold text-slate-700 dark:text-slate-300">{{ $etiqueta }}: ${{ number_format($importe, 2) }} MXN</p></article>
-                    @endforeach
-                </div>
-            </section>
             <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900" aria-label="Último corte de caja">
                 <div class="flex flex-wrap items-start justify-between gap-3"><div><h2 class="font-bold text-slate-950 dark:text-white">Último corte de caja</h2><p class="mt-1 text-sm text-slate-500">Resultado más reciente de todas las sucursales.</p></div>@if($ultimoCorte)<span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">{{ ucfirst($ultimoCorte->estado) }}</span>@endif</div>
                 @if($ultimoCorte)
