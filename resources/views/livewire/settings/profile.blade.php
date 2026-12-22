@@ -39,14 +39,6 @@
 
         @endif
 
-        @if(auth()->user()?->tenant_id && auth()->user()->roles()->wherePivot('tenant_id', auth()->user()->tenant_id)->where('roles.tenant_id', auth()->user()->tenant_id)->where('roles.slug', 'admin')->exists())
-            <div class="mt-8 rounded-2xl border border-slate-200 bg-slate-50 p-5 dark:border-slate-700 dark:bg-slate-800/50">
-                <h3 class="font-bold text-slate-900 dark:text-white">Suscripción del negocio</h3>
-                <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Consulta el estado de tu plan y administra su renovación.</p>
-                <a href="{{ route('tenant.mi-suscripcion') }}" wire:navigate class="mt-4 inline-flex items-center gap-2 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">Mi suscripción <span aria-hidden="true">→</span></a>
-            </div>
-        @endif
-
         @if ($this->showDeleteUser)
             <livewire:settings.delete-user-form />
         @endif

@@ -1,9 +1,7 @@
-<div class="mx-auto max-w-3xl space-y-6 px-4 py-8">
-    <div>
-        <a href="{{ route('profile.edit') }}" wire:navigate class="text-sm font-semibold text-blue-700 dark:text-blue-300">← Volver a mi perfil</a>
-        <h1 class="mt-4 text-2xl font-bold text-slate-900 dark:text-white">Mi suscripción</h1>
-        <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">Consulta tu plan y el estado de su renovación.</p>
-    </div>
+<section class="w-full">
+    @include('partials.settings-heading')
+
+    <x-settings.layout :heading="__('Mi suscripción')" :subheading="__('Consulta tu plan y el estado de su renovación.')">
     <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-900">
         @if ($suscripcion)
             @php
@@ -57,5 +55,6 @@
             <p class="mt-2 text-sm text-slate-600 dark:text-slate-300">No encontramos una suscripción para este negocio. Contacta a soporte si necesitas ayuda.</p>
         @endif
     </section>
-    <p class="text-sm text-slate-600 dark:text-slate-300">¿Necesitas solicitar un reembolso? Consulta nuestra <a href="{{ route('public.reembolsos') }}" class="font-semibold text-blue-700 underline underline-offset-4 dark:text-blue-300">política de reembolsos</a>.</p>
-</div>
+    <p class="mt-6 text-sm text-slate-600 dark:text-slate-300">¿Necesitas solicitar un reembolso? Consulta nuestra <a href="{{ route('public.reembolsos') }}" class="font-semibold text-blue-700 underline underline-offset-4 dark:text-blue-300">política de reembolsos</a>.</p>
+    </x-settings.layout>
+</section>
