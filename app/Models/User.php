@@ -67,7 +67,7 @@ class User extends Authenticatable implements MustVerifyEmail
         if ($this->tenant_id === null) return true;
         $roles = $this->roles()->wherePivot('tenant_id', $this->tenant_id)->where('roles.tenant_id', $this->tenant_id)->pluck('roles.slug');
 
-        return ! $roles->contains('gerente') && ! ($roles->contains('ventas') && ! $roles->contains('admin'));
+        return ! $roles->contains(fn ($rol) => in_array($rol, ['admin', 'gerente', 'ventas'], true));
     }
 
     public function puedeAccederApariencia(): bool
