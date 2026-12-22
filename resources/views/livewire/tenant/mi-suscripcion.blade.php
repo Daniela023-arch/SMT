@@ -21,6 +21,7 @@
                 <span class="rounded-full px-3 py-1 text-sm font-semibold {{ $estiloEstado }}">{{ $etiquetaEstado }}</span>
             </div>
             <dl class="mt-6 grid gap-4 border-t border-slate-100 pt-5 text-sm dark:border-slate-700 sm:grid-cols-2">
+                <div><dt class="text-slate-500 dark:text-slate-400">Duración del plan</dt><dd class="mt-1 font-semibold text-slate-900 dark:text-white">{{ match (mb_strtolower($suscripcion->plan?->periodicidad ?? '')) { 'mensual', 'mes' => '1 mes', 'trimestral', 'trimestre' => '3 meses', 'anual', 'año', 'ano' => '1 año', default => 'No disponible' } }}</dd></div>
                 <div><dt class="text-slate-500 dark:text-slate-400">Fin del periodo actual</dt><dd class="mt-1 font-semibold text-slate-900 dark:text-white">{{ $suscripcion->fin_at?->format('d/m/Y') ?? 'No disponible' }}</dd></div>
                 @if ($estado === 'cancelada' && $suscripcion->cancelada_at)
                     <div><dt class="text-slate-500 dark:text-slate-400">Fecha de cancelación</dt><dd class="mt-1 font-semibold text-slate-900 dark:text-white">{{ $suscripcion->cancelada_at->format('d/m/Y') }}</dd></div>
