@@ -2,7 +2,6 @@
 
 namespace App\Livewire\Superadministrador;
 
-use App\Models\PagoSuscripcion;
 use App\Models\PlanSuscripcion;
 use App\Models\SuscripcionTenant;
 use App\Models\SolicitudCancelacionSuscripcion;
@@ -154,7 +153,6 @@ class Suscripciones extends Component
                 'total' => SuscripcionTenant::query()->count(),
                 'activas' => SuscripcionTenant::query()->where('estado', 'activa')->count(),
                 'porVencer' => SuscripcionTenant::query()->where('estado', 'activa')->whereNotNull('fin_at')->whereBetween('fin_at', [now(), now()->addDays(30)])->count(),
-                'pagos' => (float) PagoSuscripcion::query()->where('estado', 'pagado')->sum('monto'),
             ],
             'planes' => PlanSuscripcion::query()->orderBy('nombre')->get(),
             'planesActivos' => PlanSuscripcion::query()->where('activo', true)->orderBy('nombre')->get(),
